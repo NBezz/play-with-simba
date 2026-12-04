@@ -1,0 +1,53 @@
+# Tactics benchmark: the engine on Lichess puzzles (database.lichess.org, CC0), solved share by rating band.
+# Run from the Actions tab → "Puzzle benchmark" → Run workflow. Optional: a "Train neural evaluation" run id to test its net too.
+name: Puzzle benchmark
+
+on:
+  workflow_dispatch:
+    inputs:
+      per_band:
+        description: Puzzles per rating band (5 bands)
+        default: '200'
+      scale:
+        description: Time per move as a share of normal play
+        default: '0.05'
+      nnue_run:
+        description: Run id of a "Train neural evaluation" run, to test its net as well (empty = no)
+        default: ''
+
+permissions:
+  contents: read
+  actions: read
+
+jobs:
+  bench:
+    runs-on: ubuntu-latest
+    timeout-minutes: 300
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Get the puzzles
+        run: |
+          curl -sSL https://database.lichess.org/lichess_db_puzzle.csv.zst | zstd -d | shuf -n 400000 --random-source=<(yes) > puzzles.csv
+          wc -l puzzles.csv
+      - name: Hand-written evaluation
+        run: node test/puzzle-bench.mjs puzzles.csv ${{ inputs.per_band }} ${{ inputs.scale }} | tee hand.json
+      - uses: actions/download-artifact@v4
+        if: inputs.nnue_run != ''
+        with:
+          run-id: ${{ inputs.nnue_run }}
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+          path: net
+      - name: Neural evaluation
+        if: inputs.nnue_run != ''
+        run: NNUE=$(ls net/*/nnue.json | head -1) node test/puzzle-bench.mjs puzzles.csv ${{ inputs.per_band }} ${{ inputs.scale }} | tee net.json
+      - name: Summary
+        if: always()
+        run: |
+          for f in hand.json net.json; do [ -f $f ] || continue
+            node -e "const r=JSON.parse(require('fs').readFileSync('$f','utf8'));console.log('### '+('$f'==='hand.json'?'Hand-written evaluation':'Neural evaluation')+': '+r.solved+' of '+r.total+' ('+(r.rate*100).toFixed(1)+'%)\n\n| rating | puzzles | solved | share |\n|---|---|---|---|\n'+r.bands.map(b=>'| '+b.band+' | '+b.puzzles+' | '+b.solved+' | '+(b.rate*100).toFixed(1)+'% |').join('\n')+'\n')" >> "$GITHUB_STEP_SUMMARY"
+          done
