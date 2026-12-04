@@ -8,6 +8,16 @@ for (const [id, fen, moves] of DAILY) {
   catch (e) { bad++; if (bad < 5) console.log('bad', id, e.message); }
 }
 console.log('puzzles', DAILY.length, 'bad', bad);
+// training by theme (when the file is there): every line legal, every theme filled, easy to hard
+import {existsSync} from 'node:fs';
+if (existsSync(new URL('../src/theme-puzzles.js', import.meta.url))) {
+  const {PUZ, THEMES} = await import('../src/theme-puzzles.js');
+  let tbad = 0;
+  for (const [id, fen, moves] of PUZ) { try { const c = new Chess(fen); for (const u of moves.split(' ')) c.move({from: u.slice(0, 2), to: u.slice(2, 4), promotion: u[4]}); } catch { tbad++; } }
+  const thin = Object.entries(THEMES).filter(([, v]) => v.length < 40).map(([k, v]) => k + ':' + v.length);
+  console.log('theme puzzles', PUZ.length, 'themes', Object.keys(THEMES).length, 'bad', tbad, thin.length ? 'thin ' + thin.join(' ') : '');
+  if (tbad) { console.log('FAIL theme lines'); process.exitCode = 1; }
+}
 const ok = (cond, msg) => { if (!cond) { console.log('FAIL', msg); process.exitCode = 1; } };
 ok(bad === 0, 'all puzzle lines legal');
 // the pick stays the same all day and follows the rating

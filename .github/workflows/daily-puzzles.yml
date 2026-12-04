@@ -1,13 +1,19 @@
-# Refreshes src/daily-puzzles.js from the Lichess puzzle database (database.lichess.org, CC0) and commits it.
-# Run from the Actions tab → "Daily puzzles" → Run workflow.
+# Refreshes the puzzle files from the Lichess puzzle database (database.lichess.org, CC0) and commits them:
+# src/daily-puzzles.js (puzzle of the day) and src/theme-puzzles.js (training by theme).
+# Runs by itself on the 1st of every month, or from the Actions tab → "Daily puzzles" → Run workflow.
 name: Daily puzzles
 
 on:
+  schedule:
+    - cron: '17 3 1 * *'
   workflow_dispatch:
     inputs:
       per_band:
-        description: Puzzles per 100-point rating band (24 bands, 400–2800)
+        description: Puzzles of the day per 100-point rating band (24 bands, 400–2800)
         default: '125'
+      per_theme_band:
+        description: Puzzles per theme in each of the four rating bands
+        default: '30'
 
 permissions:
   contents: write
@@ -19,10 +25,17 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - name: Pick the puzzles
-        run: curl -sSL https://database.lichess.org/lichess_db_puzzle.csv.zst | zstd -dc | python3 scripts/daily-select.py src/daily-puzzles.js ${{ inputs.per_band }}
+        run: |
+          curl -sSL https://database.lichess.org/lichess_db_puzzle.csv.zst | zstd -dc | \
+            python3 scripts/daily-select.py src/daily-puzzles.js ${{ inputs.per_band || '125' }} src/theme-puzzles.js ${{ inputs.per_theme_band || '30' }}
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Check every line is legal
+        run: npm ci --ignore-scripts --no-audit --no-fund && node test/daily.mjs
       - name: Commit
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add src/daily-puzzles.js
-          git diff --cached --quiet && echo "no change" || { git commit -m "Daily puzzles: refreshed from the Lichess puzzle database (CC0)"; git push; }
+          git add src/daily-puzzles.js src/theme-puzzles.js
+          git diff --cached --quiet && echo "no change" || { git commit -m "Puzzles refreshed from the Lichess puzzle database (CC0)"; git pull --rebase -q; git push; }
