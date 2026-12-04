@@ -1,0 +1,76 @@
+# Training data from the Lichess evaluation database (Hugging Face: Lichess/chess-position-evaluations, CC0 1.0).
+# Each job downloads some parquet files, keeps deep, quiet, non-mate positions and writes them as "cp|fen"
+# (the format of test/sf-label.mjs). The result is a zstd-compressed artifact per job, kept for 14 days.
+# Run from the Actions tab → "Lichess training data" → Run workflow.
+name: Lichess training data
+
+on:
+  workflow_dispatch:
+    inputs:
+      files_per_job:
+        description: Parquet files per job
+        default: '2'
+      jobs:
+        description: Parallel jobs
+        default: '4'
+      first_file:
+        description: Index of the first parquet file (to fetch a new slice next time)
+        default: '0'
+      min_depth:
+        description: Smallest search depth to keep
+        default: '24'
+
+permissions:
+  contents: read
+
+jobs:
+  plan:
+    runs-on: ubuntu-latest
+    outputs:
+      shards: ${{ steps.p.outputs.shards }}
+    steps:
+      - id: p
+        run: echo "shards=$(python3 -c 'import json,sys; print(json.dumps(list(range(int(sys.argv[1])))))' '${{ inputs.jobs }}')" >> "$GITHUB_OUTPUT"
+
+  extract:
+    needs: plan
+    runs-on: ubuntu-latest
+    timeout-minutes: 300
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: ${{ fromJSON(needs.plan.outputs.shards) }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: pip install pyarrow chess huggingface_hub
+      - name: Download this job's files
+        run: |
+          python3 - <<'EOF'
+          from huggingface_hub import list_repo_files, hf_hub_download
+          repo = 'Lichess/chess-position-evaluations'
+          files = sorted(f for f in list_repo_files(repo, repo_type='dataset') if f.endswith('.parquet'))
+          per, k, first = int('${{ inputs.files_per_job }}'), int('${{ matrix.shard }}'), int('${{ inputs.first_file }}')
+          mine = files[first + k * per: first + (k + 1) * per]
+          print(len(files), 'parquet files in the dataset; this job takes', mine)
+          with open('files.txt', 'w') as out:
+              for f in mine:
+                  out.write(hf_hub_download(repo, f, repo_type='dataset', local_dir='hf') + '\n')
+          EOF
+      - name: Keep quiet, deep positions
+        run: |
+          [ -s files.txt ] || { echo "no files left in this slice"; exit 0; }
+          python3 scripts/lichess-extract.py lichess-${{ inputs.first_file }}-${{ matrix.shard }}.txt $(cat files.txt) --min-depth ${{ inputs.min_depth }}
+          node test/sign-check.mjs lichess-${{ inputs.first_file }}-${{ matrix.shard }}.txt
+          wc -l lichess-*.txt
+          zstd -19 -T0 --rm lichess-*.txt
+      - uses: actions/upload-artifact@v4
+        with:
+          name: lichess-${{ inputs.first_file }}-${{ matrix.shard }}
+          path: lichess-*.txt.zst
+          retention-days: 14
+          compression-level: 0

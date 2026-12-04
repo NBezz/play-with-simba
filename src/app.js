@@ -1,0 +1,1396 @@
+import {Chess} from 'chess.js';
+import leapUrl from './art/simba-leap.webp?url';
+import sleepUrl from './art/simba-sleep.webp?url';
+import sitUrl from './art/simba-sit.webp?url';
+import trophyUrl from './art/simba-trophy.webp?url';
+import thinkUrl from './art/simba-think.webp?url';
+import helloUrl from './art/simba-hello.webp?url';
+import shockUrl from './art/simba-shock.webp?url';
+import firedUrl from './art/simba-fired.webp?url';
+import shakeUrl from './art/simba-shake.webp?url';
+import detectiveUrl from './art/simba-detective.webp?url';
+import gmUrl from './art/simba-gm.webp?url';
+import coachUrl from './art/simba-coach.webp?url';
+import ideaUrl from './art/simba-idea.webp?url';
+import jerUrl from './art/jerusalem-night.webp?url';
+import jerSmallUrl from './art/jerusalem-night-small.webp?url';
+import thNovice from './art/thumb-novice.webp?url';
+import thClub from './art/thumb-club.webp?url';
+import thExpert from './art/thumb-expert.webp?url';
+import thMaster from './art/thumb-master.webp?url';
+import thGm from './art/thumb-gm.webp?url';
+import bdFirstWin from './art/badge-firstWin.webp?url';
+import bdQuick from './art/badge-quick.webp?url';
+import bdNoHints from './art/badge-noHints.webp?url';
+import bdMaster from './art/badge-master.webp?url';
+import bdStockfish from './art/badge-stockfish.webp?url';
+import bdPuzzles from './art/badge-puzzles.webp?url';
+import bdOpenings from './art/badge-openings.webp?url';
+import bdDraw from './art/badge-draw.webp?url';
+import cover1 from './art/cover-1.webp?url';
+import cover2 from './art/cover-2.webp?url';
+import cover3 from './art/cover-3.webp?url';
+import helloBase from './art/simba-hello-base.webp?url';
+import helloTail from './art/simba-hello-tail.webp?url';
+import helloArm from './art/simba-hello-arm.webp?url';
+import helloEarL from './art/simba-hello-earl.webp?url';
+import helloEarR from './art/simba-hello-earr.webp?url';
+import sleepBase from './art/simba-sleep-base.webp?url';
+import sleepEarL from './art/simba-sleep-earl.webp?url';
+import sleepEarR from './art/simba-sleep-earr.webp?url';
+// poses cut into layers (scripts/layer-poses.py): the parts turn about their own pivots, given in % of the picture
+const LAYERS = {
+  hello: {w: 353, h: 482, base: helloBase, parts: {tail: [helloTail, 74.2, 73], arm: [helloArm, 28.3, 48.1], earl: [helloEarL, 31.7, 13.3], earr: [helloEarR, 70.3, 15.4]}},
+  sleep: {w: 560, h: 558, base: sleepBase, parts: {earl: [sleepEarL, 11, 47.7], earr: [sleepEarR, 51.4, 27.7]}}
+};
+const BADGE_ART = {firstWin: bdFirstWin, quick: bdQuick, noHints: bdNoHints, master: bdMaster, stockfish: bdStockfish, puzzles: bdPuzzles, openings: bdOpenings, draw: bdDraw};
+const COVERS = [cover1, cover2, cover3];
+import thShock from './art/thumb-shock.webp?url';
+// a small portrait of Simba for each level: from sleepy novice to grandmaster
+const THUMB = {novice: thNovice, club: thClub, expert: thExpert, master: thMaster, gm: thGm};
+import {Board, miniBoard} from './board.js';
+import {icon} from './icons.js';
+import {installPieces, pieceSVG, geoMini} from './pieces.js';
+import {sound} from './sound.js';
+import {simbaSVG} from './mascot.js';
+import './fonts.css';
+import {T, pick, prefix, PUZZLES, PLAYERS, STORIES, VOICE, DONATE, LANGS, OPENINGS} from './content.js';
+
+const lang = LANGS.includes(document.documentElement.lang) ? document.documentElement.lang : 'en';
+const t = (key, vars = {}) => pick(T[key], lang).replace(/\{(\w+)\}/g, (_, k) => vars[k] ?? '');
+const $ = (sel, root = document) => root.querySelector(sel);
+const h = (tag, attrs = {}, ...children) => {
+  const el = document.createElement(tag);
+  for (const [k, v] of Object.entries(attrs)) {
+    if (v === undefined || v === null || v === false) continue;
+    if (k === 'class') el.className = v;
+    else if (k.startsWith('on')) el.addEventListener(k.slice(2), v);
+    else if (k === 'text') el.textContent = v;
+    else el.setAttribute(k, v === true ? '' : v);
+  }
+  el.append(...children.filter(c => c !== null && c !== undefined && c !== false));
+  return el;
+};
+const site = path => '/' + prefix(lang) + path;
+const ic = (name, extra = {}) => { const w = document.createElement('span'); w.className = 'ico-wrap'; w.setAttribute('aria-hidden', 'true'); w.innerHTML = icon(name, {rtl: lang === 'he', ...extra}); return w; };
+const sanText = san => h('bdi', {dir: 'ltr', class: 'san'}, san);
+
+// ---------- Simba's voice ----------
+const voice = {
+  on: (() => { try { return localStorage.getItem('simba-voice') !== 'off'; } catch { return true; } })(),
+  last: '', lastAt: 0,
+  el: null,
+  say(key, {force = false} = {}) {
+    if (!this.on) return;
+    const now = performance.now();
+    // Remarks are occasional: skip routine ones that come too soon after the previous remark.
+    if (!force && now - this.lastAt < 9000) return;
+    const options = (VOICE[key] || []).map(v => pick(v, lang)).filter(v => v !== this.last);
+    if (!options.length) return;
+    const line = options[Math.floor(Math.random() * options.length)];
+    this.last = line; this.lastAt = now;
+    const bubbles = document.querySelectorAll('.simba-bubble');
+    const instant = matchMedia('(prefers-reduced-motion: reduce)').matches;
+    for (const bubble of bubbles) {
+      // the remark types itself out; screen readers get the whole line at once
+      clearInterval(bubble.typing);
+      bubble.setAttribute('aria-label', line);
+      bubble.textContent = instant ? line : '';
+      bubble.hidden = false;
+      bubble.classList.remove('pop'); void bubble.offsetWidth; bubble.classList.add('pop');
+      if (!instant) { let i = 0; bubble.typing = setInterval(() => { i += 2; bubble.textContent = line.slice(0, i); if (i >= line.length) clearInterval(bubble.typing); }, 28); }
+    }
+    clearTimeout(this.timer);
+    this.timer = setTimeout(() => { for (const b of bubbles) b.hidden = true; }, 6000);
+  },
+  toggle() {
+    this.on = !this.on;
+    try { localStorage.setItem('simba-voice', this.on ? 'on' : 'off'); } catch {}
+    const btn = $('#voice-toggle');
+    btn.setAttribute('aria-pressed', String(this.on));
+    btn.querySelector('span').textContent = t(this.on ? 'voiceOn' : 'voiceOff');
+    btn.querySelector('i').innerHTML = icon(this.on ? 'talk' : 'mute');
+    const tool = $('#talk-toggle');
+    tool.innerHTML = icon(this.on ? 'talk' : 'mute'); tool.setAttribute('aria-pressed', String(this.on));
+    tool.setAttribute('aria-label', t(this.on ? 'voiceOn' : 'voiceOff')); tool.title = t(this.on ? 'voiceOn' : 'voiceOff');
+    if (!this.on) for (const b of document.querySelectorAll('.simba-bubble')) b.hidden = true;
+  }
+};
+
+// ---------- the bot (loaded only when someone chooses to play Simba) ----------
+class Cancelled extends Error {}
+const makeWorker = () => new Worker(new URL('./bot.worker.js', import.meta.url), {type: 'module'});
+const bot = {
+  worker: null, pending: null, seq: 0,
+  ensure() {
+    if (!this.worker) {
+      this.worker = makeWorker();
+      this.worker.onmessage = ({data}) => {
+        if (this.pending && data.id === this.pending.id) { const p = this.pending; this.pending = null; p.resolve(data); }
+      };
+    }
+    return this.worker;
+  },
+  ask(fen, level, history) {
+    this.cancel();
+    const id = ++this.seq;
+    if (level.startsWith('gm')) return this.askStockfish(id, fen, history, level.slice(2));
+    return this.post({id, fen, level, history});
+  },
+  post(msg) {
+    return new Promise((resolve, reject) => {
+      this.pending = {id: msg.id, resolve, reject};
+      this.ensure().postMessage(msg);
+    });
+  },
+  // Grandmaster level: the opening comes from Simba's own book (so games differ), then Stockfish thinks.
+  // If Stockfish cannot load (old browser, blocked file), Simba plays at his own full strength instead.
+  async askStockfish(id, fen, history, elo) {
+    this.sfId = id;
+    const live = () => this.sfId === id;
+    try {
+      const book = await this.post({id, type: 'book', fen});
+      if (!live()) throw new Cancelled();
+      if (book.move) { this.sfId = null; return {move: book.move, score: 0, depth: 0, book: true}; }
+      const {stockfish} = await import('./stockfish-bot.js');
+      this.sf = stockfish;
+      if (!live()) throw new Cancelled();
+      // a hint gets a full-strength second; Simba's own moves get two seconds at the chosen strength
+      const r = await stockfish.ask(fen, elo === 'hint' ? 1000 : 2000, {cancelled: () => !live(), elo: +elo || 0, onProgress: p => this.onLoad?.(p), onInfo: elo === 'hint' ? null : i => this.onDepth?.(i.depth)});
+      if (!live()) throw new Cancelled();
+      this.sfId = null;
+      return r;
+    } catch (e) {
+      if (e instanceof Cancelled || !live()) throw new Cancelled();
+      this.sfId = null;
+      this.onLoad?.(100);
+      return this.ask(fen, elo === 'hint' ? 'hint' : 'master', history);
+    }
+  },
+  // Stopping a search in progress: end the worker; the next request starts a fresh one.
+  cancel() {
+    if (this.sfId) { this.sfId = null; this.sf?.stop(); }
+    if (this.pending) {
+      const p = this.pending; this.pending = null;
+      this.worker.terminate(); this.worker = null;
+      p.reject(new Cancelled());
+    }
+  },
+  get busy() { return !!this.pending || !!this.sfId; }
+};
+
+// ---------- page shell ----------
+const app = $('#simba-app');
+const boardHost = $('#board-host');
+const board = new Board($('.board', boardHost), {lang, onMove: move => controller?.onMove(move), onSelectBlocked: () => {}});
+const panel = $('#panel');
+const head = $('#panel-head');
+const live = $('#live');
+const announce = text => { live.textContent = ''; requestAnimationFrame(() => { live.textContent = text; }); };
+let controller = null;
+
+// Screens change with a short cross-fade and slide where the browser can do it (View Transitions).
+function transit(change, kind = 'mode') {
+  if (!document.startViewTransition || matchMedia('(prefers-reduced-motion: reduce)').matches || document.visibilityState !== 'visible') return change();
+  document.documentElement.dataset.vt = kind;
+  let vt; try { vt = document.startViewTransition(change); } catch { delete document.documentElement.dataset.vt; return change(); }
+  vt.finished.catch(() => {}).finally(() => { if (document.documentElement.dataset.vt === kind) delete document.documentElement.dataset.vt; });
+}
+function setMode(mode, opts = {}) {
+  if (app.dataset.mode && app.dataset.mode !== mode && modeReady) transit(() => setModeNow(mode, opts)); else setModeNow(mode, opts);
+  modeReady = true;
+}
+let modeReady = false;
+function setModeNow(mode, {push = true, puzzle} = {}) {
+  delete app.dataset.level;
+  simbaNap(false);
+  bot.cancel();
+  controller?.destroy?.();
+  controller = null;
+  app.dataset.mode = mode;
+  $('#next-steps').hidden = true;
+  hideHud(); clearResult();
+  for (const b of document.querySelectorAll('[data-mode-tab]')) b.setAttribute('aria-current', b.dataset.modeTab === mode ? 'page' : 'false');
+  if (mode === 'home') {
+    panel.replaceChildren(); head.replaceChildren();
+    if (push) history.pushState(null, '', location.pathname + location.search);
+    return;
+  }
+  if (mode === 'play') controller = new PlayController();
+  if (mode === 'puzzle') controller = new PuzzleController(puzzle ?? 0);
+  const hash = mode === 'play' ? '#play' : '#position-' + ((puzzle ?? 0) + 1);
+  if (push && location.hash !== hash) history.pushState(null, '', hash);
+  if (push) $('.mode-tabs').scrollIntoView({block: 'start', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth'});
+}
+
+function fromHash() {
+  const m = /^#position-(\d)$/.exec(location.hash);
+  if (m && PUZZLES[+m[1] - 1]) return setMode('puzzle', {push: false, puzzle: +m[1] - 1});
+  if (location.hash === '#play') return setMode('play', {push: false});
+  setMode('home', {push: false});
+}
+
+// ---------- respect: points for wins and solved positions, kept in this browser ----------
+const RANK_AT = [0, 200, 500, 1000, 2000];
+const respect = {
+  get points() { try { return +localStorage.getItem('simba-respect') || 0; } catch { return 0; } },
+  add(n) {
+    const before = this.points, after = before + n;
+    try { localStorage.setItem('simba-respect', String(after)); } catch {}
+    this.paint(n);
+    const rank = p => RANK_AT.filter(r => p >= r).length - 1;
+    return rank(after) > rank(before);
+  },
+  paint(gain = 0) {
+    const el = $('#respect'); if (!el) return;
+    const p = this.points, r = RANK_AT.filter(x => p >= x).length - 1;
+    const next = RANK_AT[r + 1], pct = next ? (p - RANK_AT[r]) / (next - RANK_AT[r]) * 100 : 100;
+    el.innerHTML = '';
+    const num = h('b', {text: t('respect') + ' ' + p});
+    // the score counts up to its new value
+    if (gain && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      const from = p - gain, t0 = performance.now();
+      const step = now => { const k = Math.min(1, (now - t0) / 900), v = Math.round(from + gain * (1 - (1 - k) ** 3)); num.textContent = t('respect') + ' ' + v; if (k < 1) requestAnimationFrame(step); };
+      num.textContent = t('respect') + ' ' + from; requestAnimationFrame(step);
+      el.classList.remove('bump'); void el.offsetWidth; el.classList.add('bump');
+    }
+    el.append(ic('star'), h('span', {class: 'respect-text'}, num, h('small', {text: T.ranks[LANGS.indexOf(lang)][r]})),
+      (() => { const bar = h('i', {class: 'respect-bar'}); bar.style.setProperty('--p', pct + '%'); return bar; })());
+    if (gain) {
+      const pop = h('span', {class: 'respect-pop', text: '+' + gain});
+      el.append(pop);
+      pop.animate([{transform: 'translateY(0)', opacity: 1}, {transform: 'translateY(-34px)', opacity: 0}], {duration: 1300, easing: 'ease-out'}).onfinish = () => pop.remove();
+    }
+  }
+};
+// a mission-style banner across the board
+function banner(title, sub, kind) {
+  $('.mission-banner')?.remove();
+  const b = h('div', {class: 'mission-banner ' + kind, role: 'status'}, kind === 'passed' ? h('img', {class: 'banner-cat', src: POSE('trophy'), alt: '', width: 232, height: 440}) : '', h('strong', {text: title}), sub ? h('span', {text: sub}) : '');
+  $('.board-col').append(b);
+  setTimeout(() => { b.classList.add('out'); setTimeout(() => b.remove(), 500); }, 2300);
+}
+
+// ---------- figurine notation: the piece letter in a move is drawn as a small piece ----------
+function figurine(san, colour) {
+  const el = h('span', {'aria-label': san});
+  const m = san.match(/^([KQRBN])(.*)$/);
+  const promo = san.match(/^(.*)=([QRBN])(.*)$/);
+  if (m) { const f = h('i', {class: 'fig', 'aria-hidden': 'true'}); f.innerHTML = pieceSVG(colour + m[1].toLowerCase(), 'mini'); el.append(f, m[2]); }
+  else if (promo) { const f = h('i', {class: 'fig', 'aria-hidden': 'true'}); f.innerHTML = pieceSVG(colour + promo[2].toLowerCase(), 'mini'); el.append(promo[1] + '=', f, promo[3]); }
+  else el.textContent = san;
+  return el;
+}
+// ---------- a taken piece flies from its square into the taker's tray ----------
+function flyCapture(move, byPlayer) {
+  if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  const sq = move.flags.includes('e') ? move.to[0] + move.from[1] : move.to;
+  const from = $(`#board-host .square[data-square="${sq}"]`)?.getBoundingClientRect();
+  const tray = $((byPlayer ? '.hud.bottom' : '.hud.top') + ' .hud-taken');
+  if (!from || !tray || !from.width) return;
+  const to = (tray.lastElementChild || tray).getBoundingClientRect();
+  const size = from.width * .8;
+  const el = h('div', {class: 'fly-piece', 'aria-hidden': 'true'});
+  el.innerHTML = pieceSVG((move.color === 'w' ? 'b' : 'w') + move.captured, 'mini');
+  Object.assign(el.style, {left: from.left + from.width / 2 - size / 2 + 'px', top: from.top + from.height / 2 - size / 2 + 'px', width: size + 'px', height: size + 'px'});
+  document.body.append(el);
+  const dx = to.left + to.width / 2 - (from.left + from.width / 2), dy = to.top + to.height / 2 - (from.top + from.height / 2);
+  const end = Math.max(.25, Math.min(1, to.height / size));
+  // an arc: up and over, spinning a little, shrinking into the tray
+  const anim = el.animate([
+    {transform: 'translate(0,0) scale(1) rotate(0deg)', opacity: .95},
+    {transform: `translate(${dx * .45}px,${dy * .45 - 70}px) scale(.8) rotate(${dx > 0 ? 160 : -160}deg)`, opacity: 1, offset: .5},
+    {transform: `translate(${dx}px,${dy}px) scale(${end}) rotate(${dx > 0 ? 360 : -360}deg)`, opacity: .2}
+  ], {duration: 720, delay: 260, easing: 'cubic-bezier(.45,.05,.4,1)', fill: 'both'});
+  anim.onfinish = () => { el.remove(); const t = $((byPlayer ? '.hud.bottom' : '.hud.top') + ' .hud-taken'); t?.classList.remove('catch'); void t?.offsetWidth; t?.classList.add('catch'); };
+  anim.oncancel = () => el.remove();
+}
+
+// ---------- game HUD: who plays, what they have taken ----------
+const VALUE = {p: 1, n: 3, b: 3, r: 5, q: 9, k: 0};
+function hideHud() { board?.setTension?.(null); for (const el of document.querySelectorAll('.hud, .eval-bar')) el.hidden = true; }
+function renderHud(chess, colour, levelName, thinking) {
+  const taken = {w: [], b: []};
+  for (const m of chess.history({verbose: true})) if (m.captured) taken[m.color].push(m.captured);
+  const score = c => taken[c].reduce((a, p) => a + VALUE[p], 0);
+  const order = 'qrbnp';
+  const card = (who, c, isSimba) => {
+    const el = $(isSimba ? '.hud.top' : '.hud.bottom');
+    el.hidden = false;
+    const active = !chess.isGameOver() && chess.turn() === c;
+    el.classList.toggle('active', active);
+    el.classList.toggle('is-thinking', isSimba && thinking);
+    const diff = score(c) - score(c === 'w' ? 'b' : 'w');
+    const pieces = taken[c].slice().sort((a, b) => order.indexOf(a) - order.indexOf(b));
+    el.innerHTML = '';
+    el.append(
+      (() => {
+        const f = h('span', {class: 'hud-face' + (isSimba ? ' cat' : ' you'), 'aria-hidden': 'true'});
+        // Simba's face in the bar follows the game: his level face, fired up when he is winning, shocked when he is losing
+        const mood = isSimba && controller?.level ? (controller.simbaMood?.() || 'calm') : null;
+        if (mood) { f.dataset.mood = mood; f.append(h('img', {src: mood === 'winning' ? THUMB.master : mood === 'losing' ? thShock : THUMB[controller.level], alt: '', width: 40, height: 40})); }
+        else f.innerHTML = isSimba ? simbaSVG() : pieceSVG(c + 'k');
+        return f;
+      })(),
+      h('span', {class: 'hud-name'}, h('strong', {text: who}),
+        h('small', {class: active ? 'hud-state on' : 'hud-state', text: isSimba ? (thinking ? t('thinkingShort') + '…' : levelName) : (active ? t('yourMove') + (chess.inCheck() ? ' · ' + t('check') : '') : t(c === 'w' ? 'white' : 'black'))})),
+      (() => { const box = h('span', {class: 'hud-taken', 'aria-label': ''}); box.innerHTML = pieces.map(p => pieceSVG((c === 'w' ? 'b' : 'w') + p, 'mini')).join(''); return box; })(),
+      diff > 0 ? h('span', {class: 'hud-score', text: '+' + diff}) : '');
+  };
+  card(t('simba'), colour === 'w' ? 'b' : 'w', true);
+  card(t('you'), colour, false);
+}
+// Simba's poses, drawn for the club (loaded only when needed)
+// Mascot-style poses (Canva AI from the Simba poster brief, keyed and trimmed in scripts/stitch-poses.py)
+const POSE = name => ({leap: leapUrl, sleep: sleepUrl, sit: sitUrl, trophy: trophyUrl, think: thinkUrl, hello: helloUrl, shock: shockUrl, fired: firedUrl, shake: shakeUrl, detective: detectiveUrl, gm: gmUrl, coach: coachUrl, idea: ideaUrl})[name];
+// Simba pops up from the bottom edge of the board for a moment: waving hello, shocked when he loses a big piece
+let popTimer = 0;
+function layered(pose, cls = '') {
+  const L = LAYERS[pose];
+  return h('span', {class: 'simba-layers ' + cls, 'data-pose': pose, 'aria-hidden': 'true'},
+    ...Object.entries(L.parts).filter(([k]) => k === 'tail').map(([k, [src, x, y]]) => h('img', {class: 'part part-' + k, src, alt: '', width: L.w, height: L.h, style: `transform-origin:${x}% ${y}%`})),
+    h('img', {class: 'base', src: L.base, alt: '', width: L.w, height: L.h}),
+    ...Object.entries(L.parts).filter(([k]) => k !== 'tail').map(([k, [src, x, y]]) => h('img', {class: 'part part-' + k, src, alt: '', width: L.w, height: L.h, style: `transform-origin:${x}% ${y}%`})));
+}
+function catPop(pose) {
+  if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  $('.cat-pop')?.remove(); clearTimeout(popTimer);
+  const cat = LAYERS[pose] ? layered(pose, 'cat-pop ' + pose) : h('img', {class: 'cat-pop ' + pose, src: POSE(pose), alt: '', width: 300, height: 300});
+  $('#board-host').append(cat);
+  popTimer = setTimeout(() => { cat.classList.add('out'); setTimeout(() => cat.remove(), 450); }, LAYERS[pose] ? 2700 : 1700);
+}
+function catLeap() {
+  if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  const host = $('#board-host');
+  const cat = h('img', {class: 'cat-leap', src: POSE('leap'), alt: '', width: 500, height: 449});
+  host.append(cat);
+  const w = host.clientWidth;
+  const dir = lang === 'he' ? -1 : 1;
+  cat.animate([{transform: `translate(${dir < 0 ? w : -260}px, 40%) rotate(${8 * dir}deg)`, opacity: 0},
+    {transform: `translate(${w / 2 - 130}px, -10%) rotate(0deg)`, opacity: 1, offset: .5},
+    {transform: `translate(${dir < 0 ? -260 : w}px, 40%) rotate(${-8 * dir}deg)`, opacity: 0}], {duration: 1500, easing: 'cubic-bezier(.3,.1,.3,1)'}).onfinish = () => cat.remove();
+  if (dir < 0) cat.style.scale = '-1 1';
+}
+// story cards lean toward the mouse and catch a sliver of light (mouse only, and not with reduced motion)
+function tiltCard(e) {
+  if (e.pointerType !== 'mouse' || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  const el = e.currentTarget, r = el.getBoundingClientRect();
+  const x = (e.clientX - r.left) / r.width - .5, y = (e.clientY - r.top) / r.height - .5;
+  el.style.setProperty('--rx', (-y * 6).toFixed(2) + 'deg'); el.style.setProperty('--ry', (x * 8).toFixed(2) + 'deg');
+  el.style.setProperty('--gx', ((x + .5) * 100).toFixed(1) + '%'); el.style.setProperty('--gy', ((y + .5) * 100).toFixed(1) + '%');
+  el.classList.add('tilt');
+}
+function untiltCard(e) { e.currentTarget.classList.remove('tilt'); }
+function simbaNap(on) {
+  let cat = $('.cat-nap');
+  if (!cat && on) {
+    cat = h('div', {class: 'cat-nap', 'aria-hidden': 'true'}, layered('sleep'), h('span', {class: 'zzz'}, h('i', {text: 'z'}), h('i', {text: 'z'}), h('i', {text: 'Z'})));
+    $('#board-host').append(cat);
+    const wake = () => { simbaNap(false); };
+    $('#board-host').addEventListener('pointerdown', wake, {once: true});
+  }
+  if (cat) { if (on) requestAnimationFrame(() => cat.classList.add('show')); else { cat.classList.remove('show'); setTimeout(() => { if (!cat.classList.contains('show')) cat.remove(); }, 500); } }
+}
+function simbaPeek(on) {
+  let cat = $('.cat-peek');
+  // at the Grandmaster level it is the grandmaster who peeks out while Stockfish thinks
+  const pose = controller?.level === 'gm' ? 'gm' : 'think';
+  if (cat && on && cat.dataset.pose !== pose) { cat.remove(); cat = null; }
+  if (!cat && on) { cat = h('img', {class: 'cat-peek' + (pose === 'gm' ? ' gm' : ''), src: POSE(pose), alt: '', width: 280, height: 330, 'data-pose': pose}); $('#board-host').append(cat); }
+  if (cat) { cat.classList.toggle('show', !!on); const lm = controller?.lastMove?.(); if (lm) { const [x] = board.xy(lm.to); cat.style.setProperty('--lean', ((x - 6) * 2.2).toFixed(1) + 'deg'); } }
+}
+// ---------- opening names: a small tag slides over the board when the game enters a known opening ----------
+function openingName(moves) {
+  const line = moves.join(' ');
+  let best = null, len = 0;
+  for (const [l, name] of OPENINGS) if ((line === l || line.startsWith(l + ' ')) && l.length > len) { best = name; len = l.length; }
+  return best ? pick(best, lang) : null;
+}
+function showOpening(name) {
+  $('.opening-tag')?.remove();
+  const tag = h('div', {class: 'opening-tag', 'aria-hidden': 'true'}, ic('book'), h('span', {}, h('small', {text: t('opening')}), h('strong', {text: name})));
+  $('#board-host').append(tag);
+  setTimeout(() => tag.classList.add('out'), 3400);
+  setTimeout(() => tag.remove(), 4000);
+}
+function clearResult() { $('.result-overlay')?.remove(); $('#board-host')?.classList.remove('wasted'); }
+function showResult(mood, detail, gain = 0) {
+  clearResult();
+  const big = mood === 'youWin' ? t('victory') : mood === 'simbaWins' ? t('wasted') : t('drawBig');
+  const small = (mood === 'youWin' ? (detail === t('simbaResigns') ? detail : controller?.level === 'gm' ? t('gmBeaten') : t('winSmall')) : mood === 'simbaWins' ? t('loseSmall') : detail) + (gain ? ' · +' + gain + ' ' + t('respect').toUpperCase() : '');
+  const close = h('button', {type: 'button', class: 'result-close', onclick: () => clearResult()}, t('closeResult'));
+  const box = h('div', {class: 'result-overlay ' + mood, role: 'status'},
+    h('div', {class: 'result-card'}, h('img', {class: 'result-cat' + (mood === 'simbaWins' && controller?.level === 'gm' ? ' gm' : ''), src: POSE(mood === 'youWin' ? 'trophy' : mood === 'simbaWins' ? (controller?.level === 'gm' ? 'gm' : 'sit') : 'shake'), alt: ''}), h('p', {class: 'result-big', text: big}), h('p', {class: 'result-small', text: small}),
+      h('div', {class: 'result-actions'}, h('button', {type: 'button', class: 'primary', onclick: () => { clearResult(); controller?.start(); }}, t('again')),
+        controller?.chess?.history().length ? h('button', {type: 'button', class: 'review-open', onclick: () => transit(() => openReview(controller))}, ic('chart'), t('reviewBtn')) : '', close)));
+  $('#board-host').append(box);
+  sound.play(mood === 'youWin' ? 'win' : mood === 'simbaWins' ? 'lose' : 'draw');
+  if (mood === 'youWin' && !matchMedia('(prefers-reduced-motion: reduce)').matches) { const gold = controller?.level === 'gm'; confetti(box); fireworks(box, gold); }
+}
+// a short burst of fireworks over the result card: one canvas, a few hundred sparks, then it removes itself
+// beating the Grandmaster level gets a longer, golden show
+function fireworks(host, gold = false) {
+  const cv = h('canvas', {class: 'fireworks', 'aria-hidden': 'true'});
+  host.append(cv);
+  const r = host.getBoundingClientRect(), dpr = Math.min(2, devicePixelRatio || 1);
+  cv.width = r.width * dpr; cv.height = r.height * dpr;
+  const g = cv.getContext('2d'); g.scale(dpr, dpr);
+  const colours = gold ? ['#ffd36a', '#ffb13d', '#fff1c2', '#ffe08a', '#ffffff'] : ['#ff3d8b', '#ffa13d', '#ffd27a', '#3de0ff', '#8a5cff', '#ffffff'];
+  const sparks = [], total = gold ? 9 : 5, until = gold ? 4600 : 3200;
+  const shell = (x, y) => { const c = colours[Math.floor(Math.random() * colours.length)]; for (let i = 0; i < 46; i++) { const a = Math.random() * Math.PI * 2, v = 1.2 + Math.random() * 3.2; sparks.push({x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, life: 1, c}); } };
+  let t0 = performance.now(), shells = 0;
+  const frame = now => {
+    const t = now - t0;
+    if (shells < total && t > shells * 380) { shell(r.width * (.2 + Math.random() * .6), r.height * (.15 + Math.random() * .35)); shells++; }
+    g.clearRect(0, 0, r.width, r.height);
+    g.globalCompositeOperation = 'lighter';
+    for (const p of sparks) {
+      if (p.life <= 0) continue;
+      p.x += p.vx; p.y += p.vy; p.vy += .045; p.vx *= .985; p.vy *= .985; p.life -= .014;
+      g.globalAlpha = Math.max(0, p.life); g.fillStyle = p.c;
+      g.beginPath(); g.arc(p.x, p.y, 2.2 * p.life + .6, 0, 7); g.fill();
+    }
+    if (t < until && cv.isConnected) requestAnimationFrame(frame); else cv.remove();
+  };
+  requestAnimationFrame(frame);
+}
+function confetti(host) {
+  const colours = ['#ff3d8b', '#ffa13d', '#ffd27a', '#3de0ff', '#8a5cff', '#ffffff'];
+  for (let i = 0; i < 70; i++) {
+    const c = h('i', {class: 'confetti'});
+    c.style.left = Math.random() * 100 + '%';
+    // every fifth piece of confetti is a tiny chess piece
+    if (i % 5 === 0) { c.classList.add('piece'); c.innerHTML = pieceSVG((i % 10 ? 'w' : 'b') + 'kqrbnp'[i % 6], 'mini'); const z = 16 + Math.random() * 10; c.style.width = c.style.height = z + 'px'; }
+    else { c.style.background = colours[i % colours.length]; c.style.width = (6 + Math.random() * 6) + 'px'; c.style.height = (10 + Math.random() * 8) + 'px'; }
+    host.append(c);
+    const x = (Math.random() - .5) * 160, r = (Math.random() - .5) * 900;
+    c.animate([{transform: 'translate(0,-40px) rotate(0deg)', opacity: 1}, {transform: `translate(${x}px, ${380 + Math.random() * 260}px) rotate(${r}deg)`, opacity: 0}],
+      {duration: 1600 + Math.random() * 1400, delay: Math.random() * 500, easing: 'cubic-bezier(.2,.6,.4,1)', fill: 'forwards'});
+  }
+}
+
+// ---------- free game ----------
+// ---------- post-game review: an advantage graph and the moments that decided the game ----------
+const CAP = 1200;
+const clampEval = s => s > 29000 - 200 ? CAP : s < -29000 + 200 ? -CAP : Math.max(-CAP, Math.min(CAP, s));
+let reviewWorker = null;
+function stopReview() { reviewWorker?.terminate(); reviewWorker = null; stopFilm?.(); }
+let stopFilm = null;
+function stockfishReviewer(sf) {
+  return {
+    onmessage: null, stopped: false, stockfish: true,
+    terminate() { this.stopped = true; sf.stop(); },
+    async postMessage({id, fens}) {
+      for (let i = 0; i < fens.length; i++) {
+        let r = null;
+        try { r = await sf.ask(fens[i], 200, {elo: 0}); } catch { if (this.stopped) return; }
+        if (this.stopped) return;
+        this.onmessage?.({data: {id, type: 'progress', i, score: r ? r.score : null, move: r ? r.move : null}});
+      }
+      if (!this.stopped) this.onmessage?.({data: {id, type: 'done'}});
+    }
+  };
+}
+const severity = loss => loss >= 300 ? 'blunder' : loss >= 150 ? 'mistake' : loss >= 70 ? 'inaccuracy' : null;
+const MARK = {blunder: '??', mistake: '?', inaccuracy: '?!'};
+const iso = x => '\u2066' + x + '\u2069'; // keep chess notation left-to-right inside Hebrew text
+function sanOf(fen, uci) {
+  try { return new Chess(fen).move({from: uci.slice(0, 2), to: uci.slice(2, 4), promotion: uci[4] || 'q'}).san; } catch { return uci; }
+}
+function openReview(game) {
+  stopReview(); clearResult(); board.clearArrows(); board.setTension(null);
+  const moves = game.chess.history({verbose: true});
+  if (!moves.length) return;
+  const colour = game.colour;
+  const fens = moves.map(m => m.before).concat(moves.at(-1).after);
+  const N = fens.length;
+  let revealNext = false;
+  const evals = new Array(N).fill(null), best = new Array(N).fill(null);
+  // the final position is judged by the rules, not the engine
+  const end = new Chess(fens[N - 1]);
+  if (end.isCheckmate()) evals[N - 1] = end.turn() === 'w' ? -CAP : CAP;
+  else if (end.isGameOver()) evals[N - 1] = 0;
+  const firstNo = +fens[0].split(' ')[5] || 1, firstWhite = fens[0].split(' ')[1] === 'w';
+  const moveNo = k => firstNo + Math.floor((k + (firstWhite ? 0 : 1)) / 2);
+  const forPlayer = w => colour === 'w' ? w : -w;
+  let current = N - 1, moments = [];
+
+  app.dataset.phase = 'review';
+  const progress = h('p', {class: 'status review-progress', role: 'status'});
+  const graphBox = h('div', {class: 'review-graph'});
+  const caption = h('p', {class: 'review-pos', 'aria-live': 'polite'});
+  const summary = h('p', {class: 'review-summary'});
+  const list = h('ol', {class: 'review-moments'});
+  head.replaceChildren(h('h2', {class: 'panel-title', text: t('reviewBtn')}), progress);
+  const opening = openingName(moves.map(m => m.from + m.to + (m.promotion || '')));
+  // coach Simba gives the verdict in a speech bubble beside him
+  const coach = h('div', {class: 'review-coach'}, h('img', {src: POSE('coach'), alt: '', width: 300, height: 300}), summary);
+  panel.replaceChildren(graphBox, caption, coach, opening ? h('p', {class: 'review-opening'}, ic('book'), h('span', {text: t('opening') + ': ' + opening})) : '', h('h3', {class: 'review-key', text: t('reviewKey')}), list,
+    h('p', {class: 'fine', text: t(bot.sf?.worker ? 'reviewNoteSF' : 'reviewNote')}),
+    // any game can be re-checked by Stockfish: it loads on request (about 2 MB) and the review starts over, deeper
+    bot.sf?.worker ? '' : h('button', {type: 'button', class: 'ctl wide sf-review', onclick: async e => {
+      const btn = e.currentTarget; btn.disabled = true; btn.classList.add('loading');
+      const label = btn.querySelector('.sf-label');
+      try {
+        const {stockfish} = await import('./stockfish-bot.js');
+        stockfish.onProgress = p => { label.textContent = t('sfReviewLoading', {p}); btn.style.setProperty('--load', p + '%'); };
+        await stockfish.start();
+        bot.sf = stockfish;
+        if (controller === game) openReview(game);
+      } catch { btn.disabled = false; btn.classList.remove('loading'); label.textContent = t('sfReviewFailed'); }
+    }}, ic('chart'), h('span', {class: 'sf-label', text: t('sfReviewBtn')})));
+  const prevBtn = h('button', {type: 'button', class: 'ctl', 'aria-label': t('reviewPrev'), onclick: () => { stopPlay(); show(current - 1); }}, ic('chevronPrev'));
+  const nextBtn = h('button', {type: 'button', class: 'ctl', 'aria-label': t('reviewNext'), onclick: () => { stopPlay(); show(current + 1); }}, ic('chevronNext'));
+  // replay: the whole game again, move by move, with the board's own animations
+  let playing = 0;
+  const playBtn = h('button', {type: 'button', class: 'ctl review-play', onclick: () => playing ? stopPlay() : startPlay()});
+  const paintPlay = () => { playBtn.replaceChildren(ic(playing ? 'pause' : 'play'), h('span', {class: 'full'}, t(playing ? 'reviewPause' : 'reviewPlay'))); playBtn.setAttribute('aria-pressed', String(!!playing)); };
+  function stopPlay() { clearInterval(playing); playing = 0; paintPlay(); }
+  function startPlay() {
+    if (current >= N - 1) show(0);
+    playing = setInterval(() => { if (!document.contains(playBtn) || current >= N - 1) { stopPlay(); return; } show(current + 1); }, 1100);
+    paintPlay();
+  }
+  paintPlay();
+  // the film: the game plays by itself under cinema bars, and the camera leans in on the moments that decided it
+  let film = null;
+  const filmBtn = h('button', {type: 'button', class: 'ctl wide review-film', onclick: () => film ? endFilm() : startFilm()}, ic('film'), h('span', {text: t('filmBtn')}));
+  coach.after(filmBtn);
+  function endFilm() { if (!film) return; film.stop = true; film.el.classList.add('out'); const el = film.el; setTimeout(() => el.remove(), 450); film = null; stopFilm = null; board.zoomTo(null); delete app.dataset.film; }
+  async function startFilm() {
+    stopPlay();
+    const cap = h('p', {class: 'film-cap'});
+    const el = h('div', {class: 'film'}, h('i', {class: 'film-bar top'}), h('div', {class: 'film-bar bottom'}, cap, h('button', {type: 'button', class: 'film-stop', 'aria-label': t('filmStop'), title: t('filmStop'), onclick: endFilm}, ic('pause'))));
+    document.body.append(el); app.dataset.film = '1';
+    const me = film = {el, stop: false}; stopFilm = endFilm;
+    const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
+    $('#board-host').scrollIntoView({block: 'center', behavior: calm ? 'auto' : 'smooth'});
+    const wait = ms => new Promise(r => setTimeout(r, ms));
+    const alive = () => !me.stop && document.contains(filmBtn);
+    const key = new Map(moments.map(m => [m.k, m]));
+    const sides = colour === 'w' ? [t('you'), t('simba')] : [t('simba'), t('you')];
+    show(0); cap.replaceChildren(h('b', {class: 'big', text: t('filmTitle', {w: sides[0], b: sides[1]})}), opening ? h('span', {text: ' · ' + opening}) : '');
+    await wait(1600);
+    for (let k = 0; k < moves.length && alive(); k++) {
+      const m = moves[k], mom = key.get(k), last = k === moves.length - 1;
+      const big = !!mom || last || m.san.includes('#') || (m.captured && 'qr'.includes(m.captured)) || !!m.promotion;
+      if (big && !calm) { board.zoomTo(m.to); await wait(700); if (!alive()) break; }
+      show(k + 1);
+      cap.replaceChildren(h('b', {class: (big ? 'big ' : '') + (mom ? mom.kind : last ? 'final' : ''), text: moveNo(k) + (m.color === 'w' ? '. ' : '… ') + iso(m.san) + (mom ? ' ' + MARK[mom.kind] : '')}), mom ? h('span', {text: ' ' + t(mom.kind)}) : '');
+      await wait(big ? 1900 : 640);
+      if (big && !calm && alive()) { board.zoomTo(null); await wait(380); }
+    }
+    if (film === me) { await wait(1100); if (film === me) endFilm(); }
+  }
+  $('#board-controls').replaceChildren(prevBtn, playBtn, nextBtn,
+    h('button', {type: 'button', class: 'ctl', onclick: () => { stopReview(); game.showSetup(); }}, ic('plus'), h('span', {class: 'full'}, t('newGame')), h('span', {class: 'short', 'aria-hidden': 'true'}, t('newShort'))));
+
+  function draw() {
+    const W = 600, H = 170, mid = H / 2;
+    const xs = i => N > 1 ? 8 + (W - 16) * i / (N - 1) : W / 2;
+    const ys = w => mid - (mid - 10) * Math.tanh(forPlayer(w) / 450);
+    const known = evals.map((e, i) => [i, e]).filter(([, e]) => e !== null);
+    let line = '', area = '';
+    if (known.length) {
+      line = known.map(([i, e], j) => (j ? 'L' : 'M') + xs(i).toFixed(1) + ' ' + ys(e).toFixed(1)).join(' ');
+      area = `M${xs(known[0][0]).toFixed(1)} ${mid} ` + known.map(([i, e]) => 'L' + xs(i).toFixed(1) + ' ' + ys(e).toFixed(1)).join(' ') + ` L${xs(known.at(-1)[0]).toFixed(1)} ${mid} Z`;
+    }
+    const reveal = revealNext; revealNext = false;
+    const dots = moments.map((m, j) => `<circle class="rv-dot ${m.kind}" style="--i:${j}" cx="${xs(m.k + 1).toFixed(1)}" cy="${ys(evals[m.k + 1]).toFixed(1)}" r="7"/>`).join('');
+    graphBox.innerHTML = `<svg viewBox="0 0 ${W} ${H}"${reveal ? ' class="reveal"' : ''} role="img" aria-label="${t('reviewGraph')}" preserveAspectRatio="none">
+      <defs><clipPath id="rv-up"><rect x="0" y="0" width="${W}" height="${mid}"/></clipPath><clipPath id="rv-down"><rect x="0" y="${mid}" width="${W}" height="${mid}"/></clipPath>
+      <linearGradient id="rv-g1" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#3de0ff" stop-opacity=".85"/><stop offset="1" stop-color="#3de0ff" stop-opacity=".15"/></linearGradient>
+      <linearGradient id="rv-g2" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ff3d8b" stop-opacity=".15"/><stop offset="1" stop-color="#ff3d8b" stop-opacity=".85"/></linearGradient></defs>
+      <rect class="rv-bg" x="0" y="0" width="${W}" height="${H}" rx="10"/>
+      <path d="${area}" fill="url(#rv-g1)" clip-path="url(#rv-up)"/><path d="${area}" fill="url(#rv-g2)" clip-path="url(#rv-down)"/>
+      <line class="rv-mid" x1="0" y1="${mid}" x2="${W}" y2="${mid}"/>
+      <path class="rv-line" d="${line}" pathLength="1"/>
+      <line class="rv-cursor" x1="${xs(current)}" y1="4" x2="${xs(current)}" y2="${H - 4}"/>
+      ${dots}</svg>
+      <span class="rv-label up">${t('reviewYou')}</span><span class="rv-label down">${t('simba')}</span>`;
+    const svg = graphBox.querySelector('svg');
+    svg.onclick = e => { stopPlay(); const r = svg.getBoundingClientRect(); const fx = (e.clientX - r.left) / r.width; show(Math.round(fx * (N - 1))); };
+  }
+  function show(i, moment = null) {
+    i = Math.max(0, Math.min(N - 1, i)); current = i;
+    const c = new Chess(fens[i]);
+    board.set({chess: c, orientation: colour, interactive: false, last: i > 0 ? {from: moves[i - 1].from, to: moves[i - 1].to} : null});
+    board.clearArrows();
+    if (moment) {
+      board.arrow(moves[i].from, moves[i].to, {colour: '#ff4d4d'});
+      if (best[i]) { board.arrow(best[i].slice(0, 2), best[i].slice(2, 4), {colour: '#3dff9a', keep: true}); board.ghost(best[i].slice(0, 2), best[i].slice(2, 4)); }
+    }
+    const e = evals[i];
+    if (e !== null) game.showEval(forPlayer(e));
+    const label = i === 0 ? t('reviewStart') : t('reviewAfter', {move: iso(moveNo(i - 1) + (moves[i - 1].color === 'b' ? '… ' : '. ') + moves[i - 1].san)}) + (i === N - 1 ? ' · ' + t('reviewEnd') : '');
+    caption.replaceChildren(h('strong', {text: label}), e !== null ? h('span', {class: 'rv-score', text: ' ' + (forPlayer(e) >= 0 ? '+' : '−') + (Math.abs(forPlayer(e)) / 100).toFixed(1)}) : '',
+      moment ? h('small', {text: ' ' + t('reviewArrows')}) : '');
+    prevBtn.disabled = i === 0; nextBtn.disabled = i === N - 1;
+    list.querySelectorAll('button').forEach(b => b.classList.toggle('active', +b.dataset.k === i && !!moment));
+    draw();
+  }
+  function finish() {
+    // the finished graph draws itself in once, then the decisive moments pop up on it
+    revealNext = !matchMedia('(prefers-reduced-motion: reduce)').matches;
+    moments = [];
+    let counts = {blunder: 0, mistake: 0, inaccuracy: 0};
+    for (let k = 0; k < moves.length; k++) {
+      if (moves[k].color !== colour || evals[k] === null || evals[k + 1] === null) continue;
+      const before = forPlayer(evals[k]), after = forPlayer(evals[k + 1]);
+      // already winning by a mile and still winning: not worth flagging
+      if (before > 900 && after > 600) continue;
+      const loss = before - after;
+      const kind = severity(loss);
+      if (!kind || !best[k] || best[k] === moves[k].from + moves[k].to + (moves[k].promotion || '')) continue;
+      counts[kind]++;
+      moments.push({k, kind, loss});
+    }
+    coach.classList.add('done');
+    summary.textContent = moments.length ? t('reviewSummary', {b: counts.blunder, m: counts.mistake, i: counts.inaccuracy}) : t('reviewClean');
+    const top = moments.slice().sort((a, b) => b.loss - a.loss).slice(0, 5).sort((a, b) => a.k - b.k);
+    list.replaceChildren(...top.map(m => h('li', {}, h('button', {type: 'button', class: 'rv-moment ' + m.kind, 'data-k': m.k, onclick: () => { stopPlay(); show(m.k, m); }},
+      h('b', {text: t(m.kind) + ' ' + MARK[m.kind]}),
+      h('span', {text: t('reviewMoment', {n: moveNo(m.k) + (moves[m.k].color === 'b' ? '…' : ''), played: iso(moves[m.k].san), best: iso(sanOf(fens[m.k], best[m.k]))})}),
+      h('small', {text: t('reviewLoss', {p: (Math.min(m.loss, 900) / 100).toFixed(1)})})))));
+    if (!top.length) list.previousElementSibling.hidden = true;
+    progress.replaceChildren();
+    show(top.length ? top[0].k : N - 1, top[0] || null);
+  }
+  const todo = fens.map((f, i) => i).filter(i => evals[i] === null);
+  progress.textContent = t('reviewWorking', {n: 0, total: todo.length});
+  draw(); show(N - 1);
+  // after a Grandmaster game Stockfish is already loaded: it reviews the game instead of Simba's own engine
+  reviewWorker = bot.sf?.worker ? stockfishReviewer(bot.sf) : makeWorker();
+  const id = Date.now();
+  let done = 0;
+  reviewWorker.onmessage = ({data}) => {
+    if (data.id !== id) return;
+    if (data.type === 'done') { stopReview(); finish(); return; }
+    const i = todo[data.i];
+    if (data.score !== null) {
+      const stm = fens[i].split(' ')[1];
+      evals[i] = clampEval(stm === 'w' ? data.score : -data.score);
+      best[i] = data.move;
+    }
+    done++;
+    progress.textContent = t('reviewWorking', {n: done, total: todo.length});
+    if (done % 4 === 0 || done === todo.length) draw();
+  };
+  reviewWorker.postMessage({type: 'review', id, fens: todo.map(i => fens[i])});
+  announce(t('reviewBtn'));
+}
+
+class PlayController {
+  constructor() {
+    this.settings = this.settings || {colour: 'w', level: 'novice'};
+    try { Object.assign(this.settings, JSON.parse(sessionStorage.getItem('simba-settings') || '{}')); } catch {}
+    this.token = 0;
+    bot.ensure(); // start downloading the engine while the player chooses
+    this.showSetup();
+  }
+  destroy() { this.token++; bot.cancel(); stopReview(); simbaPeek(false); }
+  showSetup() {
+    this.token++; bot.cancel(); stopReview();
+    hideHud(); clearResult();
+    this.chess = new Chess();
+    board.set({chess: this.chess, orientation: this.settings.colour === 'b' ? 'b' : 'w', interactive: false, mover: 'w', last: null});
+    board.clearMarks();
+    const choice = (name, value, label, sub) => h('label', {class: 'choice'},
+      h('input', {type: 'radio', name, value, checked: this.settings[name] === value}),
+      h('span', {}, h('strong', {text: label}), sub ? h('small', {text: sub}) : null),
+      name === 'level' && THUMB[value] ? h('img', {class: 'lvl-face', src: THUMB[value], alt: '', width: 56, height: 56, loading: 'lazy', decoding: 'async'}) : null);
+    const form = h('form', {class: 'setup', onsubmit: e => {
+      e.preventDefault();
+      const data = new FormData(form);
+      this.settings = {colour: data.get('colour'), level: data.get('level'), gmElo: data.get('gmElo') || 'max'};
+      try { sessionStorage.setItem('simba-settings', JSON.stringify(this.settings)); } catch {}
+      this.start();
+    }},
+      h('fieldset', {}, h('legend', {text: t('yourColour')}),
+        h('div', {class: 'choices three'},
+          choice('colour', 'w', t('white')), choice('colour', 'b', t('black')), choice('colour', 'random', t('random')))),
+      h('fieldset', {}, h('legend', {text: t('level')}),
+        h('div', {class: 'choices'},
+          choice('level', 'novice', t('novice'), t('noviceSub')),
+          choice('level', 'club', t('club_'), t('clubSub')),
+          choice('level', 'expert', t('expert'), t('expertSub')),
+          choice('level', 'master', t('master'), t('masterSub')),
+          choice('level', 'gm', t('gm'), t('gmSub')),
+          h('div', {class: 'gm-elo', role: 'radiogroup', 'aria-label': t('gmStrength')}, ...['1800', '2200', '2400', 'max'].map(v => h('label', {class: 'pill'},
+            h('input', {type: 'radio', name: 'gmElo', value: v, checked: (this.settings.gmElo || 'max') === v, onchange: () => { form.querySelector('input[name=level][value=gm]').checked = true; }}),
+            h('span', {text: v === 'max' ? t('gmMax') : v}))))),
+        h('p', {class: 'gm-credit'}, h('a', {href: 'https://github.com/nmrugg/stockfish.js', target: '_blank', rel: 'noopener', text: t('gmCredit')}))),
+      h('button', {type: 'submit', class: 'primary big', text: t('start')}));
+    form.addEventListener('change', () => {
+      const c = new FormData(form).get('colour');
+      board.set({orientation: c === 'b' ? 'b' : 'w'});
+    });
+    app.dataset.phase = 'setup'; delete app.dataset.level; board.setTension(null);
+    head.replaceChildren(h('h2', {class: 'panel-title', text: t('modePlay')}));
+    panel.replaceChildren(form);
+    $('#board-controls').replaceChildren();
+  }
+  start() {
+    this.token++; bot.cancel(); stopReview();
+    this.colour = this.settings.colour === 'random' ? (Math.random() < .5 ? 'w' : 'b') : this.settings.colour;
+    this.level = this.settings.level;
+    this.chess = new Chess();
+    this.over = null;
+    $('#next-steps').hidden = true;
+    clearResult(); board.clearArrows();
+    const ev = $('.eval-bar'); ev.hidden = false; ev.style.setProperty('--p', '50%'); ev.querySelector('.eval-num')?.remove();
+    board.set({chess: this.chess, orientation: this.colour, interactive: true, mover: this.colour, last: null});
+    this.status = h('p', {class: 'status', role: 'status'});
+    // first Grandmaster game: show how much of the engine has arrived instead of a silent wait
+    // while Stockfish thinks, the status line shows how deep it has already looked
+    bot.onDepth = d => { if (controller !== this || this.chess.turn() === this.colour) return; const el = this.status.querySelector('.thinking'); if (el && d && d < 100) { el.textContent = t('thinkingDepth', {d}); el.classList.remove('tick'); void el.offsetWidth; el.classList.add('tick'); } };
+    bot.onLoad = p => { if (controller !== this) return; this.loadPct = p; this.status.classList.toggle('loading', p < 100); this.status.style.setProperty('--load', p + '%'); this.update(); };
+    this.movesList = h('ol', {class: 'move-list', dir: 'ltr'});
+    this.helped = false; this.evalHist = [0]; this.firedShown = false; this.mateShown = false; this.listCount = 0; this.lostStreak = 0; this.spark = h('div', {class: 'live-spark', 'aria-hidden': 'true'});
+    const levelName = t({novice: 'novice', club: 'club_', expert: 'expert', master: 'master', gm: 'gm'}[this.level]) + (this.level === 'gm' ? ' · ' + (['1800', '2200', '2400'].includes(this.settings.gmElo) ? this.settings.gmElo : t('gmMax')) : '');
+    app.dataset.phase = 'game'; app.dataset.level = this.level;
+    head.replaceChildren(
+      h('p', {class: 'meta'}, t('youPlay') + ' ' + t(this.colour === 'w' ? 'withWhite' : 'withBlack') + ' · ' + levelName),
+      this.status);
+    panel.replaceChildren(
+      this.spark,
+      h('details', {class: 'moves', open: matchMedia('(min-width: 900px)').matches},
+        h('summary', {text: t('moves')}), this.movesList),
+      h('p', {class: 'fine', text: t(this.level === 'gm' ? 'engineNoteGM' : 'engineNote')}));
+    this.undoBtn = h('button', {type: 'button', class: 'ctl', onclick: () => this.undo()}, ic('undo'), h('span', {class: 'full'}, t('undo')), h('span', {class: 'short', 'aria-hidden': 'true'}, t('undoShort')));
+    this.hintBtn = h('button', {type: 'button', class: 'ctl', onclick: () => this.hint()}, ic('hint'), h('span', {class: 'full'}, t('simbaHint')), h('span', {class: 'short', 'aria-hidden': 'true'}, t('hintShort')));
+    $('#board-controls').replaceChildren(this.hintBtn, this.undoBtn,
+      h('button', {type: 'button', class: 'ctl', onclick: () => this.showSetup()}, ic('plus'), h('span', {class: 'full'}, t('newGame')), h('span', {class: 'short', 'aria-hidden': 'true'}, t('newShort'))),
+      h('button', {type: 'button', class: 'ctl', onclick: () => board.set({orientation: board.orientation === 'w' ? 'b' : 'w'})}, ic('flip'), h('span', {class: 'full'}, t('flip')), h('span', {class: 'short', 'aria-hidden': 'true'}, t('flipShort'))));
+    this.update();
+    setTimeout(() => { if (controller === this && !this.over) catPop(this.level === 'gm' ? 'gm' : 'hello'); }, 500);
+    board.startFx();
+    if (this.colour === 'b') { voice.say('helloBlack', {force: true}); this.botTurn(); }
+    else voice.say('hello', {force: true});
+  }
+  update() {
+    if (this.loadPct === undefined) this.loadPct = 100;
+    const thinking = bot.busy && this.chess.turn() !== this.colour;
+    this.status.replaceChildren();
+    if (this.over) this.status.append(h('strong', {text: this.over}));
+    else if (thinking && this.loadPct < 100) this.status.append(h('span', {class: 'thinking', text: t('gmLoading', {p: this.loadPct})}));
+    else if (thinking) this.status.append(h('span', {class: 'thinking', text: t('thinking')}));
+    else this.status.append(t('yourMove') + (this.chess.inCheck() ? ' · ' + t('check') : ''));
+    app.toggleAttribute('data-thinking', thinking);
+    board.set({interactive: !this.over && !thinking && this.chess.turn() === this.colour, last: this.lastMove() });
+    renderHud(this.chess, this.colour, t({novice: 'novice', club: 'club_', expert: 'expert', master: 'master', gm: 'gm'}[this.level]), thinking);
+    simbaPeek(thinking);
+    this.napWatch(!this.over && !thinking && this.chess.turn() === this.colour);
+    const hist = this.chess.history();
+    this.movesList.replaceChildren(...Array.from({length: Math.ceil(hist.length / 2)}, (_, i) =>
+      h('li', {}, h('b', {text: (i + 1) + '.'}), figurine(hist[i * 2], 'w'), hist[i * 2 + 1] ? figurine(hist[i * 2 + 1], 'b') : '')));
+    this.movesList.scrollTop = this.movesList.scrollHeight;
+    // the newest move slides into the list
+    if (hist.length > (this.listCount || 0)) this.movesList.querySelector('li:last-child span:last-child')?.classList.add('fresh');
+    this.listCount = hist.length;
+    if (hist.length && hist.length <= 20) {
+      const name = openingName(this.chess.history({verbose: true}).map(m => m.from + m.to + (m.promotion || '')));
+      if (name && name !== this.openingShown) { this.openingShown = name; showOpening(name); seenOpenings.add(name.split(' · ')[0]); announce(t('opening') + ': ' + name); }
+    }
+    const playerMoves = this.chess.history().length - (this.colour === 'b' ? 1 : 0);
+    this.undoBtn.disabled = playerMoves <= 0 && !thinking;
+  }
+  async hint() {
+    catPop('idea'); this.helped = true;
+    if (this.over || bot.busy || this.chess.turn() !== this.colour) return;
+    const token = this.token;
+    this.hintBtn.disabled = true;
+    let reply;
+    try { reply = await bot.ask(this.chess.fen(), this.level === 'gm' ? 'gmhint' : 'hint', this.chess.history({verbose: true}).map(m => m.before)); } catch { return; } finally { this.hintBtn.disabled = false; }
+    if (token !== this.token || !reply?.move) return;
+    board.arrow(reply.move.slice(0, 2), reply.move.slice(2, 4), this.level === 'gm' ? {colour: '#ffc94a'} : {});
+    board.pulse(reply.move.slice(0, 2));
+    announce(t('hintSays') + ' ' + reply.move.slice(0, 2) + '–' + reply.move.slice(2, 4));
+    sound.play('tap');
+  }
+  showEval(scoreForPlayer) {
+    const bar = $('.eval-bar');
+    if (scoreForPlayer === undefined) return;
+    bar.hidden = false;
+    const pct = 50 + 50 * Math.tanh(scoreForPlayer / 600);
+    board.setTension(this.over ? null : scoreForPlayer <= -500 ? 'danger' : scoreForPlayer <= -180 ? 'tense' : scoreForPlayer >= 500 ? 'glory' : scoreForPlayer >= 180 ? 'good' : 'calm');
+    const before = parseFloat(bar.style.getPropertyValue('--p')) || 50;
+    bar.style.setProperty('--p', pct.toFixed(1) + '%');
+    // a big swing makes the bar flash in the colour of the side it moved to
+    if (Math.abs(pct - before) > 12 && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      bar.classList.remove('swing-up', 'swing-down'); void bar.offsetWidth; bar.classList.add(pct > before ? 'swing-up' : 'swing-down');
+    }
+    // a small number under the bar; a forced mate shows as M<n>, gold for you, red against you
+    const mate = Math.abs(scoreForPlayer) > 29000 ? Math.ceil((30000 - Math.abs(scoreForPlayer)) / 2) : 0;
+    let num = bar.querySelector('.eval-num');
+    if (!num) { num = h('b', {class: 'eval-num', 'aria-hidden': 'true'}); bar.append(num); }
+    num.textContent = mate ? 'M' + mate : (scoreForPlayer >= 0 ? '+' : '−') + (Math.min(Math.abs(scoreForPlayer), 9990) / 100).toFixed(1);
+    num.className = 'eval-num' + (mate ? (scoreForPlayer > 0 ? ' mate-for' : ' mate-against') : scoreForPlayer >= 80 ? ' up' : scoreForPlayer <= -80 ? ' down' : '');
+    bar.setAttribute('aria-label', t('advantage') + ': ' + (scoreForPlayer >= 0 ? '+' : '') + (scoreForPlayer / 100).toFixed(1));
+    bar.title = bar.getAttribute('aria-label');
+  }
+  // Used by the automated checks to start from a chosen position.
+  testPosition(fen, colour) {
+    this.token++; bot.cancel();
+    this.colour = colour; this.chess = new Chess(fen); this.over = null; clearResult();
+    board.set({chess: this.chess, orientation: colour, mover: colour});
+    this.update();
+    if (this.chess.turn() !== colour) this.botTurn();
+  }
+  // if the player thinks for a long time, Simba dozes off behind the board; any touch wakes him
+  napWatch(waiting) {
+    clearTimeout(this.napTimer); simbaNap(false);
+    if (waiting) this.napTimer = setTimeout(() => { if (controller === this && !this.over) simbaNap(true); }, 25000);
+  }
+  simbaMood() { const e = this.evalHist?.at(-1) ?? 0; return e <= -250 ? 'winning' : e >= 250 ? 'losing' : 'calm'; }
+  lastMove() { const v = this.chess.history({verbose: true}); return v.length ? {from: v.at(-1).from, to: v.at(-1).to} : null; }
+  remark(move, byPlayer) {
+    if (move.captured) flyCapture(move, byPlayer);
+    if (move.flags.includes('k') || move.flags.includes('q')) return voice.say('castle', {force: true});
+    if (move.promotion) return voice.say(move.san.includes('+') ? 'promotionCheck' : 'promotion', {force: true});
+    if (move.flags.includes('e')) return voice.say('enPassant', {force: true});
+    if (move.captured === 'q') return voice.say('queenTaken');
+    if (move.san.includes('+')) return voice.say(byPlayer ? 'youCheck' : 'simbaChecks');
+  }
+  async onMove({from, to, promotion}) {
+    if (this.over || this.chess.turn() !== this.colour || bot.busy) return;
+    let move;
+    try { move = this.chess.move({from, to, promotion}); } catch { return; }
+    board.clearArrows();
+    const token = this.token;
+    if (move.captured === 'q' || move.captured === 'r') setTimeout(() => { if (controller === this) catPop('shock'); }, 420);
+    await board.set({last: {from, to}});
+    if (token !== this.token || controller !== this) return;
+    announce(t('moved', {piece: '', from, to}).trim() + (move.san.includes('+') ? ' · ' + t('check') : ''));
+    this.remark(move, true);
+    if (this.checkOver()) return;
+    this.botTurn();
+  }
+  async botTurn() {
+    const token = ++this.token;
+    const started = performance.now();
+    const history = this.chess.history({verbose: true}).map(m => m.before);
+    const request = bot.ask(this.chess.fen(), this.level === 'gm' ? 'gm' + (this.settings.gmElo || 'max') : this.level, history);
+    this.update();
+    let reply;
+    try { reply = await request; } catch (e) { if (e instanceof Cancelled) return; throw e; }
+    // A quick reply still gets a short pause so the move is visible as Simba's.
+    const wait = 450 - (performance.now() - started);
+    if (wait > 0) await new Promise(r => setTimeout(r, wait));
+    if (token !== this.token) return;
+    const uci = reply.move;
+    let move;
+    try { move = this.chess.move({from: uci.slice(0, 2), to: uci.slice(2, 4), promotion: uci[4]}); }
+    catch {
+      // Never expected: the engine's move is always checked by chess.js. Play any legal move instead.
+      const legal = this.chess.moves({verbose: true});
+      move = this.chess.move(legal[Math.floor(Math.random() * legal.length)]);
+    }
+    await board.set({last: {from: move.from, to: move.to}});
+    if (token !== this.token) return;
+    announce(t('simbaMoved', {move: move.san}));
+    if (typeof reply.score === 'number' && reply.score > 29700 && !this.mateShown && !this.chess.isGameOver()) {
+      // Simba has found a forced mate and says so, like a stamp in a game
+      this.mateShown = true;
+      const n = Math.ceil((30000 - reply.score) / 2);
+      if (n >= 2) setTimeout(() => { if (controller === this && !this.over) { board.stamp(t('mateIn', {n, w: n % 10 >= 2 && n % 10 <= 4 && (n < 12 || n > 14) ? 'хода' : 'ходов'}), null, true); catPop('sit'); } }, 500);
+    }
+    if (typeof reply.score === 'number' && reply.score < -250 && !this.firedShown && !this.chess.isGameOver()) { this.firedShown = true; setTimeout(() => { if (controller === this && !this.over) catPop('fired'); }, 300); }
+    if (typeof reply.score === 'number') { this.showEval(-reply.score); this.evalHist[this.chess.history().length] = Math.max(-1200, Math.min(1200, -reply.score)); this.drawSpark(); }
+    this.remark(move, false);
+    if (this.checkOver()) return;
+    // like a real player, Simba resigns a hopeless position instead of dragging it out (not as a novice)
+    this.lostStreak = typeof reply.score === 'number' && reply.score <= -900 && this.level !== 'novice' ? (this.lostStreak || 0) + 1 : 0;
+    if (this.lostStreak >= 2) { this.resign(); return; }
+    this.update();
+  }
+  resign() {
+    this.over = t('simbaResigns');
+    this.update();
+    app.dataset.result = 'youWin';
+    announce(t('resultTitle') + '. ' + this.over);
+    const gain = 100 * ({novice: 1, club: 2, expert: 3, master: 5, gm: 8}[this.level] || 1);
+    respect.add(gain);
+    setTimeout(() => { if (this.over) showResult('youWin', this.over, gain); }, 450);
+    showNextSteps({again: () => this.start()});
+    if (this.chess.history().length) panel.prepend(h('button', {type: 'button', class: 'ctl review-open wide', onclick: () => transit(() => openReview(this))}, ic('chart'), h('span', {text: t('reviewBtn')})));
+  }
+  checkOver() {
+    const c = this.chess;
+    let result = null, mood = 'draw';
+    if (c.isCheckmate()) { const playerWon = c.turn() !== this.colour; result = t(playerWon ? 'youWin' : 'simbaWins'); mood = playerWon ? 'youWin' : 'simbaWins'; }
+    else if (c.isStalemate()) result = t('stalemate');
+    else if (c.isThreefoldRepetition()) result = t('repetition');
+    else if (c.isInsufficientMaterial()) result = t('insufficient');
+    else if (c.isDraw()) result = t('fifty');
+    if (!result) { this.update(); return false; }
+    this.over = result;
+    this.update();
+    app.dataset.result = mood;
+    announce(t('resultTitle') + '. ' + result);
+    voice.say(mood === 'draw' ? 'draw' : mood, {force: true});
+    const gain = mood === 'youWin' ? 100 * ({novice: 1, club: 2, expert: 3, master: 5, gm: 8}[this.level] || 1) : mood === 'draw' ? 30 : 0;
+    if (gain) respect.add(gain);
+    if (mood === 'youWin') {
+      badges.earn('firstWin');
+      if (c.history().length <= 50) badges.earn('quick');
+      if (!this.helped) badges.earn('noHints');
+      if (this.level === 'master') badges.earn('master');
+      if (this.level === 'gm') { badges.earn('stockfish'); badges.earn('master'); }
+    } else if (mood === 'draw') badges.earn('draw');
+    // the mating move plays again, slowly, while the board leans in toward the king
+    if (c.isCheckmate() && !matchMedia('(prefers-reduced-motion: reduce)').matches) { const lm = c.history({verbose: true}).at(-1); board.mateReplay(lm.from, lm.to); }
+    if (mood === 'simbaWins') $('#board-host').classList.add('wasted');
+    setTimeout(() => { if (this.over) showResult(mood, result, gain); }, c.isCheckmate() && !matchMedia('(prefers-reduced-motion: reduce)').matches ? 1900 : 450);
+    showNextSteps({again: () => this.start()});
+    if (c.history().length) panel.prepend(h('button', {type: 'button', class: 'ctl review-open wide', onclick: () => transit(() => openReview(this))}, ic('chart'), h('span', {text: t('reviewBtn')})));
+    return true;
+  }
+  // a small live line of the advantage, drawn from Simba's own evaluations after each of its moves
+  drawSpark() {
+    const pts = this.evalHist.map((v, i) => [i, v]).filter(([, v]) => v !== undefined);
+    if (pts.length < 2) { this.spark.replaceChildren(); return; }
+    const W = 300, H = 46, n = Math.max(12, pts.at(-1)[0]);
+    const x = i => 4 + (W - 8) * i / n, y = v => H / 2 - (H / 2 - 4) * Math.tanh(v / 450);
+    const d = pts.map(([i, v], k) => (k ? 'L' : 'M') + x(i).toFixed(1) + ' ' + y(v).toFixed(1)).join(' ');
+    const last = pts.at(-1);
+    this.spark.innerHTML = `<span>${t('advantage')}</span><svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none"><line x1="0" y1="${H / 2}" x2="${W}" y2="${H / 2}" class="mid"/><path d="${d} L${x(last[0])} ${H / 2} L${x(pts[0][0])} ${H / 2} Z" class="area"/><path d="${d}" class="line"/><circle cx="${x(last[0])}" cy="${y(last[1])}" r="3.5"/></svg>`;
+  }
+  undo() {
+    this.helped = true;
+    const wasThinking = bot.busy;
+    this.token++; bot.cancel();
+    const steps = wasThinking ? 1 : (this.chess.turn() === this.colour ? 2 : 1);
+    for (let i = 0; i < steps; i++) {
+      if (this.chess.history().length <= (this.colour === 'b' ? 1 : 0)) break;
+      this.chess.undo();
+    }
+    this.over = null;
+    delete app.dataset.result;
+    clearResult();
+    $('#next-steps').hidden = true;
+    voice.say('undo');
+    this.update();
+    if (this.chess.turn() !== this.colour) this.botTurn();
+  }
+}
+
+// ---------- grandmaster positions ----------
+const puzzleState = (() => {
+  try { const saved = JSON.parse(sessionStorage.getItem('simba-positions')); if (Array.isArray(saved) && saved.length === PUZZLES.length) return saved; } catch {}
+  return PUZZLES.map(() => 'open');
+})();
+const savePuzzles = () => { try { sessionStorage.setItem('simba-positions', JSON.stringify(puzzleState)); } catch {} };
+class PuzzleController {
+  constructor(index) {
+    this.load(index);
+    // the detective comes out once each time the grandmaster positions are opened
+    setTimeout(() => { if (controller === this) catPop('detective'); }, 700);
+  }
+  destroy() { clearTimeout(this.revertTimer); board.clearMarks(); board.clearArrows(); }
+  load(index) {
+    clearTimeout(this.revertTimer);
+    board.clearArrows();
+    this.index = index;
+    this.p = PUZZLES[index];
+    this.hints = 0;
+    this.chess = new Chess(this.p.before);
+    const side = this.chess.turn();
+    board.clearMarks();
+    board.set({chess: this.chess, orientation: side, interactive: true, mover: side, last: null});
+    const names = h('p', {class: 'players'},
+      h('span', {class: 'side w', 'aria-hidden': 'true'}), pick(PLAYERS[this.p.white], lang), ' — ',
+      h('span', {class: 'side b', 'aria-hidden': 'true'}), pick(PLAYERS[this.p.black], lang));
+    this.feedback = h('div', {class: 'feedback', role: 'status'});
+    this.actions = h('div', {class: 'puzzle-actions'});
+    this.finished = false;
+    app.dataset.phase = 'puzzle';
+    const arrow = (dir, i) => h('button', {type: 'button', class: 'pos-nav', disabled: !PUZZLES[i], 'aria-label': t(dir < 0 ? 'prevPuzzle' : 'nextPuzzle'), onclick: () => this.go(i)},
+      ic(dir < 0 ? 'chevronPrev' : 'chevronNext'));
+    head.replaceChildren(
+      h('p', {class: 'kicker pos-line'}, arrow(-1, index - 1), h('span', {text: t('puzzleOf', {n: index + 1, total: PUZZLES.length})}), arrow(1, index + 1),
+        h('span', {class: 'medals'}, ...PUZZLES.map((_, i) => h('button', {type: 'button', class: 'medal ' + puzzleState[i] + (i === index ? ' current' : ''), 'aria-label': t('puzzleOf', {n: i + 1, total: PUZZLES.length}), onclick: () => this.go(i)})))),
+      names,
+      h('p', {class: 'meta'}, 'Jerusalem Masters 2026 · ' + pick(this.p.event, lang)),
+      h('p', {class: 'to-move'}, h('strong', {text: t(side === 'w' ? 'whiteToMove' : 'blackToMove')}), ' · ', sanText(this.p.lastMove)),
+      h('h2', {class: 'question', text: pick(this.p.question, lang)}));
+    // On a wide screen the answer appears beside the board; on a phone, right under it.
+    const wide = matchMedia('(min-width: 900px)').matches;
+    // a postcard from Jerusalem, where these positions were played (loaded lazily, small file on phones)
+    const card = h('figure', {class: 'pz-postcard'},
+      h('img', {src: jerSmallUrl, srcset: `${jerSmallUrl} 800w, ${jerUrl} 1600w`, sizes: '(min-width: 900px) 560px, 100vw', alt: '', width: 1600, height: 700, loading: 'lazy', decoding: 'async'}),
+      h('figcaption', {}, h('strong', {text: 'Jerusalem Masters 2026'}), h('span', {text: t('jerusalem')})));
+    const cover = h('img', {class: 'pz-cover', src: COVERS[index % COVERS.length], alt: '', width: 480, height: 600, loading: 'lazy', decoding: 'async'});
+    panel.replaceChildren(h('p', {class: 'fine how', text: t('howTo')}), wide ? this.feedback : '', h('div', {class: 'pz-art'}, cover, card));
+    $('#board-controls').replaceChildren(...[this.actions, wide ? null : this.feedback].filter(Boolean));
+    this.renderActions();
+  }
+  go(i) { history.replaceState(null, '', '#position-' + (i + 1)); this.load(i); }
+  renderActions() {
+    const done = this.chess.fen() !== this.p.before;
+    const solvedNow = this.finished;
+    this.actions.replaceChildren(...[
+      !solvedNow ? h('button', {type: 'button', class: 'ctl', onclick: () => this.hint()}, ic('hint'), t('hint')) : null,
+      !solvedNow ? h('button', {type: 'button', class: 'ctl', onclick: () => this.reveal()}, ic('reveal'), t('showMove')) : null,
+      solvedNow ? h('button', {type: 'button', class: 'ctl', onclick: () => this.load(this.index)}, ic('retry'), t('tryAgain')) : null,
+      solvedNow && this.index < PUZZLES.length - 1 ? h('button', {type: 'button', class: 'ctl strong', onclick: () => this.go(this.index + 1)}, t('nextPuzzle'), ic('next')) : null].filter(Boolean));
+    void done;
+  }
+  hint() {
+    if (!this.hints) catPop('idea');
+    this.hints++;
+    this.feedback.replaceChildren(h('p', {class: 'hint-text', text: pick(this.p.hint, lang)}));
+    this.feedback.scrollIntoView({block: 'nearest', behavior: 'smooth'});
+    if (this.hints >= 2) board.mark(this.p.from, 'hint');
+  }
+  async onMove({from, to, promotion}) {
+    if (this.finished) return;
+    clearTimeout(this.revertTimer);
+    let move;
+    try { move = this.chess.move({from, to, promotion}); } catch { return; }
+    const player = pick(this.p.short, lang);
+    if (from === this.p.from && to === this.p.to && (promotion || undefined) === this.p.promotion) {
+      this.chess.undo(); board.render();
+      return this.finish('solved');
+    }
+    await board.set({last: {from, to}, interactive: false});
+    if (controller !== this) return;
+    const sameSquare = from === this.p.from && to === this.p.to;
+    sound.play('wrong');
+    this.feedback.replaceChildren(h('p', {class: 'wrong', text: t(sameSquare ? 'wrongPiece' : 'wrong', {player})}));
+    this.feedback.scrollIntoView({block: 'nearest', behavior: 'smooth'});
+    voice.say('wrongTry');
+    // Put the position back so the reader can try again.
+    this.revertTimer = setTimeout(() => {
+      this.chess.undo();
+      board.set({last: null, interactive: true});
+    }, 1100);
+  }
+  async reveal() { return this.finish('revealed'); }
+  async finish(how) {
+    this.finished = true;
+    board.set({interactive: false});
+    board.clearMarks();
+    if (how === 'revealed') { board.arrow(this.p.from, this.p.to); await new Promise(r => setTimeout(r, 650)); if (controller !== this) return; }
+    this.chess.move({from: this.p.from, to: this.p.to, promotion: this.p.promotion});
+    await board.set({last: {from: this.p.from, to: this.p.to}, interactive: false});
+    if (how === 'solved') board.arrow(this.p.from, this.p.to, {draw: true});
+    // Check the result against the verified final position from the file.
+    const ok = this.chess.fen() === this.p.after;
+    app.dataset.verified = ok ? 'yes' : 'NO';
+    if (!ok) console.error('Position mismatch', this.p.id, this.chess.fen(), this.p.after);
+    if (puzzleState[this.index] === 'open') {
+      puzzleState[this.index] = how; savePuzzles();
+      if (puzzleState.every(x => x === 'solved')) badges.earn('puzzles');
+      const gain = how === 'solved' ? 50 : 10;
+      respect.add(gain);
+      banner(t(how === 'solved' ? 'missionPassed' : 'missionSeen'), '+' + gain + ' ' + t('respect').toUpperCase(), how === 'solved' ? 'passed' : 'seen');
+    }
+    const medal = document.querySelectorAll('.medal')[this.index];
+    if (medal) { medal.className = 'medal ' + puzzleState[this.index] + ' current'; // the medal flips like a coin and throws off a ring of sparks
+      medal.animate([{transform: 'scale(1) rotateY(0)'}, {transform: 'scale(2.2) rotateY(540deg)', offset: .55}, {transform: 'scale(1) rotateY(720deg)'}], {duration: 1100, easing: 'cubic-bezier(.3,.7,.3,1)'});
+      if (!matchMedia('(prefers-reduced-motion: reduce)').matches) for (let k = 0; k < 10; k++) {
+        const sp = h('i', {class: 'medal-spark', 'aria-hidden': 'true'}); medal.append(sp);
+        const ang = k / 10 * Math.PI * 2;
+        sp.animate([{transform: 'translate(-50%,-50%) scale(1)', opacity: 1}, {transform: `translate(calc(-50% + ${Math.cos(ang) * 34}px), calc(-50% + ${Math.sin(ang) * 34}px)) scale(.2)`, opacity: 0}], {duration: 700, delay: 500, easing: 'ease-out', fill: 'both'}).onfinish = () => sp.remove();
+      } }
+    const player = pick(this.p.short, lang);
+    const head = how === 'solved' ? t('solved', {player}) : null;
+    const moveNo = Math.ceil(this.p.ply / 2) + (this.p.ply % 2 ? '.' : '…') + this.p.san;
+    const link = '/' + prefix(lang) + 'game-analysis/jerusalem-masters-2026/' + this.p.id + '#ply-' + this.p.ply;
+    this.feedback.replaceChildren(
+      h('p', {class: how === 'solved' ? 'right' : 'shown'}, head ? h('strong', {text: head + ' '}) : null,
+        how === 'revealed' ? t('revealed', {player, san: '⁨' + moveNo + '⁩'}) : sanText(moveNo)),
+      h('p', {class: 'idea', text: pick(this.p.idea, lang)}),
+      h('p', {}, h('a', {class: 'text-link', href: link}, t('fullAnalysis'), ic('external'))));
+    announce((head || '') + ' ' + moveNo + '. ' + pick(this.p.idea, lang));
+    if (how === 'solved') { setTimeout(() => sound.play('right'), 250); setTimeout(catLeap, 350); }
+    if (how === 'solved') voice.say(this.p.voice === 'knightJump' ? 'knightJump' : 'solvedPromo', {force: true});
+    this.renderActions();
+    this.feedback.scrollIntoView({block: 'nearest', behavior: 'smooth'});
+    const seen = puzzleState.filter(s => s !== 'open').length;
+    if (seen >= 2) showNextSteps({again: () => setMode('play'), note: seen === PUZZLES.length ? t('allSolved') : null});
+  }
+}
+
+// ---------- next steps after a game or a few positions ----------
+let nextEventPromise = null;
+function showNextSteps({again, note}) {
+  const box = $('#next-steps');
+  const eventSlot = h('div', {class: 'next-event'});
+  box.replaceChildren(...[
+    h('h2', {text: t('nextTitle')}),
+    note ? h('p', {text: note}) : null,
+    h('div', {class: 'next-actions'},
+      h('button', {type: 'button', class: 'primary', onclick: () => { box.hidden = true; again(); }}, app.dataset.mode === 'puzzle' ? t('modePlay') : t('again')),
+      h('a', {class: 'button secondary', href: site('chess')}, t('classes'))),
+    eventSlot,
+    h('p', {class: 'support'},
+      h('a', {class: 'support-link', 'data-give': '', href: DONATE[lang]}, ic('heart'), t('support')),
+      ' ', h('small', {text: t('supportNote')}))].filter(Boolean));
+  box.hidden = false;
+  nextEventPromise ||= findNextEvent();
+  nextEventPromise.then(ev => {
+    if (!ev) { eventSlot.replaceChildren(h('a', {class: 'text-link', href: site('schedule') + '#week-calendar'}, ic('calendar'), t('calendar'))); return; }
+    eventSlot.replaceChildren(
+      h('p', {class: 'kicker', text: ev.kind === 'class' ? t('nextClass') : t('nextEvent')}),
+      h('a', {class: 'event-link', href: ev.href}, h('strong', {text: ev.title}), h('span', {text: ev.when})),
+      h('a', {class: 'text-link', href: site('schedule') + '#week-calendar'}, ic('calendar'), t('calendar')));
+  });
+}
+
+// Read the club calendar page of this language, so the game always shows the next real meeting.
+async function findNextEvent() {
+  try {
+    let res = await fetch(site('schedule'), {credentials: 'omit'});
+    if (!res.ok) res = await fetch(site('schedule') + '.html', {credentials: 'omit'});
+    if (!res.ok) return null;
+    const doc = new DOMParser().parseFromString(await res.text(), 'text/html');
+    const clock = new Intl.DateTimeFormat('en-CA', {timeZone: 'Asia/Jerusalem', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hourCycle: 'h23'});
+    const parts = Object.fromEntries(clock.formatToParts(new Date()).map(p => [p.type, p.value]));
+    const today = `${parts.year}-${parts.month}-${parts.day}`, nowTime = `${parts.hour}:${parts.minute}`;
+    const events = [];
+    for (const article of doc.querySelectorAll('.weekly-clubs article')) {
+      const time = article.querySelector('time[datetime]');
+      const link = article.querySelector('h3 a');
+      if (!time || !link) continue;
+      const dt = time.getAttribute('datetime');
+      const future = dt.includes('T') ? Date.parse(dt) > Date.now() : dt >= today;
+      if (!future) continue;
+      const extra = time.nextElementSibling?.tagName === 'BDI' ? ' · ' + time.nextElementSibling.textContent : '';
+      events.push({sort: dt.includes('T') ? new Date(dt).toISOString() : dt + 'T00:00', title: link.textContent.trim(), href: link.getAttribute('href'), when: time.textContent.trim() + extra, kind: 'event'});
+    }
+    events.sort((a, b) => a.sort.localeCompare(b.sort));
+    if (events.length) return events[0];
+    // No announced meeting ahead: show the next weekly chess class instead.
+    const base = new Date(today + 'T00:00:00Z');
+    let best = null;
+    for (const section of doc.querySelectorAll('[data-weekday]')) {
+      const weekday = +section.dataset.weekday;
+      for (const row of section.querySelectorAll('li[data-activity="chess"][data-from]')) {
+        const time = row.querySelector('.weekly-time')?.textContent.trim() || '';
+        const start = time.slice(0, 5);
+        const from = new Date(row.dataset.from + 'T00:00:00Z');
+        let d = from > base ? from : base;
+        d = new Date(d.getTime() + ((weekday - d.getUTCDay() + 7) % 7) * 864e5);
+        if (+d === +base && start <= nowTime) d = new Date(d.getTime() + 7 * 864e5);
+        const key = d.toISOString().slice(0, 10) + 'T' + start;
+        if (!best || key < best.key) {
+          const date = new Intl.DateTimeFormat(lang, {weekday: 'long', day: 'numeric', month: 'long', timeZone: 'UTC'}).format(d);
+          best = {key, kind: 'class', title: row.querySelector('.weekly-name')?.textContent.trim() + ' · ' + (row.querySelector('small')?.textContent.trim() || ''), when: date + ' · ' + time, href: site('schedule') + '#week-calendar-' + d.toISOString().slice(0, 10)};
+        }
+      }
+    }
+    return best;
+  } catch { return null; }
+}
+
+// ---------- carousel ----------
+function buildStories() {
+  const section = $('#stories');
+  const track = $('.story-track', section);
+  STORIES.forEach((s, i) => {
+    let media;
+    if (s.photo) {
+      media = h('figure', {class: 'story-media'},
+        h('img', {src: s.photo.src, width: s.photo.w, height: s.photo.h, loading: 'lazy', decoding: 'async', alt: pick(s.photo.caption, lang)}),
+        h('figcaption', {text: pick(s.photo.caption, lang)}));
+    } else {
+      media = h('figure', {class: 'story-media diagram'}, miniBoard(s.diagram, {flipped: s.flipped, label: pick(s.diagramAlt, lang)}), h('figcaption', {text: pick(s.diagramAlt, lang)}));
+    }
+    const a = s.action;
+    const action = a.kind === 'link'
+      ? h('a', {class: 'button primary', href: a.href(lang)}, t(a.label), ic('external'))
+      : h('button', {type: 'button', class: 'primary', onclick: () => a.kind === 'play' ? setMode('play') : setMode('puzzle', {puzzle: a.puzzle})}, t(a.label));
+    const srcUrl = typeof s.source.url === 'function' ? s.source.url(lang) : s.source.url;
+    track.append(h('li', {class: 'story', id: 'story-' + s.id, onpointermove: tiltCard, onpointerleave: untiltCard, 'aria-roledescription': 'slide', 'aria-label': t('cardOf', {n: i + 1, total: STORIES.length})},
+      media,
+      h('div', {class: 'story-body'},
+        h('p', {class: 'kicker', text: pick(s.kicker, lang)}),
+        h('p', {class: 'story-text', text: pick(s.text, lang)}),
+        h('p', {class: 'source'}, t('source') + ': ', h('a', {href: srcUrl, rel: srcUrl.startsWith('http') ? 'noopener' : null, target: srcUrl.startsWith('http') ? '_blank' : null}, pick(s.source.label, lang), srcUrl.startsWith('http') ? ic('external') : '')),
+        action)));
+  });
+  const cards = [...track.children];
+  const count = $('.story-count', section);
+  const prev = $('[data-story=prev]', section), next = $('[data-story=next]', section);
+  let current = 0;
+  const show = i => {
+    current = Math.max(0, Math.min(cards.length - 1, i));
+    cards[current].scrollIntoView({block: 'nearest', inline: 'start', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth'});
+    sync(current);
+  };
+  const sync = i => {
+    current = i;
+    count.textContent = t('cardOf', {n: i + 1, total: cards.length});
+    prev.disabled = i === 0; next.disabled = i === cards.length - 1;
+    cards.forEach((c, k) => c.toggleAttribute('data-current', k === i));
+  };
+  prev.addEventListener('click', () => show(current - 1));
+  next.addEventListener('click', () => show(current + 1));
+  track.addEventListener('keydown', e => {
+    const forward = lang === 'he' ? 'ArrowLeft' : 'ArrowRight', back = lang === 'he' ? 'ArrowRight' : 'ArrowLeft';
+    if (e.key === forward) { e.preventDefault(); show(current + 1); }
+    if (e.key === back) { e.preventDefault(); show(current - 1); }
+  });
+  // Swipes scroll the track natively; follow which card is at the start edge.
+  let raf = 0;
+  track.addEventListener('scroll', () => {
+    cancelAnimationFrame(raf);
+    raf = requestAnimationFrame(() => {
+      const step = cards[1].offsetLeft - cards[0].offsetLeft || 1;
+      const max = track.scrollWidth - track.clientWidth;
+      const pos = Math.abs(track.scrollLeft);
+      sync(pos >= max - 4 && current >= Math.round(pos / Math.abs(step)) ? Math.max(current, Math.round(pos / Math.abs(step))) : Math.round(pos / Math.abs(step)));
+    });
+  }, {passive: true});
+  sync(0);
+}
+
+// ---------- title screen: a small 3D board plays a famous finish on its own ----------
+function startDemo() {
+  const host = $('.hero-demo .board');
+  if (!host) return;
+  const demo = new Board(host, {lang, silent: true, demo: true, onMove: () => {}});
+  demo.set3d(true);
+  // Sarana – So, the first blitz of the final: the last moves before and including 35.Nxb5, then a fresh start.
+  const lines = [
+    {fen: PUZZLES[0].before, moves: ['Nxb5', 'Qd7', 'Nd6', 'Qxc7', 'Qxc4']},
+    {fen: 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1', moves: ['e4', 'e5', 'Bc4', 'Nc6', 'Qh5', 'Nf6', 'Qxf7#']}
+  ];
+  let li = 0, mi = 0, chess = new Chess(lines[0].fen), timer;
+  demo.set({chess, orientation: 'w', interactive: false});
+  const step = () => {
+    if (app.dataset.mode !== 'home' || document.hidden) { timer = setTimeout(step, 1500); return; }
+    const line = lines[li];
+    if (mi < line.moves.length) {
+      try { const m = chess.move(line.moves[mi++]); demo.set({last: {from: m.from, to: m.to}}); } catch { mi = line.moves.length; }
+      timer = setTimeout(step, 1300);
+    } else {
+      li = (li + 1) % lines.length; mi = 0; chess = new Chess(lines[li].fen);
+      timer = setTimeout(() => { demo.set({chess, last: null}); timer = setTimeout(step, 1400); }, 1800);
+    }
+  };
+  timer = setTimeout(step, 1600);
+}
+
+// ---------- start ----------
+for (const b of document.querySelectorAll('[data-mode-tab]')) b.addEventListener('click', () => setMode(b.dataset.modeTab));
+for (const b of document.querySelectorAll('[data-start]')) b.addEventListener('click', () => setMode(b.dataset.start));
+$('#voice-toggle').addEventListener('click', () => voice.toggle());
+$('#talk-toggle').addEventListener('click', () => voice.toggle());
+voice.on = !voice.on; voice.toggle(); // paint both switches without changing the setting
+$('#voice-toggle').setAttribute('aria-pressed', String(voice.on));
+$('#voice-toggle span').textContent = t(voice.on ? 'voiceOn' : 'voiceOff');
+$('#voice-toggle i').innerHTML = icon(voice.on ? 'talk' : 'mute');
+installPieces();
+// a captured piece flies into the tray of the side that took it
+board.onCapture = (rect, code) => {
+  if (app.dataset.mode !== 'play' || !controller?.colour || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  const takerIsPlayer = code[0] !== controller.colour;
+  const tray = $(takerIsPlayer ? '.hud.bottom .hud-taken' : '.hud.top .hud-taken') || $(takerIsPlayer ? '.hud.bottom' : '.hud.top');
+  if (!tray) return;
+  const to = tray.getBoundingClientRect();
+  const ghost = h('div', {class: 'fly-piece'}); ghost.innerHTML = pieceSVG(code);
+  Object.assign(ghost.style, {left: rect.left + 'px', top: rect.top + 'px', width: rect.width + 'px', height: rect.height + 'px'});
+  document.body.append(ghost);
+  const dx = to.right - 14 - (rect.left + rect.width / 2), dy = to.top + to.height / 2 - (rect.top + rect.height / 2);
+  ghost.animate([{transform: 'translate(0,0) scale(1)', opacity: 1}, {transform: `translate(${dx * .5}px, ${dy * .5 - 60}px) scale(.8) rotate(-20deg)`, opacity: 1, offset: .5},
+    {transform: `translate(${dx}px, ${dy}px) scale(.3) rotate(-40deg)`, opacity: .2}], {duration: 650, easing: 'cubic-bezier(.4,0,.2,1)'}).onfinish = () => ghost.remove();
+};
+// board tools: 3D view and sound
+const viewBtn = $('#view-toggle'), soundBtn = $('#sound-toggle'), themeBtn = $('#theme-toggle'), styleBtn = $('#style-toggle');
+// ---------- piece sets and board skins ----------
+const look = (() => { try { return {pieces: 'club', board: 'club', scene: 'lights', ...JSON.parse(localStorage.getItem('simba-look') || '{}')}; } catch { return {pieces: 'club', board: 'club', scene: 'lights'}; } })();
+const applyLook = () => { document.documentElement.dataset.pieces = look.pieces; document.documentElement.dataset.board = look.board; document.documentElement.dataset.scene = look.scene; try { localStorage.setItem('simba-look', JSON.stringify(look)); } catch {} };
+applyLook();
+function closePop() { $('.tool-pop')?.remove(); styleBtn?.setAttribute('aria-expanded', 'false'); document.removeEventListener('pointerdown', popOutside, true); document.removeEventListener('keydown', popKey); }
+function popOutside(e) { if (!e.target.closest('.tool-pop, #style-toggle, #respect')) closePop(); }
+function popKey(e) { if (e.key === 'Escape') closePop(); }
+function openPop(anchor, content, label) {
+  closePop();
+  const pop = h('div', {class: 'tool-pop', role: 'dialog', 'aria-label': label}, content);
+  document.body.append(pop);
+  const r = anchor.getBoundingClientRect(), w = pop.offsetWidth;
+  pop.style.top = (r.bottom + scrollY + 8) + 'px';
+  pop.style.left = Math.max(8, Math.min(innerWidth - w - 8, r.left + r.width / 2 - w / 2)) + 'px';
+  document.addEventListener('pointerdown', popOutside, true); document.addEventListener('keydown', popKey);
+  return pop;
+}
+function styleMenu() {
+  const swatch = (kind, value, label) => {
+    const b = h('button', {type: 'button', class: 'swatch ' + kind + ' ' + kind + '-' + value, 'aria-pressed': String(look[kind] === value), onclick: () => { look[kind] = value; applyLook(); for (const x of b.parentElement.children) x.setAttribute('aria-pressed', String(x === b)); }},
+      kind === 'pieces' ? (() => { const i = h('span', {class: 'swatch-art', 'data-set': value}); i.innerHTML = value === 'geo' ? geoMini('n', '#ffe9d2', '#a8492f') + geoMini('q', '#17807e', '#021a20') : pieceSVG('wn', 'mini') + pieceSVG('bq', 'mini'); return i; })() : kind === 'scene' ? h('span', {class: 'swatch-art', 'data-scene': value}) : h('span', {class: 'swatch-art', 'data-skin': value}, h('i'), h('i'), h('i'), h('i')),
+      h('span', {text: label}));
+    return b;
+  };
+  return h('div', {class: 'style-menu'},
+    h('h3', {text: t('stylePieces')}), h('div', {class: 'swatches'}, swatch('pieces', 'club', t('setClub')), swatch('pieces', 'classic', t('setClassic')), swatch('pieces', 'neon', t('setNeon')), swatch('pieces', 'geo', t('setGeo'))),
+    h('h3', {text: t('styleBoard')}), h('div', {class: 'swatches'}, swatch('board', 'club', t('skinClub')), swatch('board', 'wood', t('skinWood')), swatch('board', 'marble', t('skinMarble')), swatch('board', 'sand', t('skinSand'))),
+    h('h3', {text: t('styleScene')}), h('div', {class: 'swatches'}, swatch('scene', 'lights', t('sceneLights')), swatch('scene', 'day', t('sceneDay')), swatch('scene', 'hall', t('sceneHall'))));
+}
+styleBtn?.addEventListener('click', () => { if ($('.tool-pop .style-menu')) return closePop(); openPop(styleBtn, styleMenu(), t('styleBtn')); styleBtn.setAttribute('aria-expanded', 'true'); });
+// ---------- awards ----------
+const BADGES = [['firstWin', 'wk'], ['quick', 'wn'], ['noHints', 'wb'], ['master', 'wr'], ['stockfish', 'wq'], ['puzzles', 'bq'], ['openings', 'bn'], ['draw', 'bk']];
+const badgeKey = id => 'b' + id[0].toUpperCase() + id.slice(1);
+const badges = {
+  get all() { try { return JSON.parse(localStorage.getItem('simba-badges') || '[]'); } catch { return []; } },
+  has(id) { return this.all.includes(id); },
+  earn(id) {
+    if (this.has(id)) return;
+    try { localStorage.setItem('simba-badges', JSON.stringify([...this.all, id])); } catch { return; }
+    const code = BADGES.find(b => b[0] === id)[1];
+    const toast = h('div', {class: 'badge-toast', role: 'status'}, badgeArt(id, true), h('span', {}, h('small', {text: t('badgeNew')}), h('strong', {text: t(badgeKey(id))})));
+    document.body.append(toast);
+    const n = document.querySelectorAll('.badge-toast').length - 1; toast.style.setProperty('--n', n);
+    setTimeout(() => { toast.classList.add('out'); setTimeout(() => toast.remove(), 600); }, 4200 + n * 600);
+    respect.paint();
+  }
+};
+function badgeArt(id, earned) { return h('span', {class: 'badge-art' + (earned ? ' earned' : '')}, h('img', {src: BADGE_ART[id], alt: '', width: 96, height: 96, loading: 'lazy', decoding: 'async'})); }
+function badgeShelf() {
+  const have = badges.all;
+  return h('div', {class: 'badge-shelf'}, h('h3', {text: t('badges') + ' · ' + t('badgeCount', {n: have.length, total: BADGES.length})}),
+    h('ul', {}, ...BADGES.map(([id, code]) => h('li', {class: have.includes(id) ? 'earned' : ''}, badgeArt(id, have.includes(id)), h('span', {}, h('strong', {text: t(badgeKey(id))}), h('small', {text: t(badgeKey(id) + 'Sub')}))))));
+}
+$('#respect')?.addEventListener('click', () => { if ($('.tool-pop .badge-shelf')) return closePop(); openPop($('#respect'), badgeShelf(), t('badges')); });
+const seenOpenings = { add(name) { try { const s = new Set(JSON.parse(localStorage.getItem('simba-openings') || '[]')); s.add(name); localStorage.setItem('simba-openings', JSON.stringify([...s])); if (s.size >= 5) badges.earn('openings'); } catch {} } };
+let theme = (() => { try { return localStorage.getItem('simba-theme') === 'beach' ? 'beach' : 'night'; } catch { return 'night'; } })();
+document.documentElement.dataset.theme = theme;
+let view3d = (() => { try { return localStorage.getItem('simba-view') !== 'flat'; } catch { return true; } })();
+const paintTools = () => {
+  viewBtn.innerHTML = icon(view3d ? 'cube' : 'flat'); viewBtn.setAttribute('aria-pressed', String(view3d));
+  viewBtn.setAttribute('aria-label', t(view3d ? 'view3d' : 'view2d')); viewBtn.title = t(view3d ? 'view3d' : 'view2d');
+  if (styleBtn) { styleBtn.innerHTML = icon('palette'); styleBtn.setAttribute('aria-label', t('styleBtn')); styleBtn.title = t('styleBtn'); }
+  themeBtn.innerHTML = icon(theme === 'beach' ? 'sun' : 'moon');
+  themeBtn.setAttribute('aria-label', t(theme === 'beach' ? 'themeBeach' : 'themeNight')); themeBtn.title = themeBtn.getAttribute('aria-label');
+  soundBtn.innerHTML = icon(sound.on ? 'sound' : 'soundOff'); soundBtn.setAttribute('aria-pressed', String(sound.on));
+  soundBtn.setAttribute('aria-label', t(sound.on ? 'soundOn' : 'soundOff')); soundBtn.title = t(sound.on ? 'soundOn' : 'soundOff');
+};
+board.set3d(view3d);
+viewBtn.addEventListener('click', () => { view3d = !view3d; try { localStorage.setItem('simba-view', view3d ? '3d' : 'flat'); } catch {} board.set3d(view3d); paintTools(); });
+soundBtn.addEventListener('click', () => { sound.toggle(); paintTools(); });
+themeBtn.addEventListener('click', e => {
+  const apply = () => { theme = theme === 'beach' ? 'night' : 'beach'; try { localStorage.setItem('simba-theme', theme); } catch {} document.documentElement.dataset.theme = theme; paintTools(); };
+  // the new theme spreads from the button as a circle (where the browser can do it)
+  if (!document.startViewTransition || matchMedia('(prefers-reduced-motion: reduce)').matches) return apply();
+  const r = themeBtn.getBoundingClientRect();
+  const x = r.left + r.width / 2, y = r.top + r.height / 2, end = Math.hypot(Math.max(x, innerWidth - x), Math.max(y, innerHeight - y));
+  document.startViewTransition(apply).ready.then(() => {
+    document.documentElement.animate({clipPath: [`circle(0px at ${x}px ${y}px)`, `circle(${end}px at ${x}px ${y}px)`]}, {duration: 650, easing: 'cubic-bezier(.4,0,.2,1)', pseudoElement: '::view-transition-new(root)'});
+  }).catch(() => {});
+});
+paintTools();
+respect.paint();
+for (const [sel, name] of [['[data-story=prev]', 'chevronPrev'], ['[data-story=next]', 'chevronNext']]) $(sel).innerHTML = icon(name, {rtl: lang === 'he'});
+window.addEventListener('popstate', fromHash);
+// Show the first position on the board straight away, even before a choice.
+board.set({chess: new Chess(PUZZLES[0].before), orientation: 'w', interactive: false, mover: 'w'});
+fromHash();
+buildStories();
+startDemo();
+app.classList.add('ready');
+window.__simba = {bot, board, get controller() { return controller; }, PUZZLES, puzzleState, openReview, showResult};
+
+// the origin comic slides in when it scrolls into view
+{ const o = $('#origin'); if (o) { if ('IntersectionObserver' in window) new IntersectionObserver((es, io) => { if (es.some(e => e.isIntersecting)) { o.classList.add('seen'); io.disconnect(); } }, {threshold: .2}).observe(o); else o.classList.add('seen'); } }

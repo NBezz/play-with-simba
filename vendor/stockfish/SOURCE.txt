@@ -1,0 +1,4 @@
+Stockfish 19 — free UCI chess engine, GPL-3.0 (see Copying.txt).
+Engine source: https://github.com/official-stockfish/Stockfish
+WebAssembly build used here (stockfish-19-lite-single, npm "stockfish" 19.0.1): https://github.com/nmrugg/stockfish.js
+These two files are unmodified. The rest of "Play with Simba" talks to Stockfish only through UCI text messages to a separate Web Worker.

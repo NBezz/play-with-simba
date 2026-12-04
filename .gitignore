@@ -1,0 +1,18 @@
+node_modules/
+dist/
+preview/
+shots/
+_to_delete/
+*.tgz
+*.tar
+# derived or bulky data: regenerate with the scripts, or fetch with the "Lichess training data" workflow
+data/hce.txt
+data/lichess-*
+data/*.parquet
+hf/
+__pycache__/
+.DS_Store
+/play-with-simba.html
+/ru-play-with-simba.html
+/he-play-with-simba.html
+/fr-play-with-simba.html

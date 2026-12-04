@@ -1,0 +1,471 @@
+// All words on the page, in the order en · ru · he · fr.
+// Puzzles come from verified-positions.json (checked against the club's game archive).
+export const LANGS = ['en', 'ru', 'he', 'fr'];
+export const prefix = lang => (lang === 'en' ? '' : lang + '-');
+export const pick = (value, lang) => (Array.isArray(value) ? value[LANGS.indexOf(lang)] : value);
+
+export const T = {
+  frameTop: ['TSAMERET-DUNA', 'ЦАМЕРЕТ-ДЮНА', 'צמרת־דיונה', 'TSAMERET-DUNA'],
+  frameBottom: ['Chess club · Ashdod', 'Шахматный клуб · Ашдод', 'מועדון שחמט · אשדוד', 'Club d’échecs · Ashdod'],
+  titleA: ['Play with', 'Играй с', 'משחקים עם', 'Joue avec'],
+  titleB: ['Simba', 'Симбой', 'סימבה', 'Simba'],
+  you: ['You', 'Вы', 'את/ה', 'Vous'],
+  simba: ['Simba', 'Симба', 'סימבה', 'Simba'],
+  themeNight: ['Board colours: Vice night (tap for Ashdod beach)', 'Цвета доски: ночной Вайс (нажмите — пляж Ашдода)', 'צבעי הלוח: לילה (הקישו לחוף אשדוד)', 'Couleurs : nuit (touchez pour la plage d’Ashdod)'],
+  themeBeach: ['Board colours: Ashdod beach (tap for night)', 'Цвета доски: пляж Ашдода (нажмите — ночь)', 'צבעי הלוח: חוף אשדוד (הקישו ללילה)', 'Couleurs : plage d’Ashdod (touchez pour la nuit)'],
+  soundOn: ['Sound: on', 'Звук: вкл.', 'צליל: פועל', 'Son : oui'],
+  soundOff: ['Sound: off', 'Звук: выкл.', 'צליל: כבוי', 'Son : non'],
+  view3d: ['3D board: on', 'Объёмная доска: вкл.', 'לוח תלת־ממדי: פועל', 'Échiquier 3D : oui'],
+  view2d: ['3D board: off', 'Объёмная доска: выкл.', 'לוח תלת־ממדי: כבוי', 'Échiquier 3D : non'],
+  winBig: ['Checkmate!', 'Мат!', 'מט!', 'Échec et mat !'],
+  winSmall: ['You beat Simba', 'Вы обыграли Симбу', 'ניצחתם את סימבה', 'Vous avez battu Simba'],
+  loseBig: ['Checkmate', 'Мат', 'מט', 'Échec et mat'],
+  loseSmall: ['Simba won this time', 'В этот раз победил Симба', 'הפעם סימבה ניצח', 'Simba gagne cette fois'],
+  drawBig: ['Draw', 'Ничья', 'תיקו', 'Nulle'],
+  closeResult: ['Look at the board', 'Посмотреть доску', 'להסתכל על הלוח', 'Voir l’échiquier'],
+  respect: ['Respect', 'Респект', 'כבוד', 'Respect'],
+  missionPassed: ['Position solved', 'Задача решена', 'החידה נפתרה', 'Position résolue'],
+  missionSeen: ['Move revealed', 'Ход подсмотрен', 'המסע נחשף', 'Coup dévoilé'],
+  wasted: ['Game lost', 'Партия проиграна', 'המשחק אבוד', 'Partie perdue'],
+  victory: ['Victory', 'Победа', 'ניצחון', 'Victoire'],
+  ranks: [['Rookie', 'Street player', 'Club fighter', 'Block master', 'Grandmaster of Ashdod'], ['Новичок', 'Дворовый игрок', 'Клубный боец', 'Мастер района', 'Гроссмейстер Ашдода'], ['טירון', 'שחקן שכונה', 'לוחם מועדון', 'אמן השכונה', 'רב־אמן של אשדוד'], ['Débutant', 'Joueur de quartier', 'Combattant du club', 'Maître du quartier', 'Grand maître d’Ashdod']],
+  pageTitle: ['Play with Simba', 'Играй с Симбой', 'משחקים עם סימבה', 'Joue avec Simba'],
+  club: ['Tsameret-Duna Chess Club · Ashdod', 'Шахматный клуб «Цамерет-Дюна» · Ашдод', 'מועדון השחמט צמרת־דיונה · אשדוד', 'Club d’échecs Tsameret-Duna · Ashdod'],
+  lede: [
+    'Simba is our club’s ginger cat. Play a game against him, or find the moves grandmasters played at the 2026 Jerusalem Masters.',
+    'Симба — рыжий кот нашего клуба. Сыграйте с ним партию или найдите ход, который сделал гроссмейстер на Jerusalem Masters 2026.',
+    'סימבה הוא החתול הג׳ינג׳י של המועדון שלנו. שחקו נגדו משחק או מצאו את המסע ששיחק רב־אמן במאסטרס ירושלים 2026.',
+    'Simba est le chat roux de notre club. Jouez une partie contre lui ou retrouvez le coup d’un grand maître au Jerusalem Masters 2026.'
+  ],
+  modePlay: ['Play Simba', 'Сыграть с Симбой', 'לשחק נגד סימבה', 'Jouer contre Simba'],
+  modePlaySub: ['A full game, five levels up to Stockfish', 'Целая партия, пять уровней до Stockfish', 'משחק שלם, חמש רמות עד Stockfish', 'Une partie complète, cinq niveaux jusqu’à Stockfish'],
+  modePuzzle: ['Find the grandmaster’s move', 'Найти ход гроссмейстера', 'למצוא את המסע של רב־האמן', 'Trouver le coup du grand maître'],
+  modePuzzleSub: ['3 positions from real games', '3 позиции из настоящих партий', '3 עמדות ממשחקים אמיתיים', '3 positions tirées de vraies parties'],
+  modePlayShort: ['Play', 'С Симбой', 'משחק', 'Jouer'],
+  modePuzzleShort: ['Puzzles', 'Задачи', 'חידות', 'Positions'],
+  undoShort: ['Back', 'Назад', 'חזרה', 'Retour'],
+  newShort: ['New', 'Новая', 'חדש', 'Nouvelle'],
+  flipShort: ['Turn', 'Развернуть', 'היפוך', 'Tourner'],
+  simbaHint: ['Ask Simba', 'Совет Симбы', 'עצה מסימבה', 'Conseil de Simba'],
+  hintShort: ['Tip', 'Совет', 'עצה', 'Conseil'],
+  hintSays: ['Simba would play this.', 'Симба сыграл бы так.', 'סימבה היה משחק כך.', 'Simba jouerait ceci.'],
+  reviewBtn: ['Game review', 'Разбор партии', 'ניתוח המשחק', 'Analyse de la partie'],
+  reviewWorking: ['Simba is going through the game… {n} of {total}', 'Симба разбирает партию… {n} из {total}', 'סימבה עובר על המשחק… {n} מתוך {total}', 'Simba revoit la partie… {n} sur {total}'],
+  reviewGraph: ['Advantage over the game: above the line you are better, below it Simba is', 'Перевес по ходу партии: выше линии лучше у вас, ниже — у Симбы', 'היתרון לאורך המשחק: מעל הקו אתם טובים יותר, מתחתיו — סימבה', "L'avantage au fil de la partie : au-dessus de la ligne vous êtes mieux, en dessous c'est Simba"],
+  reviewYou: ['You', 'Вы', 'אתם', 'Vous'],
+  reviewSummary: ['Your moves: blunders {b}, mistakes {m}, inaccuracies {i}', 'Ваши ходы: грубых ошибок {b}, ошибок {m}, неточностей {i}', 'המהלכים שלכם: טעויות חמורות {b}, טעויות {m}, אי-דיוקים {i}', 'Vos coups : gaffes {b}, erreurs {m}, imprécisions {i}'],
+  reviewClean: ['Simba found no serious mistakes in your moves.', 'Серьёзных ошибок в ваших ходах Симба не нашёл.', 'סימבה לא מצא טעויות רציניות במהלכים שלכם.', "Simba n'a trouvé aucune erreur sérieuse dans vos coups."],
+  reviewKey: ['Key moments', 'Ключевые моменты', 'רגעי מפתח', 'Moments clés'],
+  reviewMoment: ['Move {n}: you played {played}, stronger was {best}', 'Ход {n}: вы сыграли {played}, сильнее {best}', 'מהלך {n}: שיחקתם {played}, חזק יותר {best}', 'Coup {n} : vous avez joué {played}, plus fort était {best}'],
+  reviewLoss: ['about {p} pawns lost', 'потеря около {p} пешки', 'הפסד של כ-{p} רגלים', 'environ {p} pion(s) perdu(s)'],
+  blunder: ['Blunder', 'Грубая ошибка', 'טעות חמורה', 'Gaffe'],
+  mistake: ['Mistake', 'Ошибка', 'טעות', 'Erreur'],
+  inaccuracy: ['Inaccuracy', 'Неточность', 'אי-דיוק', 'Imprécision'],
+  reviewStart: ['Start', 'Начало', 'התחלה', 'Début'],
+  reviewEnd: ['Final position', 'Финальная позиция', 'העמדה הסופית', 'Position finale'],
+  reviewAfter: ['After {move}', 'После {move}', 'אחרי {move}', 'Après {move}'],
+  filmBtn: ['Watch as a film', 'Смотреть как фильм', 'לצפות כסרט', 'Regarder en film'], filmStop: ['Stop the film', 'Остановить фильм', 'לעצור את הסרט', 'Arrêter le film'], filmTitle: ['{w} — {b}', '{w} — {b}', '{w} — {b}', '{w} — {b}'],
+  reviewPlay: ['Replay the game', 'Повтор партии', 'הפעלה חוזרת של המשחק', 'Rejouer la partie'],
+  reviewPause: ['Pause the replay', 'Остановить повтор', 'עצירת ההפעלה', 'Mettre en pause'],
+  reviewPrev: ['Previous move', 'Предыдущий ход', 'המהלך הקודם', 'Coup précédent'],
+  reviewNext: ['Next move', 'Следующий ход', 'המהלך הבא', 'Coup suivant'],
+  reviewNote: ['Simba looks at each position for a quarter of a second: a quick look, not a grandmaster’s verdict.', 'Симба смотрит на каждую позицию четверть секунды: это быстрый взгляд, а не вердикт гроссмейстера.', 'סימבה מסתכל על כל עמדה רבע שנייה: מבט מהיר, לא פסק דין של רב-אמן.', 'Simba regarde chaque position un quart de seconde : un coup d’œil rapide, pas le verdict d’un grand maître.'],
+  reviewArrows: ['Red arrow: your move. Green arrow: Simba’s suggestion.', 'Красная стрелка — ваш ход, зелёная — предложение Симбы.', 'חץ אדום — המהלך שלכם, חץ ירוק — ההצעה של סימבה.', 'Flèche rouge : votre coup. Flèche verte : la suggestion de Simba.'],
+  advantage: ['Who is better', 'Кто лучше стоит', 'מי במצב טוב יותר', 'Qui est mieux'],
+  modes: ['Game mode', 'Режим', 'מצב משחק', 'Mode de jeu'],
+  home: ['Back to the choice', 'К выбору режима', 'חזרה לבחירה', 'Retour au choix'],
+  // setup
+  yourColour: ['Your pieces', 'Ваши фигуры', 'הכלים שלך', 'Vos pièces'],
+  white: ['White', 'Белые', 'לבן', 'Blancs'],
+  black: ['Black', 'Чёрные', 'שחור', 'Noirs'],
+  random: ['Random', 'Случайно', 'אקראי', 'Au hasard'],
+  level: ['Simba’s strength', 'Сила Симбы', 'הרמה של סימבה', 'Force de Simba'],
+  novice: ['Beginner', 'Новичок', 'מתחיל', 'Débutant'],
+  noviceSub: ['Sees the move in front of him', 'Смотрит на один ход вперёд', 'רואה מסע אחד קדימה', 'Voit un coup à l’avance'],
+  club_: ['Club player', 'Клубный игрок', 'שחקן מועדון', 'Joueur de club'],
+  clubSub: ['Calculates a few moves', 'Считает на несколько ходов', 'מחשב כמה מסעים', 'Calcule quelques coups'],
+  expert: ['Experienced', 'Опытный', 'מנוסה', 'Confirmé'],
+  master: ['Master', 'Мастер', 'מאסטר', 'Maître'],
+  masterSub: ['Full strength: thinks 3–5 seconds and plays for the win', 'Полная сила: думает 3–5 секунд и играет на победу', 'כוח מלא: חושב 3–5 שניות ומשחק לניצחון', 'Pleine puissance : réfléchit 3 à 5 secondes et joue pour gagner'],
+  gm: ['Grandmaster', 'Гроссмейстер', 'רב־אמן', 'Grand maître'],
+  gmSub: ['Simba with the Stockfish engine: 1800, 2200, 2400 or full strength. Loads 2 MB once', 'Симба с движком Stockfish: 1800, 2200, 2400 или полная сила. Один раз загружает 2 МБ', 'סימבה עם מנוע Stockfish: ‏1800, 2200, 2400 או כוח מלא. טוען 2 MB פעם אחת', 'Simba avec le moteur Stockfish : 1800, 2200, 2400 ou pleine puissance. Charge 2 Mo une fois'],
+  gmStrength: ['Grandmaster strength', 'Сила гроссмейстера', 'כוח רב־האמן', 'Force du grand maître'],
+  gmMax: ['Full', 'Полная', 'מלא', 'Max'],
+  gmLoading: ['Simba is putting on his grandmaster glasses… {p}%', 'Симба надевает очки гроссмейстера… {p}%', 'סימבה מרכיב את משקפי רב־האמן… {p}%', 'Simba met ses lunettes de grand maître… {p} %'],
+  reviewNoteSF: ['This review is by Stockfish 19: a fifth of a second per position, far deeper than any human sees.', 'Разбор делает Stockfish 19: пятая доля секунды на позицию, это глубже, чем видит любой человек.', 'את הניתוח עושה Stockfish 19: חמישית שנייה לכל עמדה, עמוק יותר ממה שכל אדם רואה.', 'Analyse par Stockfish 19 : un cinquième de seconde par position, bien plus profond que ce que voit un humain.'],
+  gmBeaten: ['You beat Stockfish. Grandmasters would be proud.', 'Вы обыграли Stockfish. Гроссмейстеры бы гордились.', 'ניצחת את Stockfish. רבי־אמן היו גאים.', 'Vous avez battu Stockfish. Les grands maîtres seraient fiers.'],
+  opening: ['Opening', 'Дебют', 'פתיחה', 'Ouverture'],
+  thinkingDepth: ['Simba is thinking · depth {d}', 'Симба думает · глубина {d}', 'סימבה חושב · עומק {d}', 'Simba réfléchit · profondeur {d}'],
+  sfReviewBtn: ['Deeper review by Stockfish (2 MB)', 'Разбор глубже — от Stockfish (2 МБ)', 'ניתוח עמוק יותר של Stockfish ‏(2 MB)', 'Analyse plus profonde par Stockfish (2 Mo)'],
+  sfReviewLoading: ['Loading Stockfish… {p}%', 'Загружаю Stockfish… {p}%', 'טוען את Stockfish… {p}%', 'Chargement de Stockfish… {p} %'],
+  sfReviewFailed: ['Stockfish did not load. Try again', 'Stockfish не загрузился. Попробовать ещё раз', 'Stockfish לא נטען. לנסות שוב', 'Stockfish ne s’est pas chargé. Réessayer'],
+  jerusalem: ['Jerusalem · the positions on this screen were played here', 'Иерусалим · позиции на этом экране сыграны здесь', 'ירושלים · העמדות במסך הזה שוחקו כאן', 'Jérusalem · les positions de cet écran y ont été jouées'],
+  styleBtn: ['Pieces and board', 'Фигуры и доска', 'כלים ולוח', 'Pièces et échiquier'],
+  stylePieces: ['Pieces', 'Фигуры', 'כלים', 'Pièces'],
+  styleBoard: ['Board', 'Доска', 'לוח', 'Échiquier'],
+  styleScene: ['Backdrop', 'Фон', 'רקע', 'Décor'], sceneLights: ['Night lights', 'Огни', 'אורות', 'Lumières'], sceneDay: ['Promenade', 'Набережная', 'טיילת', 'Promenade'], sceneHall: ['Club hall', 'Зал клуба', 'אולם המועדון', 'Salle du club'],
+  setClub: ['Club', 'Клубные', 'מועדון', 'Club'], setClassic: ['Classic', 'Классика', 'קלאסי', 'Classique'], setNeon: ['Neon', 'Неон', 'ניאון', 'Néon'], setGeo: ['Geometry', 'Геометрия', 'גאומטריה', 'Géométrie'],
+  skinClub: ['Club', 'Клуб', 'מועדון', 'Club'], skinWood: ['Wood', 'Дерево', 'עץ', 'Bois'], skinMarble: ['Marble', 'Мрамор', 'שיש', 'Marbre'], skinSand: ['Sand', 'Песок', 'חול', 'Sable'],
+  badges: ['Awards', 'Награды', 'פרסים', 'Récompenses'],
+  badgeNew: ['New award', 'Новая награда', 'פרס חדש', 'Nouvelle récompense'],
+  badgeCount: ['{n} of {total}', '{n} из {total}', '{n} מתוך {total}', '{n} sur {total}'],
+  bFirstWin: ['First win', 'Первая победа', 'ניצחון ראשון', 'Première victoire'], bFirstWinSub: ['Win any game against Simba', 'Выиграйте любую партию у Симбы', 'נצחו את סימבה במשחק כלשהו', 'Gagnez une partie contre Simba'],
+  bQuick: ['Lightning', 'Молния', 'ברק', 'Éclair'], bQuickSub: ['Checkmate in 25 moves or fewer', 'Поставьте мат не позже 25-го хода', 'מט בתוך 25 מסעים', 'Mat en 25 coups ou moins'],
+  bNoHints: ['On my own', 'Сам себе голова', 'בכוחות עצמי', 'Tout seul'], bNoHintsSub: ['Win without hints or take-backs', 'Победите без подсказок и отмены ходов', 'נצחו בלי רמזים ובלי ביטול מסעים', 'Gagnez sans indice ni reprise'],
+  bMaster: ['Master slayer', 'Гроза мастеров', 'מנצח המאסטר', 'Tombeur de maîtres'], bMasterSub: ['Beat Simba at Master level', 'Победите Симбу на уровне «Мастер»', 'נצחו את סימבה ברמת מאסטר', 'Battez Simba au niveau Maître'],
+  bStockfish: ['Beat the machine', 'Победа над машиной', 'ניצחון על המכונה', 'Vaincre la machine'], bStockfishSub: ['Beat the Grandmaster level', 'Победите уровень «Гроссмейстер»', 'נצחו את רמת רב־האמן', 'Battez le niveau Grand maître'],
+  bPuzzles: ['Jerusalem detective', 'Сыщик Иерусалима', 'בלש ירושלים', 'Détective de Jérusalem'], bPuzzlesSub: ['Find all the grandmaster moves', 'Найдите все ходы гроссмейстеров', 'מצאו את כל מסעי רבי־האמן', 'Trouvez tous les coups des grands maîtres'],
+  bOpenings: ['Opening explorer', 'Знаток дебютов', 'חוקר פתיחות', 'Explorateur d’ouvertures'], bOpeningsSub: ['Play five different openings', 'Сыграйте пять разных дебютов', 'שחקו חמש פתיחות שונות', 'Jouez cinq ouvertures différentes'],
+  bDraw: ['Peace treaty', 'Мирный договор', 'הסכם שלום', 'Traité de paix'], bDrawSub: ['Draw a game with Simba', 'Сыграйте с Симбой вничью', 'סיימו בתיקו מול סימבה', 'Faites nulle contre Simba'],
+  originTitle: ['How Simba came to the club', 'Как Симба пришёл в клуб', 'איך סימבה הגיע למועדון', 'Comment Simba est arrivé au club'],
+  origin1: ['One evening a ginger kitten looked in through the club window.', 'Однажды вечером рыжий котёнок заглянул в окно клуба.', 'ערב אחד הציץ גור ג׳ינג׳י בחלון המועדון.', 'Un soir, un chaton roux a regardé par la fenêtre du club.'],
+  origin2: ['He jumped on the board and scattered the pieces. Nobody chased him away.', 'Он прыгнул на доску и разбросал фигуры. Его никто не прогнал.', 'הוא קפץ על הלוח ופיזר את הכלים. איש לא גירש אותו.', 'Il a sauté sur l’échiquier et dispersé les pièces. Personne ne l’a chassé.'],
+  origin3: ['He stayed, watched every lesson and learned how the knight moves.', 'Он остался, смотрел все занятия и понял, как ходит конь.', 'הוא נשאר, צפה בכל שיעור ולמד איך הפרש זז.', 'Il est resté, a suivi chaque leçon et appris la marche du cavalier.'],
+  origin4: ['Now Simba is the club’s mascot and plays with everyone who visits.', 'Теперь Симба — талисман клуба и играет с каждым, кто заходит.', 'היום סימבה הוא הקמע של המועדון ומשחק עם כל מי שמגיע.', 'Aujourd’hui Simba est la mascotte du club et joue avec tous les visiteurs.'],
+  gmCredit: ['Grandmaster level: Stockfish 19 (GPL-3.0), source code', 'Уровень «Гроссмейстер»: Stockfish 19 (GPL-3.0), исходный код', 'רמת רב־אמן: Stockfish 19 (GPL-3.0), קוד מקור', 'Niveau grand maître : Stockfish 19 (GPL-3.0), code source'],
+  expertSub: ['Thinks deeper, rarely gives material away', 'Считает глубже и редко отдаёт материал', 'מחשב לעומק ולעיתים רחוקות מוותר על כלים', 'Calcule en profondeur, perd rarement du matériel'],
+  start: ['Start the game', 'Начать партию', 'להתחיל משחק', 'Commencer la partie'],
+  loadingBot: ['Simba is coming to the board…', 'Симба идёт к доске…', 'סימבה בדרך ללוח…', 'Simba arrive à l’échiquier…'],
+  // game
+  yourMove: ['Your move', 'Ваш ход', 'תורך', 'À vous de jouer'],
+  thinkingShort: ['thinking', 'думает', 'חושב', 'réfléchit'],
+  thinking: ['Simba is thinking', 'Симба думает', 'סימבה חושב', 'Simba réfléchit'],
+  youPlay: ['You play', 'Вы играете', 'אתם משחקים', 'Vous jouez'],
+  withWhite: ['White', 'белыми', 'בלבן', 'les Blancs'],
+  withBlack: ['Black', 'чёрными', 'בשחור', 'les Noirs'],
+  undo: ['Take back', 'Отменить ход', 'ביטול מסע', 'Reprendre le coup'],
+  newGame: ['New game', 'Новая партия', 'משחק חדש', 'Nouvelle partie'],
+  flip: ['Flip board', 'Перевернуть доску', 'היפוך הלוח', 'Retourner l’échiquier'],
+  check: ['Check!', 'Шах!', 'שח!', 'Échec !'],
+  youWin: ['Checkmate. You won!', 'Мат. Вы победили!', 'מט. ניצחתם!', 'Échec et mat. Vous avez gagné !'],
+  simbaWins: ['Checkmate. Simba won this one.', 'Мат. Эту партию выиграл Симба.', 'מט. הפעם סימבה ניצח.', 'Échec et mat. Simba gagne cette partie.'],
+  mateIn: ['Mate in {n}!', 'Мат в {n} {w}!', 'מט בעוד {n} מסעים!', 'Mat en {n} !'],
+  simbaResigns: ['Simba resigns: his position is lost. You won!', 'Симба сдался: его позиция проиграна. Вы победили!', 'סימבה נכנע: העמדה שלו אבודה. ניצחתם!', 'Simba abandonne : sa position est perdue. Vous avez gagné !'],
+  stalemate: ['Stalemate: the side to move has no legal move and is not in check. Draw.', 'Пат: у стороны, чей ход, нет ходов, но и шаха нет. Ничья.', 'פט: לצד שבתורו אין מסע חוקי והוא לא בשח. תיקו.', 'Pat : le camp au trait n’a aucun coup légal et n’est pas en échec. Partie nulle.'],
+  repetition: ['The same position appeared three times. Draw.', 'Одна и та же позиция повторилась трижды. Ничья.', 'אותה עמדה חזרה שלוש פעמים. תיקו.', 'La même position est apparue trois fois. Partie nulle.'],
+  insufficient: ['Neither side has enough pieces left to mate. Draw.', 'Ни у кого не осталось сил, чтобы поставить мат. Ничья.', 'לאף צד לא נשארו מספיק כלים כדי לתת מט. תיקו.', 'Plus assez de pièces pour mater. Partie nulle.'],
+  fifty: ['Fifty moves without a capture or a pawn move. Draw.', '50 ходов без взятий и ходов пешками. Ничья.', '50 מסעים בלי הכאה ובלי מסע רגלי. תיקו.', '50 coups sans prise ni coup de pion. Partie nulle.'],
+  resultTitle: ['Game over', 'Партия окончена', 'המשחק הסתיים', 'Partie terminée'],
+  moves: ['Moves', 'Ходы', 'מסעים', 'Coups'],
+  promoteTo: ['Promote the pawn to', 'Превратить пешку в', 'להכתיר את הרגלי ל', 'Promouvoir le pion en'],
+  cancel: ['Cancel', 'Отмена', 'ביטול', 'Annuler'],
+  // puzzles
+  puzzleOf: ['Position {n} of {total}', 'Позиция {n} из {total}', 'עמדה {n} מתוך {total}', 'Position {n} sur {total}'],
+  whiteToMove: ['White to move', 'Ход белых', 'תור הלבן', 'Les Blancs jouent'],
+  blackToMove: ['Black to move', 'Ход чёрных', 'תור השחור', 'Les Noirs jouent'],
+  howTo: ['Tap a piece, then the square it goes to. Keyboard: arrows and Enter.', 'Нажмите на фигуру, затем на поле. С клавиатуры: стрелки и Enter.', 'לחצו על כלי ואז על המשבצת. במקלדת: חיצים ו־Enter.', 'Touchez une pièce, puis la case d’arrivée. Au clavier : flèches et Entrée.'],
+  hint: ['Hint', 'Подсказка', 'רמז', 'Indice'],
+  tryAgain: ['Try again', 'Попробовать снова', 'לנסות שוב', 'Réessayer'],
+  showMove: ['Show the move from the game', 'Показать ход из партии', 'להראות את המסע מהמשחק', 'Montrer le coup de la partie'],
+  nextPuzzle: ['Next position', 'Следующая позиция', 'העמדה הבאה', 'Position suivante'],
+  prevPuzzle: ['Previous position', 'Предыдущая позиция', 'העמדה הקודמת', 'Position précédente'],
+  wrong: ['In the game, {player} played something else. Try again!', 'В партии {player} сыграл иначе. Попробуйте ещё раз!', 'במשחק {player} שיחק מסע אחר. נסו שוב!', 'Dans la partie, {player} a joué autre chose. Réessayez !'],
+  wrongPiece: ['Right square! But {player} chose a different piece for the new pawn.', 'Поле верное! Но {player} выбрал для пешки другую фигуру.', 'המשבצת נכונה! אבל {player} בחר כלי אחר להכתרה.', 'Bonne case ! Mais {player} a choisi une autre pièce pour la promotion.'],
+  solved: ['That’s the move {player} played!', 'Именно так сыграл {player}!', 'בדיוק כך שיחק {player}!', 'C’est exactement le coup de {player} !'],
+  revealed: ['In the game, {player} played {san}.', 'В партии {player} сыграл {san}.', 'במשחק {player} שיחק {san}.', 'Dans la partie, {player} a joué {san}.'],
+  fullAnalysis: ['See this moment in the full game', 'Открыть этот момент в полном разборе', 'לפתוח את הרגע הזה בניתוח המלא', 'Voir ce moment dans l’analyse complète'],
+  allSolved: ['You have been through all three positions.', 'Вы прошли все три позиции.', 'עברתם על כל שלוש העמדות.', 'Vous avez vu les trois positions.'],
+  // next steps
+  nextTitle: ['What next?', 'Что дальше?', 'מה הלאה?', 'Et ensuite ?'],
+  again: ['Play again', 'Сыграть ещё', 'לשחק שוב', 'Rejouer'],
+  classes: ['Find a chess class in Ashdod', 'Найти занятие в Ашдоде', 'למצוא חוג שחמט באשדוד', 'Trouver un cours à Ashdod'],
+  nextEvent: ['Next at the club', 'Ближайшее в клубе', 'הקרוב במועדון', 'Prochainement au club'],
+  calendar: ['Club calendar', 'Календарь клуба', 'לוח המועדון', 'Calendrier du club'],
+  nextClass: ['Next chess class', 'Ближайшее занятие шахматами', 'שיעור השחמט הקרוב', 'Prochain cours d’échecs'],
+  support: ['Support the association', 'Поддержать амуту', 'לתמוך בעמותה', 'Soutenir l’association'],
+  supportNote: ['Optional. The club runs on donations.', 'По желанию. Клуб живёт на пожертвования.', 'לפי רצונכם. המועדון פועל בזכות תרומות.', 'Facultatif. Le club vit grâce aux dons.'],
+  // carousel
+  storiesTitle: ['Behind the move, a story', 'За этим ходом — история', 'מאחורי המסע יש סיפור', 'Derrière ce coup, une histoire'],
+  storiesNav: ['Stories', 'Истории', 'סיפורים', 'Histoires'],
+  prevCard: ['Previous story', 'Предыдущая история', 'הסיפור הקודם', 'Histoire précédente'],
+  nextCard: ['Next story', 'Следующая история', 'הסיפור הבא', 'Histoire suivante'],
+  cardOf: ['Story {n} of {total}', 'История {n} из {total}', 'סיפור {n} מתוך {total}', 'Histoire {n} sur {total}'],
+  source: ['Source', 'Источник', 'מקור', 'Source'],
+  playPosition: ['Play the position', 'Сыграть позицию', 'לשחק את העמדה', 'Jouer la position'],
+  watchInterview: ['Watch the interview', 'Посмотреть интервью', 'לצפות בריאיון', 'Voir l’entretien'],
+  readInscription: ['See the inscription on our board', 'Посмотреть надпись на доске', 'לראות את ההקדשה על הלוח', 'Voir l’inscription sur l’échiquier'],
+  playSimba: ['Play Simba', 'Сыграть с Симбой', 'לשחק נגד סימבה', 'Jouer contre Simba'],
+  // simba
+  simbaSays: ['Simba says', 'Симба говорит', 'סימבה אומר', 'Simba dit'],
+  voiceOn: ['Simba’s remarks: on', 'Реплики Симбы: вкл.', 'ההערות של סימבה: פועל', 'Remarques de Simba : oui'],
+  voiceOff: ['Simba’s remarks: off', 'Реплики Симбы: выкл.', 'ההערות של סימבה: כבוי', 'Remarques de Simba : non'],
+  // board a11y
+  boardLabel: ['Chessboard', 'Шахматная доска', 'לוח שחמט', 'Échiquier'],
+  empty: ['empty', 'пусто', 'ריק', 'vide'],
+  selected: ['selected', 'выбрана', 'נבחר', 'sélectionnée'],
+  canGo: ['possible move', 'можно пойти', 'אפשר לנוע', 'coup possible'],
+  lastMove: ['last move', 'последний ход', 'המסע האחרון', 'dernier coup'],
+  moved: ['{piece} {from}–{to}', '{piece} {from}–{to}', '{piece} {from}–{to}', '{piece} {from}–{to}'],
+  simbaMoved: ['Simba: {move}', 'Симба: {move}', 'סימבה: {move}', 'Simba : {move}'],
+  langName: ['English', 'Русский', 'עברית', 'Français'],
+  langLabel: ['Language', 'Язык', 'שפה', 'Langue'],
+  siteHome: ['Tsameret Hashivyon', 'Цамерет аШивьон', 'צמרת השוויון', 'Tsameret Hashivyon'],
+  engineNoteGM: ['At this level Simba plays with Stockfish 19 (GPL-3.0), the strongest open chess engine. The rules are checked by the chess.js library.', 'На этом уровне за Симбу думает Stockfish 19 (GPL-3.0), самый сильный открытый шахматный движок. Правила проверяет библиотека chess.js.', 'ברמה הזאת Stockfish 19 (GPL-3.0), מנוע השחמט הפתוח החזק ביותר, חושב בשביל סימבה. את החוקים בודקת הספרייה chess.js.', 'À ce niveau, Stockfish 19 (GPL-3.0), le moteur libre le plus fort, réfléchit pour Simba. Les règles sont vérifiées par la bibliothèque chess.js.'],
+  engineNote: ['Simba runs on a small chess engine written for the club. The rules are checked by the chess.js library.', 'Симба играет на небольшом движке, написанном для клуба. Правила проверяет библиотека chess.js.', 'סימבה משחק בעזרת מנוע שחמט קטן שנכתב בשביל המועדון. את החוקים בודקת הספרייה chess.js.', 'Simba utilise un petit moteur écrit pour le club. Les règles sont vérifiées par la bibliothèque chess.js.']
+};
+
+export const PIECE_NAMES = {
+  p: ['pawn', 'пешка', 'רגלי', 'pion'], n: ['knight', 'конь', 'פרש', 'cavalier'], b: ['bishop', 'слон', 'רץ', 'fou'],
+  r: ['rook', 'ладья', 'צריח', 'tour'], q: ['queen', 'ферзь', 'מלכה', 'dame'], k: ['king', 'король', 'מלך', 'roi']
+};
+export const COLOUR_NAMES = { w: ['white', 'белый', 'לבן', 'blanc'], b: ['black', 'чёрный', 'שחור', 'noir'] };
+// Russian adjectives agree with the noun; keep it simple and correct.
+export const RU_COLOUR = { w: { p: 'белая', n: 'белый', b: 'белый', r: 'белая', q: 'белый', k: 'белый' }, b: { p: 'чёрная', n: 'чёрный', b: 'чёрный', r: 'чёрная', q: 'чёрный', k: 'чёрный' } };
+export const FR_COLOUR = { w: { p: 'blanc', n: 'blanc', b: 'blanc', r: 'blanche', q: 'blanche', k: 'blanc' }, b: { p: 'noir', n: 'noir', b: 'noir', r: 'noire', q: 'noire', k: 'noir' } };
+export const HE_COLOUR = { w: { p: 'לבן', n: 'לבן', b: 'לבן', r: 'לבן', q: 'לבנה', k: 'לבן' }, b: { p: 'שחור', n: 'שחור', b: 'שחור', r: 'שחור', q: 'שחורה', k: 'שחור' } };
+
+const N = (en, ru, he, fr) => [en, ru, he, fr];
+export const PLAYERS = {
+  sarana: N('Alexey Sarana', 'Алексей Сарана', 'אלכסיי סאראנה', 'Alexeï Sarana'),
+  so: N('Wesley So', 'Уэсли Со', 'וסלי סו', 'Wesley So'),
+  sokolovsky: N('Yahli Sokolovsky', 'Яхли Соколовский', 'יהלי סוקולובסקי', 'Yahli Sokolovsky'),
+  rodshtein: N('Maxim Rodshtein', 'Максим Родштейн', 'מקסים רודשטיין', 'Maxim Rodshtein'),
+  boruchovsky: N('Avital Boruchovsky', 'Авиталь Боруховский', 'אביטל בורוכובסקי', 'Avital Boruchovsky'),
+  erigaisi: N('Arjun Erigaisi', 'Арджун Эригайси', 'ארג׳ון אריגאיסי', 'Arjun Erigaisi')
+};
+// Surname as used in "{player} played…"
+const SHORT = {
+  sarana: N('Sarana', 'Сарана', 'סאראנה', 'Sarana'),
+  rodshtein: N('Rodshtein', 'Родштейн', 'רודשטיין', 'Rodshtein'),
+  erigaisi: N('Erigaisi', 'Эригайси', 'אריגאיסי', 'Erigaisi')
+};
+
+export const PUZZLES = [
+  {
+    id: 'cYobFoeu', ply: 69,
+    white: 'sarana', black: 'so', mover: 'sarana', short: SHORT.sarana,
+    before: 'r1q3k1/2P2pp1/5n1p/1rQp4/2nPpB2/2N4P/5PP1/5RK1 w - - 0 35',
+    after: 'r1q3k1/2P2pp1/5n1p/1NQp4/2nPpB2/7P/5PP1/5RK1 b - - 0 35',
+    san: 'Nxb5', from: 'c3', to: 'b5',
+    event: N('Final, first blitz tiebreak · 26 November 2026', 'Финал, первый блиц тай-брейка · 26 ноября 2026', 'הגמר, משחק הבזק הראשון בשובר השוויון · 26 בנובמבר 2026', 'Finale, premier blitz de départage · 26 novembre 2026'),
+    lastMove: '34…Rxb5',
+    question: N(
+      'Black has just captured on b5 with the rook. How did Sarana answer?',
+      'Чёрные только что взяли ладьёй на b5. Как ответил Сарана?',
+      'השחור לקח זה עתה בצריח ב־b5. איך ענה סאראנה?',
+      'Les Noirs viennent de prendre en b5 avec la tour. Comment Sarana a-t-il répondu ?'),
+    hint: N(
+      'Which white piece is attacked by the rook on b5? And which white piece can reach b5?',
+      'На какую белую фигуру нападает ладья b5? И какая белая фигура достаёт до b5?',
+      'על איזה כלי לבן מאיים הצריח ב־b5? ואיזה כלי לבן יכול להגיע ל־b5?',
+      'Quelle pièce blanche la tour b5 attaque-t-elle ? Et quelle pièce blanche peut atteindre b5 ?'),
+    idea: N(
+      'The rook on b5 was attacking the queen on c5, so the knight from c3 simply took it.',
+      'Ладья b5 нападала на ферзя c5, и конь с c3 просто забрал её.',
+      'הצריח ב־b5 איים על המלכה ב־c5, והפרש מ־c3 פשוט לקח אותו.',
+      'La tour b5 attaquait la dame c5 : le cavalier venu de c3 l’a simplement prise.'),
+    result: '1-0', voice: 'knightJump'
+  },
+  {
+    id: 'XIfPrfEX', ply: 102,
+    white: 'sokolovsky', black: 'rodshtein', mover: 'rodshtein', short: SHORT.rodshtein,
+    before: '4Q3/8/1k6/8/5p2/1p1K3P/p5P1/2r5 b - - 0 51',
+    after: '4Q3/8/1k6/8/5p2/1p1K3P/6P1/q1r5 w - - 0 52',
+    san: 'a1=Q', from: 'a2', to: 'a1', promotion: 'q',
+    event: N('Round 1 · 23 November 2026', '1-й тур · 23 ноября 2026', 'סיבוב 1 · 23 בנובמבר 2026', '1re ronde · 23 novembre 2026'),
+    lastMove: '51.e8=Q',
+    question: N(
+      'White has just made a new queen on e8. How did Rodshtein answer?',
+      'Белые только что провели пешку в ферзи на e8. Как ответил Родштейн?',
+      'הלבן הכתיר זה עתה מלכה ב־e8. איך ענה רודשטיין?',
+      'Les Blancs viennent de faire dame en e8. Comment Rodshtein a-t-il répondu ?'),
+    hint: N(
+      'Look at the black pawn that is one step from the edge of the board.',
+      'Посмотрите на чёрную пешку, которой остался один шаг до края доски.',
+      'הסתכלו על הרגלי השחור שנשאר לו צעד אחד עד קצה הלוח.',
+      'Regardez le pion noir à un pas du bord de l’échiquier.'),
+    idea: N(
+      'Black answered a promotion with a promotion: now each side has a new queen.',
+      'Чёрные ответили на превращение превращением: теперь новый ферзь есть у каждой стороны.',
+      'השחור ענה להכתרה בהכתרה: עכשיו לכל צד יש מלכה חדשה.',
+      'Les Noirs répondent à une promotion par une promotion : chaque camp a maintenant une nouvelle dame.'),
+    result: '0-1', voice: 'promotion'
+  },
+  {
+    id: 'b8XNz050', ply: 106,
+    white: 'boruchovsky', black: 'erigaisi', mover: 'erigaisi', short: SHORT.erigaisi,
+    before: '8/2R5/1p3pk1/1b1p4/3Pn1Pp/1P2P2P/5p2/R1NK4 b - - 1 53',
+    after: '8/2R5/1p3pk1/1b1p4/3Pn1Pp/1P2P2P/8/R1NK1q2 w - - 0 54',
+    san: 'f1=Q+', from: 'f2', to: 'f1', promotion: 'q',
+    event: N('Round 6 · 24 November 2026', '6-й тур · 24 ноября 2026', 'סיבוב 6 · 24 בנובמבר 2026', '6e ronde · 24 novembre 2026'),
+    lastMove: '53.Kd1',
+    question: N(
+      'The white king has just stepped to d1. What did Erigaisi play?',
+      'Белый король только что отошёл на d1. Что сыграл Эригайси?',
+      'המלך הלבן עבר זה עתה ל־d1. מה שיחק אריגאיסי?',
+      'Le roi blanc vient d’aller en d1. Qu’a joué Erigaisi ?'),
+    hint: N(
+      'One black pawn has a single step left. Which square would give check to the king on d1?',
+      'Одной чёрной пешке остался один шаг. С какого поля новая фигура объявит шах королю d1?',
+      'לרגלי שחור אחד נשאר צעד אחד. מאיזו משבצת כלי חדש ייתן שח למלך ב־d1?',
+      'Un pion noir n’a plus qu’un pas à faire. Depuis quelle case une nouvelle pièce ferait-elle échec au roi d1 ?'),
+    idea: N(
+      'The pawn becomes a queen with check to the king on d1. Four moves later this same queen gave mate on d2.',
+      'Пешка становится ферзём с шахом королю d1. Через четыре хода этот же ферзь поставил мат на d2.',
+      'הרגלי הופך למלכה עם שח למלך ב־d1. ארבעה מסעים אחר כך אותה מלכה נתנה מט ב־d2.',
+      'Le pion devient dame avec échec au roi d1. Quatre coups plus tard, cette même dame a maté en d2.'),
+    result: '0-1', voice: 'promotionCheck'
+  }
+];
+
+// Simba's remarks: short and tied to what actually happened on the board.
+export const VOICE = {
+  hello: [['Paws on the board. Your move!', 'Лапы на доске. Ваш ход!', 'הכפות על הלוח. תורך!', 'Pattes sur l’échiquier. À vous !'],
+          ['I’ve sharpened my claws. Let’s play!', 'Когти наточены. Играем!', 'השחזתי ציפורניים. משחקים!', 'J’ai aiguisé mes griffes. On joue !']],
+  helloBlack: [['I’ll start, then. Purr…', 'Тогда я начну. Мур…', 'אז אני מתחיל. גרררר…', 'Alors je commence. Ronron…']],
+  castle: [['The king has settled in comfortably.', 'Король устроился поудобнее.', 'המלך התמקם בנוחות.', 'Le roi s’est mis à l’aise.'],
+           ['King tucked away, like a cat in a box.', 'Король спрятался, как кот в коробке.', 'המלך התחבא כמו חתול בקופסה.', 'Le roi est à l’abri, comme un chat dans un carton.']],
+  promotion: [['A pawn walked all the way and became a queen!', 'Пешка дошла до конца и стала ферзём!', 'הרגלי הגיע עד הסוף והפך למלכה!', 'Le pion est allé au bout et devient dame !']],
+  promotionCheck: [['A new queen — and straight away with check!', 'Новый ферзь — и сразу с шахом!', 'מלכה חדשה, ומיד עם שח!', 'Une nouvelle dame, et tout de suite avec échec !']],
+  enPassant: [['En passant! A sneaky pawn capture.', 'Взятие на проходе! Хитрая пешка.', 'הכאה דרך הילוכו! רגלי ערמומי.', 'Prise en passant ! Un pion malin.']],
+  queenTaken: [['A queen has left the board. Big moment!', 'Ферзь покинул доску. Вот это поворот!', 'מלכה ירדה מהלוח. רגע גדול!', 'Une dame quitte l’échiquier. Gros moment !']],
+  simbaChecks: [['Check! Mind your king.', 'Шах! Берегите короля.', 'שח! שמרו על המלך.', 'Échec ! Attention au roi.']],
+  youCheck: [['Check! My king will have to move.', 'Шах! Моему королю придётся что-то делать.', 'שח! המלך שלי יצטרך לזוז.', 'Échec ! Mon roi doit réagir.']],
+  knightJump: [['What a knight jump!', 'Вот это прыжок конём!', 'איזו קפיצת פרש!', 'Quel saut de cavalier !']],
+  solvedPromo: [['Same idea as the grandmaster: a new queen!', 'Как у гроссмейстера: новый ферзь!', 'בדיוק כמו רב־האמן: מלכה חדשה!', 'Comme le grand maître : une nouvelle dame !']],
+  wrongTry: [['Hmm, not that one. Sniff around again.', 'Хм, не то. Принюхайтесь ещё раз.', 'הממ, לא זה. תרחרחו שוב.', 'Hum, pas celui-là. Flairez encore.']],
+  youWin: [['You got me! A rematch?', 'Поймали! Реванш?', 'תפסתם אותי! עוד משחק?', 'Vous m’avez eu ! Une revanche ?']],
+  simbaWins: [['Meow. Want to try again?', 'Мяу. Попробуем ещё раз?', 'מיאו. ננסה שוב?', 'Miaou. On recommence ?']],
+  draw: [['A draw. Shall we shake paws?', 'Ничья. Пожмём лапы?', 'תיקו. לוחצים כפות?', 'Nulle. On se serre la patte ?']],
+  undo: [['Fine, take it back. I’m a kind cat.', 'Ладно, переходите. Я добрый кот.', 'בסדר, אפשר לחזור. אני חתול טוב.', 'D’accord, reprenez. Je suis un chat gentil.']]
+};
+
+// "Behind the move, a story". Photos are the club's own, with their published captions.
+export const STORIES = [
+  {
+    id: 'so-interview',
+    kicker: N('Wesley So · Jerusalem Masters 2026', 'Уэсли Со · Jerusalem Masters 2026', 'וסלי סו · מאסטרס ירושלים 2026', 'Wesley So · Jerusalem Masters 2026'),
+    text: N(
+      'We spoke to Wesley So before the final. It was his second visit to Israel, seven years after the first: “I just love playing here in Jerusalem.” That evening, 26 November, he beat Alexey Sarana 3–2 after an Armageddon game and won the Jerusalem Masters.',
+      'С Уэсли Со мы поговорили перед финалом. В Израиль он приехал во второй раз, через семь лет после первого визита: «Я просто обожаю играть здесь, в Иерусалиме». Тем же вечером, 26 ноября, он обыграл Алексея Сарану со счётом 3:2 после армагеддона и выиграл Jerusalem Masters.',
+      'עם וסלי סו שוחחנו לפני הגמר. זה ביקורו השני בישראל, שבע שנים אחרי הראשון: ״אני פשוט אוהב לשחק כאן בירושלים״. באותו ערב, 26 בנובמבר, ניצח את אלכסיי סאראנה 3:2 אחרי משחק ארמגדון וזכה במאסטרס ירושלים.',
+      'Nous avons parlé avec Wesley So avant la finale. C’était sa deuxième visite en Israël, sept ans après la première : « J’adore jouer ici, à Jérusalem. » Le soir même, le 26 novembre, il battait Alexey Sarana 3–2 après un Armageddon et remportait le Jerusalem Masters.'),
+    source: {label: N('Tsameret Media interview', 'Интервью «Цамерет Медиа»', 'ריאיון של Tsameret Media', 'Entretien Tsameret Media'), url: lang => '/' + (lang === 'en' ? '' : lang + '-') + 'blog/jerusalem-masters-final-2026#wesley-so-interview'},
+    photo: {src: '/assets/jerusalem-masters-final-2026/wesley-so-interview-poster.webp', w: 562, h: 1000,
+      caption: N('Wesley So speaks to Tsameret Media before the Jerusalem Masters final.', 'Уэсли Со в интервью Tsameret Media перед финалом Jerusalem Masters.', 'וסלי סו בריאיון לצוות Tsameret Media לפני גמר מאסטרס ירושלים.', 'Wesley So au micro de Tsameret Media avant la finale du Jerusalem Masters.')},
+    action: {kind: 'link', label: 'watchInterview', href: lang => '/' + (lang === 'en' ? '' : lang + '-') + 'blog/jerusalem-masters-final-2026#wesley-so-interview'}
+  },
+  {
+    id: 'so-board',
+    kicker: N('Wesley So · Ashdod’s board', 'Уэсли Со · доска из Ашдода', 'וסלי סו · הלוח מאשדוד', 'Wesley So · l’échiquier d’Ashdod'),
+    text: N(
+      'Before the final he told Tsameret Media it was his second visit to Israel. That evening he won the Jerusalem Masters, then wrote a few lines in red on the back of our club’s board.',
+      'Перед финалом Со рассказал «Цамерет Медиа», что приехал в Израиль во второй раз. Вечером он выиграл Jerusalem Masters, а потом написал несколько строк красным маркером на обороте доски нашего клуба.',
+      'לפני הגמר סיפר סו לצוות Tsameret Media שזה ביקורו השני בישראל. באותו ערב הוא זכה במאסטרס ירושלים, ואחר כך כתב כמה שורות בטוש אדום על גב הלוח של המועדון שלנו.',
+      'Avant la finale, il a confié à Tsameret Media que c’était sa deuxième visite en Israël. Le soir même, il remportait le Jerusalem Masters, puis écrivait quelques lignes en rouge au dos de l’échiquier de notre club.'),
+    source: {label: N('Tsameret Media report', 'Репортаж «Цамерет Медиа»', 'כתבה של Tsameret Media', 'Reportage Tsameret Media'), url: lang => '/' + (lang === 'en' ? '' : lang + '-') + 'blog/jerusalem-masters-final-2026'},
+    photo: {src: '/assets/jerusalem-masters-final-2026/wesley-so-inscription-small.webp', w: 540, h: 720,
+      caption: N('On the back of the same board, Wesley So wrote two lines in red and signed underneath.', 'Оборот той же доски. Уэсли Со оставил несколько строк красным маркером и расписался под ними.', 'גב אותו לוח. וסלי סו כתב עליו בטוש אדום וחתם מתחת למילים.', 'Au dos du même échiquier, Wesley So a écrit deux lignes au feutre rouge, puis a signé juste en dessous.')},
+    action: {kind: 'link', label: 'readInscription', href: lang => '/' + (lang === 'en' ? '' : lang + '-') + 'blog/jerusalem-masters-final-2026#wesley-so-writes-on-reverse'}
+  },
+  {
+    id: 'so-960',
+    kicker: N('Wesley So · Oslo 2019', 'Уэсли Со · 2019', 'וסלי סו · 2019', 'Wesley So · 2019'),
+    text: N(
+      'In 2019 he beat Magnus Carlsen 13½–2½ in the final and became the first FIDE World Fischer Random Chess Champion. In this game the back-row pieces start in a shuffled order.',
+      'В 2019 году Со обыграл Магнуса Карлсена в финале со счётом 13½:2½ и стал первым чемпионом мира ФИДЕ по шахматам Фишера. В них фигуры последнего ряда стоят в перемешанном порядке.',
+      'ב־2019 ניצח סו את מגנוס קרלסן בגמר 13.5:2.5 והיה לאלוף העולם הראשון של פיד״ה בשחמט פישר. במשחק הזה הכלים בשורה האחורית מתחילים בסדר מעורבב.',
+      'En 2019, So a battu Magnus Carlsen 13½–2½ en finale et est devenu le premier champion du monde FIDE d’échecs Fischer Random. Dans ce jeu, les pièces de la dernière rangée partent dans un ordre mélangé.'),
+    source: {label: 'FIDE', url: 'https://www.fide.com/wesley-so-is-the-first-fischer-random-world-champion/'},
+    diagram: 'rbbqnkrn/pppppppp/8/8/8/8/PPPPPPPP/RBBQNKRN w - - 0 1',
+    diagramAlt: N('A Fischer Random starting position: the back-row pieces are shuffled.', 'Пример начальной позиции шахмат Фишера: фигуры последнего ряда перемешаны.', 'דוגמה לעמדת פתיחה בשחמט פישר: הכלים בשורה האחורית מעורבבים.', 'Exemple de position de départ des échecs Fischer Random : les pièces de la dernière rangée sont mélangées.'),
+    action: {kind: 'play', label: 'playSimba'}
+  },
+  {
+    id: 'sarana',
+    kicker: N('Alexey Sarana · Jerusalem Masters 2026', 'Алексей Сарана · Jerusalem Masters 2026', 'אלכסיי סאראנה · מאסטרס ירושלים 2026', 'Alexeï Sarana · Jerusalem Masters 2026'),
+    text: N(
+      'On 23 November, before the first round, we asked Alexey Sarana how he hoped to do. Second place at the Jerusalem Rapid Open had earned him a place in the Masters, and he said he would be happy with the top four. Three days later he played Wesley So in the final and finished second.',
+      'Ещё до первого тура, 23 ноября, мы спросили Алексея Сарану, чего он ждёт от Masters. Второе место на Jerusalem Rapid Open принесло ему путёвку на турнир, и он сказал, что будет доволен четвёркой. Через три дня он играл в финале с Уэсли Со и занял второе место.',
+      'ב־23 בנובמבר, עוד לפני הסיבוב הראשון, שאלנו את אלכסיי סאראנה מה הוא מקווה להשיג. המקום השני בתחרות הפתוחה בירושלים הקנה לו כרטיס למאסטרס, והוא אמר שישמח לסיים בין ארבעת הראשונים. כעבור שלושה ימים שיחק בגמר מול וסלי סו וסיים במקום השני.',
+      'Le 23 novembre, avant la première ronde, nous avons demandé à Alexeï Sarana quel résultat il espérait. Sa deuxième place au Jerusalem Rapid Open lui avait ouvert le Masters, et il visait le top quatre. Trois jours plus tard, il affrontait Wesley So en finale et terminait deuxième.'),
+    source: {label: N('Tsameret Media interview', 'Интервью «Цамерет Медиа»', 'ריאיון של Tsameret Media', 'Entretien Tsameret Media'), url: lang => '/' + (lang === 'en' ? '' : lang + '-') + 'blog/jerusalem-masters-final-2026#alexey-sarana-interview'},
+    photo: {src: '/assets/jerusalem-masters-final-2026/alexey-sarana-interview-poster.webp', w: 562, h: 1000,
+      caption: N('Alexey Sarana before the first round.', 'Алексей Сарана перед первым туром.', 'אלכסיי סאראנה לפני הסיבוב הראשון.', 'Alexeï Sarana avant la première ronde.')},
+    action: {kind: 'puzzle', label: 'playPosition', puzzle: 0}
+  },
+  {
+    id: 'rodshtein',
+    kicker: N('Maxim Rodshtein · world under-16 champion', 'Максим Родштейн · чемпион мира до 16 лет', 'מקסים רודשטיין · אלוף העולם עד גיל 16', 'Maxim Rodshtein · champion du monde des moins de 16 ans'),
+    text: N(
+      'He won the 2004 world under-16 title in Greece with 8½ points, half a point ahead of his nearest rivals.',
+      'В Греции в 2004 году выиграл первенство мира среди юношей до 16 лет. Набрал 8½ очка и на пол-очка опередил ближайших соперников.',
+      'ב־2004 זכה ביוון באליפות העולם עד גיל 16. הוא סיים עם שמונה וחצי נקודות, חצי נקודה לפני הבאים אחריו.',
+      'En 2004, il est devenu champion du monde des moins de 16 ans en Grèce avec 8½ points, un demi-point devant ses poursuivants.'),
+    source: {label: 'FIDE', url: 'https://old.fide.com/component/content/article/4-tournaments/2413-904-world-youth-chess-championship-2004-heraklio-gre-categories-for-boys-and-girls-under-10-12-14-16-18.html'},
+    diagram: '4Q3/8/1k6/8/5p2/1p1K3P/p5P1/2r5 b - - 0 51', flipped: true,
+    diagramAlt: N('Sokolovsky – Rodshtein, the position before Black’s 51st move.', 'Соколовский – Родштейн, позиция перед 51-м ходом чёрных.', 'סוקולובסקי – רודשטיין, העמדה לפני המסע ה־51 של השחור.', 'Sokolovsky – Rodshtein, position avant le 51e coup noir.'),
+    action: {kind: 'puzzle', label: 'playPosition', puzzle: 1}
+  },
+  {
+    id: 'erigaisi',
+    kicker: N('Arjun Erigaisi · Jerusalem Masters 2026', 'Арджун Эригайси · Jerusalem Masters 2026', 'ארג׳ון אריגאיסי · מאסטרס ירושלים 2026', 'Arjun Erigaisi · Jerusalem Masters 2026'),
+    text: N(
+      'Arjun Erigaisi took third place, beating Hans Niemann 1½–½. When we asked him how the tournament had gone, he called it a good one and looked back on his match against Alexey Sarana.',
+      'Третье место занял Арджун Эригайси: он выиграл у Ханса Ниманна 1½–½. Когда мы спросили, каким получился для него турнир, он назвал его хорошим и вспомнил свой матч с Алексеем Сараной.',
+      'ארג׳ון אריגאיסי זכה במקום השלישי אחרי ניצחון על הנס נימן. כששאלנו אותו איך הייתה התחרות מבחינתו, אמר שזו הייתה תחרות טובה והזכיר את המפגש עם אלכסיי סאראנה.',
+      'Arjun Erigaisi a pris la troisième place en battant Hans Niemann 1½ à ½. Quand nous lui avons demandé comment s’était passé son tournoi, il en a gardé un bon souvenir et est revenu sur son match contre Alexeï Sarana.'),
+    source: {label: N('Tsameret Media interview', 'Интервью «Цамерет Медиа»', 'ריאיון של Tsameret Media', 'Entretien Tsameret Media'), url: lang => '/' + (lang === 'en' ? '' : lang + '-') + 'blog/jerusalem-masters-final-2026#arjun-erigaisi-interview'},
+    photo: {src: '/assets/jerusalem-masters-final-2026/arjun-erigaisi-interview-poster.webp', w: 562, h: 1000,
+      caption: N('After taking third place, Arjun Erigaisi talks about the Jerusalem Masters and his match against Alexey Sarana.', 'Арджун Эригайси, занявший третье место на Jerusalem Masters, о турнире и матче с Алексеем Сараной.', 'ארג׳ון אריגאיסי, שזכה במקום השלישי במאסטרס ירושלים, על התחרות ועל המפגש עם אלכסיי סאראנה.', 'Après sa troisième place, Arjun Erigaisi revient sur le Jerusalem Masters et sur son match contre Alexey Sarana.')},
+    action: {kind: 'puzzle', label: 'playPosition', puzzle: 2}
+  }
+];
+
+// Taken from the live "Donate" button of each language edition (site-content/{lang}.html).
+export const DONATE = {
+  en: 'https://secured.israelgives.org/en/give/makedonation?pp=1&fb=1&MakeDonation=1&AmutaGovId=580820975',
+  ru: 'https://secured.israelgives.org/ru/give/makedonation?pp=1&fb=1&MakeDonation=1&AmutaGovId=580820975',
+  he: 'https://secured.israelgives.org/he/give/makedonation?pp=1&fb=1&MakeDonation=1&AmutaGovId=580820975',
+  fr: 'https://secured.israelgives.org/fr/give/makedonation?pp=1&fb=1&MakeDonation=1&AmutaGovId=580820975'
+};
+
+// Opening names, matched on the moves from the start of a free game (longest matching line wins).
+export const OPENINGS = [
+  ['e2e4 e7e5', N('Open Game', 'Открытая игра', 'פתיחה פתוחה', 'Partie ouverte')],
+  ['e2e4 e7e5 g1f3 b8c6 f1b5', N('Ruy Lopez', 'Испанская партия', 'הפתיחה הספרדית', 'Partie espagnole')],
+  ['e2e4 e7e5 g1f3 b8c6 f1c4', N('Italian Game', 'Итальянская партия', 'הפתיחה האיטלקית', 'Partie italienne')],
+  ['e2e4 e7e5 g1f3 b8c6 f1c4 g8f6', N('Two Knights Defence', 'Защита двух коней', 'הגנת שני הפרשים', 'Défense des deux cavaliers')],
+  ['e2e4 e7e5 g1f3 b8c6 d2d4', N('Scotch Game', 'Шотландская партия', 'הפתיחה הסקוטית', 'Partie écossaise')],
+  ['e2e4 e7e5 g1f3 b8c6 b1c3 g8f6', N('Four Knights Game', 'Партия четырёх коней', 'משחק ארבעת הפרשים', 'Partie des quatre cavaliers')],
+  ['e2e4 e7e5 g1f3 g8f6', N('Petrov Defence', 'Русская партия', 'הגנת פטרוב', 'Défense Petrov')],
+  ['e2e4 e7e5 g1f3 d7d6', N('Philidor Defence', 'Защита Филидора', 'הגנת פילידור', 'Défense Philidor')],
+  ['e2e4 e7e5 b1c3', N('Vienna Game', 'Венская партия', 'הפתיחה הווינאית', 'Partie viennoise')],
+  ['e2e4 e7e5 f2f4', N('King’s Gambit', 'Королевский гамбит', 'גמביט המלך', 'Gambit du roi')],
+  ['e2e4 c7c5', N('Sicilian Defence', 'Сицилианская защита', 'ההגנה הסיציליאנית', 'Défense sicilienne')],
+  ['e2e4 c7c5 g1f3 d7d6 d2d4 c5d4 f3d4 g8f6 b1c3 a7a6', N('Sicilian · Najdorf', 'Сицилианская · вариант Найдорфа', 'הסיציליאנית · וריאנט ניידורף', 'Sicilienne · Najdorf')],
+  ['e2e4 c7c5 g1f3 d7d6 d2d4 c5d4 f3d4 g8f6 b1c3 g7g6', N('Sicilian · Dragon', 'Сицилианская · вариант дракона', 'הסיציליאנית · וריאנט הדרקון', 'Sicilienne · Dragon')],
+  ['e2e4 c7c5 g1f3 b8c6 f1b5', N('Sicilian · Rossolimo', 'Сицилианская · вариант Россолимо', 'הסיציליאנית · וריאנט רוסולימו', 'Sicilienne · Rossolimo')],
+  ['e2e4 c7c5 g1f3 e7e6 d2d4 c5d4 f3d4 a7a6', N('Sicilian · Kan', 'Сицилианская · вариант Кана', 'הסיציליאנית · וריאנט קאן', 'Sicilienne · Kan')],
+  ['e2e4 c7c5 g1f3 e7e6 d2d4 c5d4 f3d4 b8c6', N('Sicilian · Taimanov', 'Сицилианская · вариант Тайманова', 'הסיציליאנית · וריאנט טאימנוב', 'Sicilienne · Taïmanov')],
+  ['e2e4 c7c5 c2c3', N('Sicilian · Alapin', 'Сицилианская · вариант Алапина', 'הסיציליאנית · וריאנט אלאפין', 'Sicilienne · Alapine')],
+  ['e2e4 c7c5 b1c3', N('Closed Sicilian', 'Закрытая сицилианская', 'הסיציליאנית הסגורה', 'Sicilienne fermée')],
+  ['e2e4 e7e6', N('French Defence', 'Французская защита', 'ההגנה הצרפתית', 'Défense française')],
+  ['e2e4 e7e6 d2d4 d7d5 e4e5', N('French · Advance', 'Французская · вариант 3.e5', 'הצרפתית · וריאנט ההתקדמות', 'Française · avance')],
+  ['e2e4 e7e6 d2d4 d7d5 b1c3 f8b4', N('French · Winawer', 'Французская · система Винавера', 'הצרפתית · וריאנט ויניאבר', 'Française · Winawer')],
+  ['e2e4 e7e6 d2d4 d7d5 b1d2', N('French · Tarrasch', 'Французская · вариант Тарраша', 'הצרפתית · וריאנט טרש', 'Française · Tarrasch')],
+  ['e2e4 c7c6', N('Caro-Kann Defence', 'Защита Каро — Канн', 'הגנת קארו־קאן', 'Défense Caro-Kann')],
+  ['e2e4 c7c6 d2d4 d7d5 e4e5', N('Caro-Kann · Advance', 'Каро — Канн · вариант 3.e5', 'קארו־קאן · וריאנט ההתקדמות', 'Caro-Kann · avance')],
+  ['e2e4 d7d5', N('Scandinavian Defence', 'Скандинавская защита', 'ההגנה הסקנדינבית', 'Défense scandinave')],
+  ['e2e4 g7g6', N('Modern Defence', 'Современная защита', 'ההגנה המודרנית', 'Défense moderne')],
+  ['e2e4 d7d6', N('Pirc Defence', 'Защита Пирца — Уфимцева', 'הגנת פירץ', 'Défense Pirc')],
+  ['e2e4 g8f6', N('Alekhine’s Defence', 'Защита Алехина', 'הגנת אלכין', 'Défense Alekhine')],
+  ['d2d4 d7d5 c2c4', N('Queen’s Gambit', 'Ферзевый гамбит', 'גמביט המלכה', 'Gambit dame')],
+  ['d2d4 d7d5 c2c4 e7e6', N('Queen’s Gambit Declined', 'Отказанный ферзевый гамбит', 'גמביט המלכה הנדחה', 'Gambit dame refusé')],
+  ['d2d4 d7d5 c2c4 e7e6 b1c3 c7c5', N('Tarrasch Defence', 'Защита Тарраша', 'הגנת טרש', 'Défense Tarrasch')],
+  ['d2d4 d7d5 c2c4 c7c6', N('Slav Defence', 'Славянская защита', 'ההגנה הסלאבית', 'Défense slave')],
+  ['d2d4 d7d5 c2c4 d5c4', N('Queen’s Gambit Accepted', 'Принятый ферзевый гамбит', 'גמביט המלכה המתקבל', 'Gambit dame accepté')],
+  ['d2d4 d7d5 c1f4', N('London System', 'Лондонская система', 'השיטה הלונדונית', 'Système de Londres')],
+  ['d2d4 d7d5 g1f3 g8f6 c1f4', N('London System', 'Лондонская система', 'השיטה הלונדונית', 'Système de Londres')],
+  ['d2d4 g8f6 c2c4 e7e6 b1c3 f8b4', N('Nimzo-Indian Defence', 'Защита Нимцовича', 'ההגנה הנימצו־הודית', 'Défense nimzo-indienne')],
+  ['d2d4 g8f6 c2c4 e7e6 g1f3 b7b6', N('Queen’s Indian Defence', 'Новоиндийская защита', 'ההגנה ההודית של המלכה', 'Défense ouest-indienne')],
+  ['d2d4 g8f6 c2c4 e7e6 g2g3', N('Catalan Opening', 'Каталонское начало', 'הפתיחה הקטלאנית', 'Ouverture catalane')],
+  ['d2d4 g8f6 c2c4 g7g6 b1c3 f8g7', N('King’s Indian Defence', 'Староиндийская защита', 'ההגנה ההודית של המלך', 'Défense est-indienne')],
+  ['d2d4 g8f6 c2c4 g7g6 b1c3 d7d5', N('Grünfeld Defence', 'Защита Грюнфельда', 'הגנת גרינפלד', 'Défense Grünfeld')],
+  ['d2d4 g8f6 c2c4 c7c5 d4d5', N('Benoni Defence', 'Защита Бенони', 'הגנת בנוני', 'Défense Benoni')],
+  ['d2d4 g8f6 g1f3 e7e6 c1g5', N('Torre Attack', 'Атака Торре', 'התקפת טורה', 'Attaque Torre')],
+  ['d2d4 f7f5', N('Dutch Defence', 'Голландская защита', 'ההגנה ההולנדית', 'Défense hollandaise')],
+  ['c2c4', N('English Opening', 'Английское начало', 'הפתיחה האנגלית', 'Ouverture anglaise')],
+  ['g1f3', N('Réti Opening', 'Начало Рети', 'פתיחת רטי', 'Ouverture Réti')],
+  ['g1f3 g8f6 c2c4 g7g6 b1c3 f8g7 e2e4 d7d6', N('King’s Indian Defence', 'Староиндийская защита', 'ההגנה ההודית של המלך', 'Défense est-indienne')]
+];

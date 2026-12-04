@@ -1,0 +1,25 @@
+# Quick checks on every push: move generation (perft), tactics, the king-and-pawn table, and a build.
+name: Checks
+
+on:
+  push:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  engine:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: node test/perft.mjs
+      - run: node test/tactics.mjs
+      - run: node test/kpk.mjs 100
+      - run: npm run build

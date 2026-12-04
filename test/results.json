@@ -1,0 +1,205 @@
+[
+ [
+  "No answer in the DOM before solving (Nxb5 / 35.)",
+  true,
+  ""
+ ],
+ [
+  "Wrong legal move (Qxb5) explained",
+  true,
+  "В партии Сарана сыграл иначе. Попробуйте ещё раз!"
+ ],
+ [
+  "Position restored after wrong move",
+  true,
+  ""
+ ],
+ [
+  "Second hint highlights the knight on c3",
+  true,
+  ""
+ ],
+ [
+  "Right move accepted",
+  true,
+  "Именно так сыграл Сарана! 35.Nxb5"
+ ],
+ [
+  "Final position equals file (puzzle 1)",
+  true,
+  ""
+ ],
+ [
+  "Link to the moment in the Russian analysis",
+  true,
+  "/ru-game-analysis/jerusalem-masters-2026/cYobFoeu#ply-69"
+ ],
+ [
+  "Promotion picker opens from keyboard",
+  true,
+  ""
+ ],
+ [
+  "Under-promotion explained as a different choice",
+  true,
+  "Поле верное! Но Родштейн выбрал для пешки другую фигуру."
+ ],
+ [
+  "Puzzle 2 solved with the keyboard, final position matches file",
+  true,
+  ""
+ ],
+ [
+  "Reveal shows the move and the idea",
+  true,
+  "В партии Эригайси сыграл ⁨53…f1=Q+⁩. |  | Пешка становится ферзём с шахом королю d1. Через четыре хода этот же ферзь поставил мат на d2. |  | Открыть этот момен"
+ ],
+ [
+  "Final position equals file (puzzle 3)",
+  true,
+  ""
+ ],
+ [
+  "Next steps appear after several positions",
+  true,
+  ""
+ ],
+ [
+  "Donation link from the Russian site button",
+  true,
+  "https://secured.israelgives.org/ru/give/makedonation?pp=1&fb=1&MakeDonation=1&AmutaGovId=580820975"
+ ],
+ [
+  "Next club event read from the calendar (before Hanukkah)",
+  true,
+  "ЧТО ДАЛЬШЕ? |  | Вы прошли все три позиции. |  | СЫГРАТЬ С СИМБОЙ | НАЙТИ ЗАНЯТИЕ В АШДОДЕ |  | БЛИЖАЙШЕЕ В КЛУБЕ |  | Открытый чемпионат Ашдода по шахматам к Хануке | Пятница, 11 декабря 2026 года · 10:00–14:00 | Календарь клуба |  | Поддержать амуту По желанию. Клуб живёт на пожертвования."
+ ],
+ [
+  "After Hanukkah: shows next real chess class instead",
+  true,
+  "ЧТО ДАЛЬШЕ? | СЫГРАТЬ С СИМБОЙ | НАЙТИ ЗАНЯТИЕ В АШДОДЕ |  | БЛИЖАЙШЕЕ ЗАНЯТИЕ ШАХМАТАМИ |  | Шахматы · Начинающие | вторник, 15 декабря · 17:15–18:00 | Календарь клуба |  | Поддержать амуту По желанию. Клуб живёт на пожертвования."
+ ],
+ [
+  "Playing Black: Simba makes the first move",
+  true,
+  "Nh3"
+ ],
+ [
+  "Board flipped for Black",
+  true,
+  ""
+ ],
+ [
+  "Take back removes my move and Simba’s reply",
+  true,
+  ""
+ ],
+ [
+  "Board responds while Simba thinks",
+  true,
+  "thinking=True, click handled in 67 ms"
+ ],
+ [
+  "New game during thinking: old reply discarded",
+  true,
+  [
+   [],
+   []
+  ]
+ ],
+ [
+  "Castling by moving the king two squares",
+  true,
+  "r3k2r/pppq1ppp/2n2n2/2bpp3/2BPP1b1/2N2N2/PPPQ1PPP/R4RK1 b kq - 1 1"
+ ],
+ [
+  "En passant capture",
+  true,
+  "rnbqkbnr/ppp2ppp/3P4/8/8/8/PPPP1PPP/RNBQKBNR b KQkq - 0 3"
+ ],
+ [
+  "Promotion asks which piece",
+  true,
+  ""
+ ],
+ [
+  "Chosen piece (knight) appears",
+  true,
+  "N7/7k/8/8/8/8/6K1/8 b - - 0 1"
+ ],
+ [
+  "Checkmate is reported as a win",
+  true,
+  "МАТ. ВЫ ПОБЕДИЛИ!"
+ ],
+ [
+  "Stalemate is reported as a draw",
+  true,
+  "ПАТ: У СТОРОНЫ, ЧЕЙ ХОД, НЕТ ХОДОВ, НО И ШАХА НЕТ. НИЧЬЯ."
+ ],
+ [
+  "Full game from move 1 to mate via the board",
+  true,
+  "35 plies; last moves: a5 dxe5 Ke6 Re8+ Kf5 Nh4#; status: МАТ. ВЫ ПОБЕДИЛИ!"
+ ],
+ [
+  "Hebrew page is RTL, board keeps a1 bottom-left",
+  true,
+  ""
+ ],
+ [
+  "Hebrew question text",
+  true,
+  "השחור לקח זה עתה בצריח ב־b5. איך ענה סאראנה?"
+ ],
+ [
+  "Hebrew wrong-move message",
+  true,
+  ""
+ ],
+ [
+  "Carousel next button",
+  true,
+  "История 2 из 6"
+ ],
+ [
+  "Carousel keyboard arrow",
+  true,
+  "История 3 из 6"
+ ],
+ [
+  "Carousel follows a swipe",
+  true,
+  "История 4 из 6"
+ ],
+ [
+  "Card action opens the position",
+  true,
+  ""
+ ],
+ [
+  "Carousel photos load lazily",
+  true,
+  [
+   "lazy",
+   "lazy",
+   "lazy",
+   "lazy"
+  ]
+ ],
+ [
+  "Remarks switched off stay silent",
+  true,
+  ""
+ ],
+ [
+  "Remarks setting remembered",
+  true,
+  ""
+ ],
+ [
+  "No script errors on any page",
+  true,
+  []
+ ]
+]

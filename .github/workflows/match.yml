@@ -1,0 +1,89 @@
+# Engine match: the current engine (with option or evaluation overrides) against a reference copy.
+# Run it from the Actions tab → "Engine match" → Run workflow. Games are split over parallel jobs;
+# the summary at the end gives wins/draws/losses, an Elo estimate and a 95% interval.
+name: Engine match
+
+on:
+  workflow_dispatch:
+    inputs:
+      games:
+        description: Games in total (split over the jobs)
+        default: '800'
+      scale:
+        description: Time per move as a share of normal play (0.02 ≈ 40 ms, 0.1 ≈ 200 ms, 0.5 ≈ 1 s)
+        default: '0.02'
+      opt:
+        description: Search options to try, JSON (e.g. {"singular":true})
+        default: '{}'
+      ewj:
+        description: Evaluation multipliers to try, JSON (empty = unchanged)
+        default: ''
+      ref:
+        description: Reference engine, relative to test/
+        default: './engine_v138.js'
+      jobs:
+        description: Parallel jobs (each uses one runner)
+        default: '8'
+
+permissions:
+  contents: read
+
+jobs:
+  plan:
+    runs-on: ubuntu-latest
+    outputs:
+      shards: ${{ steps.p.outputs.shards }}
+    steps:
+      - id: p
+        run: echo "shards=$(python3 -c 'import json,sys; print(json.dumps(list(range(int(sys.argv[1])))))' '${{ inputs.jobs }}')" >> "$GITHUB_OUTPUT"
+
+  play:
+    needs: plan
+    runs-on: ubuntu-latest
+    timeout-minutes: 340
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: ${{ fromJSON(needs.plan.outputs.shards) }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      # every runner has two cores: two processes per job
+      - name: Play
+        env:
+          OPT: ${{ inputs.opt }}
+          EWJ: ${{ inputs.ewj }}
+        run: |
+          [ -z "$EWJ" ] && unset EWJ
+          J=${{ inputs.jobs }}; K=${{ matrix.shard }}
+          node test/fast.mjs ${{ inputs.games }} ${{ inputs.scale }} ${{ inputs.ref }} $((2*K)) $((2*J)) > r-a.txt &
+          node test/fast.mjs ${{ inputs.games }} ${{ inputs.scale }} ${{ inputs.ref }} $((2*K+1)) $((2*J)) > r-b.txt &
+          wait
+          tail -n1 r-a.txt r-b.txt
+      - uses: actions/upload-artifact@v4
+        with:
+          name: result-${{ matrix.shard }}
+          path: r-*.txt
+          retention-days: 7
+
+  summary:
+    needs: play
+    if: always()
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - uses: actions/download-artifact@v4
+        with:
+          path: results
+      - name: Add up
+        run: |
+          node test/sum-results.mjs results/*/r-*.txt | tee summary.txt
+          echo "Options: ${{ inputs.opt }} ${{ inputs.ewj }} · ref ${{ inputs.ref }} · scale ${{ inputs.scale }}" >> "$GITHUB_STEP_SUMMARY"
+          tail -n +2 summary.txt >> "$GITHUB_STEP_SUMMARY"
