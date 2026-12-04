@@ -597,7 +597,7 @@ export class Searcher {
     this.chist = new Int32Array(8 * 128); this.excl = 0;
     this.counter = new Int32Array(128 * 128);
     this.evKey = new Int32Array(1 << 16); this.evVal = new Int32Array(1 << 16); this.evalStack = new Int32Array(128); this.contempt = 0; this.rootSide = 0;
-    this.opt = {razor: false, improving: true, contempt: true, rfp5: false, seePrune: true, histPrune: false, lmrPlus: false, iir: true, nmpDyn: false, singular: false, capHist: false}; // improving +37, seePrune +20 (800 games), iir since v107 +30 (400 games, 95%: +3…+57); rfp5 −36, histPrune −17, lmrPlus ±0: off
+    this.opt = {razor: false, improving: true, contempt: true, rfp5: false, seePrune: true, histPrune: false, lmrPlus: false, iir: true, nmpDyn: true, singular: false, capHist: false}; // improving +37, seePrune +20 (800 games), iir since v107 +30 (400 games, 95%: +3…+57); rfp5 −36, histPrune −17, lmrPlus ±0: off
     this.ttAge = new Uint8Array(TT_SIZE); this.age = 0; this.timeScale = 1;
   }
   order(pos, moves, ttMove, ply) {

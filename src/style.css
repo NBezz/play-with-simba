@@ -1401,3 +1401,7 @@ html[data-vt=mode]::view-transition-new(root){animation:vtin .42s cubic-bezier(.
 .theme-bar{position:absolute;inset-inline:.7rem;bottom:.35rem;height:3px;background:rgba(255,255,255,.1)}
 .theme-bar::after{content:'';position:absolute;inset-block:0;inset-inline-start:0;width:calc(var(--p) * 100%);background:linear-gradient(90deg,#8dffc0,#ffd36a)}
 .theme-what{font-weight:600;padding:.45rem .6rem;border-inline-start:3px solid #8dffc0;background:rgba(141,255,192,.08)}
+/* v147: mate trainer */
+.mate-stars{color:#ffd36a;letter-spacing:.12em;font-size:.9rem;opacity:1}
+.back-daily{margin-top:.6rem;background:none;border:0;padding:0;cursor:pointer;color:var(--link, #7fd8ff);text-decoration:underline}
+.mate-count{font-variant-numeric:tabular-nums}

@@ -212,7 +212,7 @@ function setModeNow(mode, {push = true, puzzle, game} = {}) {
   app.dataset.mode = mode;
   $('#next-steps').hidden = true;
   hideHud(); clearResult();
-  for (const b of document.querySelectorAll('[data-mode-tab]')) b.setAttribute('aria-current', b.dataset.modeTab === mode ? 'page' : 'false');
+  for (const b of document.querySelectorAll('[data-mode-tab]')) b.setAttribute('aria-current', b.dataset.modeTab === (mode === 'mate' ? 'daily' : mode) ? 'page' : 'false');
   if (mode === 'home') {
     panel.replaceChildren(); head.replaceChildren();
     if (push) history.pushState(null, '', location.pathname + location.search);
@@ -222,7 +222,8 @@ function setModeNow(mode, {push = true, puzzle, game} = {}) {
   if (mode === 'puzzle') controller = new PuzzleController(puzzle ?? 0);
   if (mode === 'games') controller = new GamesController(game);
   if (mode === 'daily') controller = new DailyController();
-  const hash = mode === 'play' ? '#play' : mode === 'daily' ? '#daily' : mode === 'games' ? (game ? '#game-' + game.id + (game.ply ? '-' + game.ply : '') : '#games') : '#position-' + ((puzzle ?? 0) + 1);
+  if (mode === 'mate') controller = new MateController(puzzle);
+  const hash = mode === 'play' ? '#play' : mode === 'daily' ? '#daily' : mode === 'mate' ? '#mate-' + (puzzle || 'q') : mode === 'games' ? (game ? '#game-' + game.id + (game.ply ? '-' + game.ply : '') : '#games') : '#position-' + ((puzzle ?? 0) + 1);
   if (push && location.hash !== hash) history.pushState(null, '', hash);
   if (push) $('.mode-tabs').scrollIntoView({block: 'start', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth'});
 }
@@ -232,6 +233,8 @@ function fromHash() {
   if (m && PUZZLES[+m[1] - 1]) return setMode('puzzle', {push: false, puzzle: +m[1] - 1});
   if (location.hash === '#play') return setMode('play', {push: false});
   if (location.hash === '#daily') return setMode('daily', {push: false});
+  const mt = /^#mate-(q|r|rr|bb)$/.exec(location.hash);
+  if (mt) return setMode('mate', {push: false, puzzle: mt[1]});
   const g = /^#game-([A-Za-z0-9]+)(?:-(\d+))?$/.exec(location.hash);
   if (g) return setMode('games', {push: false, game: {id: g[1], ply: g[2] ? +g[2] : 0}});
   if (location.hash === '#games') return setMode('games', {push: false});
@@ -1176,6 +1179,135 @@ class GamesController {
 // ---------- puzzle of the day: Lichess puzzles (CC0) chosen by the player's rating; a streak of days; a medal for a week ----------
 const uciMove = u => ({from: u.slice(0, 2), to: u.slice(2, 4), promotion: u[4] || undefined});
 const pause = ms => new Promise(r => setTimeout(r, ms));
+// ---------- mate trainer: the basic mates against Simba, who defends as well as he can ----------
+// kind → white pieces besides the king, par (moves for three stars), and the limit
+// par: a few moves above the longest forced mate (10, 16, 7 and 19 moves), so a clean, not perfect, technique gets three stars
+const MATES = {q: {pieces: ['q'], par: 12, limit: 24, piece: 'wq'}, r: {pieces: ['r'], par: 20, limit: 36, piece: 'wr'},
+  rr: {pieces: ['r', 'r'], par: 9, limit: 16, piece: 'wr'}, bb: {pieces: ['b', 'b'], par: 24, limit: 45, piece: 'wb'}};
+const mateStore = {
+  get() { try { return JSON.parse(localStorage.getItem('simba-mates') || '{}'); } catch { return {}; } },
+  set(kind, stars) { const s = this.get(); if ((s[kind] || 0) < stars) { s[kind] = stars; try { localStorage.setItem('simba-mates', JSON.stringify(s)); } catch {} } }
+};
+// a fresh start: the black king somewhere in the middle, the white king away from it, Black not in check, no quick stalemate
+function mateStart(kind) {
+  const sq = i => 'abcdefgh'[i % 8] + (1 + (i >> 3));
+  for (let tries = 0; tries < 500; tries++) {
+    const c = new Chess(); c.clear();
+    const used = new Set();
+    const bk = [18, 19, 20, 21, 26, 27, 28, 29, 34, 35, 36, 37, 42, 43, 44, 45][Math.floor(Math.random() * 16)];
+    used.add(bk);
+    const free = () => { let x; do { x = Math.floor(Math.random() * 64); } while (used.has(x)); used.add(x); return x; };
+    let wk; do { wk = free(); } while (Math.max(Math.abs((wk & 7) - (bk & 7)), Math.abs((wk >> 3) - (bk >> 3))) < 3);
+    c.put({type: 'k', color: 'b'}, sq(bk)); c.put({type: 'k', color: 'w'}, sq(wk));
+    const placed = MATES[kind].pieces.map(p => { const x = free(); c.put({type: p, color: 'w'}, sq(x)); return x; });
+    // two bishops must stand on squares of both colours
+    if (kind === 'bb' && ((placed[0] & 7) + (placed[0] >> 3)) % 2 === ((placed[1] & 7) + (placed[1] >> 3)) % 2) continue;
+    const fen = c.fen().replace(/ \S+ \S+ \d+ \d+$/, ' - - 0 1');
+    try {
+      const w = new Chess(fen), b = new Chess(fen.replace(' w ', ' b '));
+      if (b.inCheck() || w.isGameOver()) continue;
+      // no white piece may hang to the black king at once
+      if (w.moves().length < 5) continue;
+      return fen;
+    } catch {}
+  }
+  return '8/8/8/3k4/8/8/8/Q3K3 w - - 0 1';
+}
+class MateController {
+  constructor(kind = 'q') { this.start(MATES[kind] ? kind : 'q'); }
+  destroy() { this.token = (this.token || 0) + 1; bot.cancel(); board.clearArrows(); board.clearMarks(); }
+  start(kind) {
+    this.destroy();
+    this.kind = kind; this.cfg = MATES[kind]; this.done = false; this.hist = [];
+    this.chess = new Chess(mateStart(kind));
+    app.dataset.phase = 'puzzle';
+    history.replaceState(null, '', '#mate-' + kind);
+    board.set({chess: this.chess, orientation: 'w', interactive: true, mover: 'w', last: null});
+    this.counter = h('span', {class: 'mate-count'});
+    head.replaceChildren(
+      h('p', {class: 'kicker', text: t('mateKicker')}),
+      h('h2', {class: 'question', text: t('mateTask', {what: t('mateWith_' + kind), n: this.cfg.par})}),
+      h('p', {class: 'meta'}, this.counter));
+    this.feedback = h('div', {class: 'feedback', role: 'status'}, h('p', {class: 'theme-what', text: t('mateTip_' + kind)}));
+    this.actions = h('div', {class: 'puzzle-actions'});
+    const wide = matchMedia('(min-width: 900px)').matches;
+    panel.replaceChildren(wide ? this.feedback : '', this.menu());
+    $('#board-controls').replaceChildren(...[this.actions, wide ? null : this.feedback].filter(Boolean));
+    this.render();
+  }
+  moves() { return Math.ceil(this.chess.history().length / 2); }
+  render() {
+    this.counter.textContent = t('mateMoves', {n: this.moves(), par: this.cfg.par, limit: this.cfg.limit});
+    this.actions.replaceChildren(...[
+      !this.done ? h('button', {type: 'button', class: 'ctl', onclick: () => this.hint()}, ic('hint'), t('hint')) : null,
+      h('button', {type: 'button', class: 'ctl' + (this.done ? ' strong' : ''), onclick: () => this.start(this.kind)}, ic('retry'), t('mateNew'))].filter(Boolean));
+  }
+  menu() {
+    const best = mateStore.get();
+    return h('section', {class: 'theme-train mate-train'}, h('h3', {text: t('mateTitle')}), h('p', {class: 'fine', text: t('mateLead')}),
+      h('div', {class: 'theme-grid'}, ...Object.keys(MATES).map(k => {
+        const b = h('button', {type: 'button', class: 'theme-btn' + (k === this.kind ? ' current' : ''), onclick: () => this.start(k)},
+          h('span', {class: 'theme-pc'}), h('span', {}, h('strong', {text: t('mate_' + k)}), h('small', {class: 'mate-stars', text: '★'.repeat(best[k] || 0) + '☆'.repeat(3 - (best[k] || 0))})));
+        b.querySelector('.theme-pc').innerHTML = pieceSVG(MATES[k].piece, 'mini');
+        return b;
+      })),
+      h('button', {type: 'button', class: 'text-link back-daily', onclick: () => setMode('daily')}, t('dailyBack')));
+  }
+  async hint() {
+    if (this.done || this.thinking) return;
+    this.thinking = true;
+    let r; try { r = await bot.ask(this.chess.fen(), 'hint', this.hist); } catch { return; } finally { this.thinking = false; }
+    if (controller !== this || !r?.move) return;
+    catPop('idea');
+    board.arrow(r.move.slice(0, 2), r.move.slice(2, 4));
+  }
+  async onMove({from, to, promotion}) {
+    if (this.done || this.thinking) return;
+    let m; try { m = this.chess.move({from, to, promotion: promotion || 'q'}); } catch { return; }
+    board.clearArrows();
+    this.hist.push(m.before);
+    await board.set({last: {from, to}, interactive: false});
+    if (this.check()) return;
+    this.thinking = true;
+    const token = this.token;
+    let r; try { r = await bot.ask(this.chess.fen(), 'master', this.hist); } catch { this.thinking = false; return; }
+    this.thinking = false;
+    if (controller !== this || token !== this.token) return;
+    await pause(250);
+    const reply = this.chess.move({from: r.move.slice(0, 2), to: r.move.slice(2, 4), promotion: r.move[4]});
+    this.hist.push(reply.before);
+    await board.set({last: {from: reply.from, to: reply.to}, interactive: true});
+    if (!this.check()) this.render();
+  }
+  // the end of an exercise: mate (stars by moves), stalemate, a lost piece, a repetition or too many moves
+  check() {
+    const c = this.chess, n = this.moves();
+    let ok = null, msg = null;
+    if (c.isCheckmate()) { ok = true; }
+    else if (c.isStalemate()) { ok = false; msg = t('mateStale'); }
+    else if (c.isInsufficientMaterial() || c.history({verbose: true}).some(x => x.color === 'b' && x.captured)) { ok = false; msg = t('mateLost'); }
+    else if (c.isThreefoldRepetition() || c.isDraw()) { ok = false; msg = t('mateRepeat'); }
+    else if (c.turn() === 'w' && n >= this.cfg.limit) { ok = false; msg = t('mateLong', {n: this.cfg.limit}); }
+    if (ok === null) return false;
+    this.done = true;
+    board.set({interactive: false});
+    this.render();
+    if (ok) {
+      const stars = n <= this.cfg.par ? 3 : n <= Math.ceil(this.cfg.par * 1.5) ? 2 : 1;
+      mateStore.set(this.kind, stars);
+      sound.play('win'); catPop('sit');
+      const gain = 20 * stars; respect.add(gain);
+      banner('★'.repeat(stars) + '☆'.repeat(3 - stars), '+' + gain + ' ' + t('respect').toUpperCase(), 'passed');
+      this.feedback.replaceChildren(h('p', {class: 'right', text: t('mateWin', {n})}), h('p', {class: 'fine', text: t('mateStarsHow', {par: this.cfg.par, two: Math.ceil(this.cfg.par * 1.5)})}));
+      const card = panel.querySelector('.mate-train'); if (card) card.replaceWith(this.menu());
+    } else {
+      sound.play('wrong');
+      this.feedback.replaceChildren(h('p', {class: 'wrong', text: msg}), h('p', {class: 'fine', text: t('mateTip_' + this.kind)}));
+    }
+    return true;
+  }
+}
+
 // training by theme: puzzle sets per tactic (Lichess, CC0) and what each tactic means; progress kept in this browser
 let THEME_DATA = null;
 const loadThemes = () => THEME_DATA ? Promise.resolve(THEME_DATA) : Promise.all([import('./theme-puzzles.js'), import('./themes-know.js')])
@@ -1216,6 +1348,16 @@ class DailyController {
     this.practice = true; this.theme = theme;
     this.load([p[0], p[1], p[2], p[3], theme]);
     $('.feedback')?.scrollIntoView({block: 'nearest', behavior: 'smooth'});
+  }
+  mateEntry() {
+    const best = mateStore.get();
+    return h('section', {class: 'theme-train mate-train'}, h('h3', {text: t('mateTitle')}), h('p', {class: 'fine', text: t('mateLead')}),
+      h('div', {class: 'theme-grid'}, ...Object.keys(MATES).map(k => {
+        const b = h('button', {type: 'button', class: 'theme-btn', onclick: () => setMode('mate', {puzzle: k})},
+          h('span', {class: 'theme-pc'}), h('span', {}, h('strong', {text: t('mate_' + k)}), h('small', {class: 'mate-stars', text: '★'.repeat(best[k] || 0) + '☆'.repeat(3 - (best[k] || 0))})));
+        b.querySelector('.theme-pc').innerHTML = pieceSVG(MATES[k].piece, 'mini');
+        return b;
+      })));
   }
   themeGrid() {
     const box = h('section', {class: 'theme-train'}, h('h3', {text: t('themeTitle')}), h('p', {class: 'fine', text: t('themeLead')}));
@@ -1259,7 +1401,7 @@ class DailyController {
       h('p', {class: 'fine', text: t('dailyOpponent')}));
     this.actions = h('div', {class: 'puzzle-actions'});
     const wide = matchMedia('(min-width: 900px)').matches;
-    panel.replaceChildren(wide ? this.feedback : '', this.streakCard(), this.themeGrid());
+    panel.replaceChildren(wide ? this.feedback : '', this.streakCard(), this.themeGrid(), this.mateEntry());
     $('#board-controls').replaceChildren(...[this.actions, wide ? null : this.feedback].filter(Boolean));
     const doneToday = !this.practice && !replay && this.rec.state;
     this.renderActions(doneToday);
@@ -1340,7 +1482,7 @@ class DailyController {
     if (how === 'revealed') await this.showLine(false);
     if (controller !== this) return;
     const clean = how === 'solved' && !this.mistakes && !this.hints;
-    if (this.theme && how === 'solved') { themeDone.add(this.theme, this.p[0]); const g = panel.querySelector('.theme-train'); if (g) g.replaceWith(this.themeGrid()); }
+    if (this.theme && how === 'solved') { themeDone.add(this.theme, this.p[0]); const g = panel.querySelector('.theme-train:not(.mate-train)'); if (g) g.replaceWith(this.themeGrid()); }
     let rc = null;
     // the rating moves once per puzzle: on its first try (a replay of today's puzzle does not count)
     if (!this.replay && (this.practice || !this.rec.state)) rc = rating.update(this.p[3], clean ? 1 : 0, 'puzzle');

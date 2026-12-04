@@ -78,7 +78,7 @@ async def main():
         pg.on('pageerror', lambda e: errs.append(str(e)))
         await pg.goto(BASE + '/ru-play-with-simba#daily')
         await pg.wait_for_selector('.theme-btn', timeout=8000)
-        n = await pg.locator('.theme-btn').count()
+        n = await pg.locator('.theme-train:not(.mate-train) .theme-btn').count()
         check('Sixteen theme buttons', n == 16, n)
         await pg.click('.theme-btn:has-text("Вилка")'); await pg.wait_for_timeout(1200)
         kick = await pg.inner_text('#simba-app')
@@ -96,6 +96,26 @@ async def main():
         await pg.goto(BASE + '/ru-play-with-simba#play'); await pg.wait_for_timeout(600)
         await pg.click('text=Начать партию'); await pg.wait_for_timeout(500)
         info = await pg.evaluate('''async () => { const c = window.__simba.controller; for (const m of ['e4','c5','Nf3','d6','d4']) { if (c.chess.turn() !== c.colour) break; } return true; }''')
+        await pg.close()
+        # mate trainer: two rooks, the hint engine plays White; the mate must come within the limit and give stars
+        pg = await b.new_page(viewport={'width': 1440, 'height': 900})
+        pg.on('pageerror', lambda e: errs.append(str(e)))
+        await pg.goto(BASE + '/ru-play-with-simba#daily'); await pg.wait_for_selector('.theme-btn', timeout=8000)
+        await pg.click('.theme-btn:has-text("Двумя ладьями")'); await pg.wait_for_timeout(800)
+        check('Mate trainer opens', pg.url.endswith('#mate-rr'), pg.url)
+        mres = await pg.evaluate('''async () => {
+          const c = window.__simba.controller, w = ms => new Promise(r => setTimeout(r, ms));
+          for (let i = 0; i < 40 && !c.done; i++) {
+            while (c.thinking) await w(50);
+            const r = await window.__simba.bot.ask(c.chess.fen(), 'hint', c.hist);
+            await c.onMove({from: r.move.slice(0, 2), to: r.move.slice(2, 4)});
+            while (c.thinking) await w(50);
+          }
+          return {mate: c.chess.isCheckmate(), moves: c.moves(), stars: JSON.parse(localStorage.getItem('simba-mates') || '{}')};
+        }''')
+        check('Two rooks: mate with stars', mres['mate'] and mres['stars'].get('rr', 0) >= 1, mres)
+        await pg.wait_for_timeout(500)
+        await pg.screenshot(path='shots/mate-rr.png')
         await pg.close()
         check('No script errors', not errs, errs[:3])
         await b.close()
