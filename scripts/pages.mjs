@@ -61,6 +61,7 @@ ${LANGS.map(l => `<link rel="alternate" hreflang="${l}" href="${url(l)}">`).join
       <div class="start-buttons">
         <button type="button" class="start play" data-start="play"><span class="start-icon" aria-hidden="true"><svg viewBox="0 0 1000 1000"><use href="#pc-wn"/></svg></span><span><strong>${t('modePlay')}</strong><small>${t('modePlaySub')}</small></span></button>
         <button type="button" class="start puzzle" data-start="puzzle"><span class="start-icon" aria-hidden="true"><svg viewBox="0 0 1000 1000"><use href="#pc-bq"/></svg></span><span><strong>${t('modePuzzle')}</strong><small>${t('modePuzzleSub')}</small></span></button>
+        <button type="button" class="start games" data-start="games"><span class="start-icon" aria-hidden="true"><svg viewBox="0 0 1000 1000"><use href="#pc-wr"/></svg></span><span><strong>${t('modeGames')}</strong><small>${t('modeGamesSub')}</small></span></button>
       </div>
     </div>
     <div class="hero-side">
@@ -75,6 +76,7 @@ ${LANGS.map(l => `<link rel="alternate" hreflang="${l}" href="${url(l)}">`).join
   <nav class="mode-tabs" aria-label="${t('modes')}">
     <button type="button" data-mode-tab="play"><svg class="tab-pc" viewBox="0 0 1000 1000" aria-hidden="true"><use href="#pc-wn"/></svg><span class="full">${t('modePlay')}</span><span class="short">${t('modePlayShort')}</span></button>
     <button type="button" data-mode-tab="puzzle"><svg class="tab-pc" viewBox="0 0 1000 1000" aria-hidden="true"><use href="#pc-wq"/></svg><span class="full">${t('modePuzzle')}</span><span class="short">${t('modePuzzleShort')}</span></button>
+    <button type="button" data-mode-tab="games"><svg class="tab-pc" viewBox="0 0 1000 1000" aria-hidden="true"><use href="#pc-wr"/></svg><span class="full">${t('modeGames')}</span><span class="short">${t('modeGamesShort')}</span></button>
     <span class="respect" id="respect" aria-live="polite"></span>
     <span class="board-tools">
       <button type="button" id="theme-toggle" class="tool"></button>

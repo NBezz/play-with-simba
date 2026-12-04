@@ -54,7 +54,7 @@ import {installPieces, pieceSVG, geoMini} from './pieces.js';
 import {sound} from './sound.js';
 import {simbaSVG} from './mascot.js';
 import './fonts.css';
-import {T, pick, prefix, PUZZLES, PLAYERS, STORIES, VOICE, DONATE, LANGS, OPENINGS} from './content.js';
+import {T, pick, prefix, PUZZLES, PLAYERS, STORIES, VOICE, DONATE, LANGS, OPENINGS, ARCHIVE_NAMES} from './content.js';
 
 const lang = LANGS.includes(document.documentElement.lang) ? document.documentElement.lang : 'en';
 const t = (key, vars = {}) => pick(T[key], lang).replace(/\{(\w+)\}/g, (_, k) => vars[k] ?? '');
@@ -201,7 +201,7 @@ function setMode(mode, opts = {}) {
   modeReady = true;
 }
 let modeReady = false;
-function setModeNow(mode, {push = true, puzzle} = {}) {
+function setModeNow(mode, {push = true, puzzle, game} = {}) {
   delete app.dataset.level;
   simbaNap(false);
   bot.cancel();
@@ -218,7 +218,8 @@ function setModeNow(mode, {push = true, puzzle} = {}) {
   }
   if (mode === 'play') controller = new PlayController();
   if (mode === 'puzzle') controller = new PuzzleController(puzzle ?? 0);
-  const hash = mode === 'play' ? '#play' : '#position-' + ((puzzle ?? 0) + 1);
+  if (mode === 'games') controller = new GamesController(game);
+  const hash = mode === 'play' ? '#play' : mode === 'games' ? (game ? '#game-' + game.id + (game.ply ? '-' + game.ply : '') : '#games') : '#position-' + ((puzzle ?? 0) + 1);
   if (push && location.hash !== hash) history.pushState(null, '', hash);
   if (push) $('.mode-tabs').scrollIntoView({block: 'start', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth'});
 }
@@ -227,6 +228,9 @@ function fromHash() {
   const m = /^#position-(\d)$/.exec(location.hash);
   if (m && PUZZLES[+m[1] - 1]) return setMode('puzzle', {push: false, puzzle: +m[1] - 1});
   if (location.hash === '#play') return setMode('play', {push: false});
+  const g = /^#game-([A-Za-z0-9]+)(?:-(\d+))?$/.exec(location.hash);
+  if (g) return setMode('games', {push: false, game: {id: g[1], ply: g[2] ? +g[2] : 0}});
+  if (location.hash === '#games') return setMode('games', {push: false});
   setMode('home', {push: false});
 }
 
@@ -730,11 +734,13 @@ class PlayController {
     panel.replaceChildren(form);
     $('#board-controls').replaceChildren();
   }
-  start() {
+  start(from = null) {
     this.token++; bot.cancel(); stopReview();
-    this.colour = this.settings.colour === 'random' ? (Math.random() < .5 ? 'w' : 'b') : this.settings.colour;
+    // from = {fen, colour, label}: a game of the tournament continued against Simba from a chosen move
+    this.from = from;
+    this.colour = from ? from.colour : this.settings.colour === 'random' ? (Math.random() < .5 ? 'w' : 'b') : this.settings.colour;
     this.level = this.settings.level;
-    this.chess = new Chess();
+    this.chess = from ? new Chess(from.fen) : new Chess();
     this.over = null;
     $('#next-steps').hidden = true;
     clearResult(); board.clearArrows();
@@ -750,7 +756,7 @@ class PlayController {
     const levelName = t({novice: 'novice', club: 'club_', expert: 'expert', master: 'master', gm: 'gm'}[this.level]) + (this.level === 'gm' ? ' · ' + (['1800', '2200', '2400'].includes(this.settings.gmElo) ? this.settings.gmElo : t('gmMax')) : '');
     app.dataset.phase = 'game'; app.dataset.level = this.level;
     head.replaceChildren(
-      h('p', {class: 'meta'}, t('youPlay') + ' ' + t(this.colour === 'w' ? 'withWhite' : 'withBlack') + ' · ' + levelName),
+      h('p', {class: 'meta'}, t('youPlay') + ' ' + t(this.colour === 'w' ? 'withWhite' : 'withBlack') + ' · ' + levelName + (from ? ' · ' + from.label : '')),
       this.status);
     panel.replaceChildren(
       this.spark,
@@ -765,7 +771,7 @@ class PlayController {
     this.update();
     setTimeout(() => { if (controller === this && !this.over) catPop(this.level === 'gm' ? 'gm' : 'hello'); }, 500);
     board.startFx();
-    if (this.colour === 'b') { voice.say('helloBlack', {force: true}); this.botTurn(); }
+    if (this.chess.turn() !== this.colour) { voice.say('helloBlack', {force: true}); this.botTurn(); }
     else voice.say('hello', {force: true});
   }
   update() {
@@ -981,6 +987,147 @@ const puzzleState = (() => {
   return PUZZLES.map(() => 'open');
 })();
 const savePuzzles = () => { try { sessionStorage.setItem('simba-positions', JSON.stringify(puzzleState)); } catch {} };
+// ---------- the tournament's games: replay, notes, "guess the move", continue against Simba ----------
+const STAGE_KEY = {final: 'stageFinal', bronze: 'stageBronze', semifinal: 'stageSemi', league: 'stageLeague'};
+const LANG_I = {en: 0, ru: 1, he: 2, fr: 3}[lang] ?? 0;
+const pname = n => ARCHIVE_NAMES[n] ? pick(ARCHIVE_NAMES[n], lang) : n;
+const surname = n => { const full = pname(n); return n === 'Lê Quang Liêm' ? full : full.split(' ').slice(1).join(' ') || full; };
+let archive = null;
+const loadArchive = () => archive || (archive = import('./archive-data.js').then(m => m.GAMES));
+class GamesController {
+  constructor(open) {
+    this.token = 0; this.filter = 'all';
+    app.dataset.phase = 'games';
+    board.set({chess: new Chess(), orientation: 'w', interactive: false, last: null});
+    head.replaceChildren(h('h2', {class: 'panel-title', text: t('gamesTitle')}), h('p', {class: 'status', text: t('loading')}));
+    panel.replaceChildren(); $('#board-controls').replaceChildren();
+    loadArchive().then(games => {
+      if (controller !== this) return;
+      this.games = games;
+      const g = open && games.find(x => x.id === open.id);
+      g ? this.open(g, open.ply || 0) : this.list();
+    }).catch(() => { if (controller === this) head.replaceChildren(h('h2', {class: 'panel-title', text: t('gamesTitle')}), h('p', {class: 'status', text: t('gamesFailed')})); });
+  }
+  destroy() { this.stopAuto(); board.clearArrows(); board.clearMarks(); }
+  stageLabel(g) { return t(STAGE_KEY[g.s]) + (g.s === 'league' && g.n ? ' · ' + t('round', {n: g.n}) : ''); }
+  list() {
+    this.stopAuto(); this.g = null; app.dataset.phase = 'games';
+    history.replaceState(null, '', '#games');
+    board.clearArrows(); board.set({chess: new Chess(), orientation: 'w', interactive: false, last: null});
+    const filters = ['all', 'final', 'semifinal', 'bronze', 'league'];
+    const ul = h('ul', {class: 'game-list'});
+    const fill = () => ul.replaceChildren(...this.games.filter(g => this.filter === 'all' || g.s === this.filter).map(g => h('li', {},
+      h('button', {type: 'button', class: 'game-row', onclick: () => this.open(g, 0)},
+        h('span', {class: 'gr-players'}, h('span', {class: 'side w', 'aria-hidden': 'true'}), pname(g.w), ' — ', h('span', {class: 'side b', 'aria-hidden': 'true'}), pname(g.b)),
+        h('span', {class: 'gr-meta'}, h('b', {class: 'gr-result', dir: 'ltr', text: g.r.replace('1/2-1/2', '½–½').replace('-', '–')}), ' · ' + this.stageLabel(g) + (g.notes.length ? ' · ' : ''),
+          g.notes.length ? h('span', {class: 'gr-notes', text: t('notesN', {n: g.notes.length})}) : '')))));
+    const chips = h('div', {class: 'game-filters', role: 'group', 'aria-label': t('gamesFilter')}, ...filters.map(f => h('button', {type: 'button', class: 'chip', 'aria-pressed': String(this.filter === f), onclick: e => {
+      this.filter = f; for (const b of e.currentTarget.parentElement.children) b.setAttribute('aria-pressed', String(b === e.currentTarget)); fill();
+    }, text: f === 'all' ? t('gamesAll') : t(STAGE_KEY[f])})));
+    fill();
+    head.replaceChildren(h('h2', {class: 'panel-title', text: t('gamesTitle')}), h('p', {class: 'meta', text: t('gamesLead')}));
+    panel.replaceChildren(chips, ul);
+    $('#board-controls').replaceChildren();
+  }
+  open(g, ply) {
+    this.stopAuto(); this.g = g; this.sans = g.m.split(' '); this.guess = this.guess ?? false; this.waiting = false;
+    this.notes = new Map(g.notes.map(n => [n.ply, n]));
+    this.chess = new Chess(); this.ply = 0;
+    app.dataset.phase = 'games-open';
+    board.set({chess: this.chess, orientation: 'w', interactive: false, last: null});
+    this.moveList = h('ol', {class: 'move-list game-moves', dir: 'ltr'});
+    this.sans.forEach((san, i) => this.moveList.append(h('li', {}, h('button', {type: 'button', class: 'mv', 'data-ply': i + 1, onclick: () => this.go(i + 1)}, (i % 2 ? '' : (i / 2 + 1) + '. ') + san))));
+    this.noteBox = h('div', {class: 'game-note', 'aria-live': 'polite'});
+    this.pos = h('p', {class: 'status'});
+    const link = h('a', {href: site('game-analysis/jerusalem-masters-2026/' + g.id), target: '_blank', rel: 'noopener', text: t('gameOnSite')});
+    head.replaceChildren(
+      h('p', {class: 'kicker'}, h('button', {type: 'button', class: 'pos-nav back', 'aria-label': t('gamesBack'), onclick: () => this.list()}, ic('chevronPrev')), h('span', {text: ' Jerusalem Masters 2026 · ' + this.stageLabel(g)})),
+      h('p', {class: 'players'}, h('span', {class: 'side w', 'aria-hidden': 'true'}), pname(g.w), ' — ', h('span', {class: 'side b', 'aria-hidden': 'true'}), pname(g.b), ' ', h('b', {class: 'gr-result', dir: 'ltr', text: g.r.replace('1/2-1/2', '½–½')})),
+      this.pos);
+    this.guessBox = h('label', {class: 'guess-toggle'}, h('input', {type: 'checkbox', checked: this.guess, onchange: e => { this.guess = e.target.checked; this.go(this.ply); }}), h('span', {text: t('guessMode')}), h('small', {text: t('guessModeSub')}));
+    panel.replaceChildren(this.noteBox, this.guessBox,
+      g.notes.length ? h('div', {class: 'game-moments'}, h('h3', {text: t('gameMoments')}), ...g.notes.map(n => h('button', {type: 'button', class: 'chip', onclick: () => this.go(n.ply - 1, true)}, Math.ceil(n.ply / 2) + (n.ply % 2 ? '. ' : '… ') + this.sans[n.ply - 1]))) : '',
+      h('details', {class: 'moves', open: matchMedia('(min-width: 900px)').matches}, h('summary', {text: t('moves')}), this.moveList),
+      h('p', {class: 'fine'}, link, ' · ', h('a', {href: g.src, target: '_blank', rel: 'noopener', text: 'Lichess'})));
+    const btn = (icon, label, fn, cls = 'ctl') => h('button', {type: 'button', class: cls, 'aria-label': label, title: label, onclick: fn}, ic(icon));
+    this.autoBtn = h('button', {type: 'button', class: 'ctl', onclick: () => this.auto ? this.stopAuto() : this.startAuto()});
+    $('#board-controls').replaceChildren(
+      btn('chevronPrev', t('reviewPrev'), () => { this.stopAuto(); this.go(this.ply - 1); }),
+      this.autoBtn,
+      btn('chevronNext', t('reviewNext'), () => { this.stopAuto(); this.go(this.ply + 1); }),
+      h('button', {type: 'button', class: 'ctl strong', onclick: () => this.playFromHere()}, ic('play'), h('span', {class: 'full'}, t('playFromHere')), h('span', {class: 'short', 'aria-hidden': 'true'}, t('playFromHereShort'))));
+    this.paintAuto();
+    this.go(ply);
+  }
+  // move the game to a ply; with "guess the move" on, an annotated move waits for the player
+  go(ply, toMoment = false) {
+    if (!this.g) return;
+    ply = Math.max(0, Math.min(this.sans.length, ply));
+    clearTimeout(this.revertTimer); board.clearArrows();
+    if (ply !== this.ply || toMoment) {
+      this.chess.reset();
+      for (let i = 0; i < ply; i++) this.chess.move(this.sans[i]);
+      this.ply = ply;
+    }
+    const lastV = this.ply ? this.chess.history({verbose: true}).at(-1) : null;
+    const next = this.notes.get(this.ply + 1);
+    this.waiting = this.guess && !!next;
+    board.set({interactive: this.waiting, mover: this.chess.turn(), last: lastV ? {from: lastV.from, to: lastV.to} : null});
+    if (this.waiting) board.set({orientation: this.chess.turn()});
+    for (const b of this.moveList.querySelectorAll('.mv')) {
+      const k = +b.dataset.ply; b.classList.toggle('current', k === this.ply); b.classList.toggle('noted', this.notes.has(k)); b.classList.toggle('hidden-move', this.waiting && k > this.ply);
+    }
+    this.moveList.querySelector('.mv.current')?.scrollIntoView({block: 'nearest'});
+    this.pos.textContent = t('moveOf', {n: this.ply, total: this.sans.length});
+    const here = this.notes.get(this.ply);
+    if (this.waiting) {
+      const who = this.chess.turn() === 'w' ? this.g.w : this.g.b;
+      this.noteBox.replaceChildren(h('p', {class: 'guess-ask'}, h('strong', {text: t('guessAsk', {player: surname(who)})})),
+        h('button', {type: 'button', class: 'ctl', onclick: () => this.reveal()}, ic('reveal'), t('showMove')));
+    } else if (here) this.noteBox.replaceChildren(h('p', {class: 'note-move'}, h('bdi', {dir: 'ltr', text: Math.ceil(here.ply / 2) + (here.ply % 2 ? '. ' : '… ') + this.sans[here.ply - 1]})), h('p', {text: here.t[LANG_I] || here.t[0]}));
+    else this.noteBox.replaceChildren(h('p', {class: 'fine', text: this.ply === this.sans.length ? t('gameOver', {result: this.g.r.replace('1/2-1/2', '½–½')}) : t('gameHint')}));
+    if (this.ply === this.sans.length) this.stopAuto();
+    history.replaceState(null, '', '#game-' + this.g.id + (this.ply ? '-' + this.ply : ''));
+  }
+  async onMove({from, to, promotion}) {
+    if (!this.waiting) return;
+    const want = new Chess(this.chess.fen()).move(this.sans[this.ply]);
+    if (from === want.from && to === want.to && (promotion || undefined) === (want.promotion || undefined)) {
+      sound.play('right'); respect.add(20);
+      this.waiting = false; this.go(this.ply + 1);
+      board.arrow(want.from, want.to, {draw: true});
+      this.noteBox.prepend(h('p', {class: 'right', text: t('guessRight')}));
+      return;
+    }
+    let mv; try { mv = this.chess.move({from, to, promotion}); } catch { return; }
+    await board.set({last: {from, to}, interactive: false});
+    sound.play('wrong');
+    this.noteBox.querySelector('.wrong')?.remove();
+    this.noteBox.prepend(h('p', {class: 'wrong', text: t('guessWrong')}));
+    this.revertTimer = setTimeout(() => { if (controller !== this) return; this.chess.undo(); board.set({last: null, interactive: true}); }, 1000);
+    void mv;
+  }
+  async reveal() {
+    const want = new Chess(this.chess.fen()).move(this.sans[this.ply]);
+    board.arrow(want.from, want.to);
+    await new Promise(r => setTimeout(r, 700));
+    if (controller !== this) return;
+    this.waiting = false; this.go(this.ply + 1);
+  }
+  startAuto() { if (this.ply >= this.sans.length) this.go(0); this.auto = setInterval(() => { if (controller !== this || this.waiting) return this.stopAuto(); this.go(this.ply + 1); }, 1100); this.paintAuto(); }
+  stopAuto() { clearInterval(this.auto); this.auto = 0; this.paintAuto(); }
+  paintAuto() { this.autoBtn?.replaceChildren(ic(this.auto ? 'pause' : 'play'), h('span', {class: 'full'}, t(this.auto ? 'reviewPause' : 'reviewPlay'))); }
+  // continue this game against Simba from the current move, taking the side to move
+  playFromHere() {
+    const fen = this.chess.fen(), colour = this.chess.turn(), g = this.g, ply = this.ply;
+    if (this.chess.isGameOver()) return;
+    const label = surname(g.w) + ' — ' + surname(g.b) + ', ' + t('afterMove', {n: Math.max(1, Math.ceil(ply / 2))});
+    // switched without the cross-fade: the new game has to start right away, from this position
+    setModeNow('play', {push: true});
+    controller.settings = {...controller.settings, colour};
+    controller.start({fen, colour, label});
+  }
+}
 class PuzzleController {
   constructor(index) {
     this.load(index);

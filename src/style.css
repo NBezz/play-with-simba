@@ -1312,3 +1312,39 @@ html[data-vt=mode]::view-transition-new(root){animation:vtin .42s cubic-bezier(.
 .review-film{margin:.7rem 0 0}
 @media (prefers-reduced-motion:reduce){.film-bar,.film-cap b{animation:none}}
 #simba-app[data-film] .hud,#simba-app[data-film] .eval-bar{opacity:0;transition:opacity .4s}
+
+/* v144 — the tournament's games: list, replay, notes, "guess the move" */
+.start-buttons{grid-template-columns:repeat(3,minmax(0,18rem))}
+@media (max-width:899px){.start-buttons{grid-template-columns:minmax(0,1fr)}}
+.start.games{background-image:repeating-linear-gradient(-55deg,rgba(255,255,255,.14) 0 2px,transparent 2px 9px),linear-gradient(100deg,#ffd36a,#ff8a3d);color:#2a1206}
+.start.games .start-icon{background:rgba(255,255,255,.3)}
+#simba-app:not([data-mode=home]) .mode-tabs{grid-template-columns:repeat(3,minmax(0,max-content))}
+.game-filters{display:flex;flex-wrap:wrap;gap:.4rem;margin:.2rem 0 .8rem}
+.chip{border:1.5px solid rgba(255,255,255,.22);background:rgba(255,255,255,.06);color:inherit;border-radius:999px;padding:.35rem .8rem;font:600 .82rem/1.2 system-ui,sans-serif;cursor:pointer;min-height:36px}
+.chip[aria-pressed=true]{background:linear-gradient(100deg,#ff4f9a,#ff8a3d);border-color:transparent;color:#fff}
+.chip:hover{border-color:#ffd36a}
+.game-list{list-style:none;margin:0;padding:0;display:grid;gap:.4rem;max-height:min(62vh,34rem);overflow:auto;padding-inline-end:.3rem}
+.game-row{display:flex;flex-direction:column;align-items:flex-start;gap:.15rem;width:100%;text-align:start;padding:.6rem .8rem;border-radius:12px;border:1px solid rgba(255,255,255,.12);background:rgba(255,255,255,.05);color:inherit;cursor:pointer;transition:background .2s,transform .2s}
+.game-row:hover,.game-row:focus-visible{background:rgba(255,255,255,.12);transform:translateX(3px)}
+.gr-players{font:700 .98rem/1.25 Oswald,system-ui,sans-serif;letter-spacing:.02em}
+.gr-meta{font-size:.8rem;opacity:.8}
+.gr-result{color:#ffd36a;font-weight:700}
+.gr-notes{color:#9ff6ff}
+.game-moves{list-style:none;columns:auto;padding:0;display:flex;flex-wrap:wrap;gap:.15rem .1rem;max-height:12rem}
+.game-moves li{display:contents}
+.game-moves .mv{border:0;background:none;color:inherit;font:inherit;padding:.05rem .3rem;border-radius:6px;cursor:pointer}
+.game-moves .mv:hover{background:rgba(255,255,255,.1)}
+.game-moves .mv.noted{color:#9ff6ff;text-decoration:underline dotted;text-underline-offset:3px}
+.game-moves .mv.current{background:#ffd36a;color:#1a0c38}
+.game-moves .mv.hidden-move{visibility:hidden}
+.game-note{min-height:5.5rem;padding:.8rem 1rem;border-radius:14px;background:linear-gradient(160deg,rgba(61,224,255,.12),rgba(138,92,255,.1));border:1px solid rgba(61,224,255,.3);margin:.2rem 0 .8rem}
+.game-note p{margin:.2rem 0;line-height:1.45}
+.game-note .note-move{font:700 1.05rem/1.2 Oswald,system-ui,sans-serif;color:#ffd36a}
+.game-note .right{color:#7dffb0;font-weight:700}.game-note .wrong{color:#ff8fa8;font-weight:700}
+.game-note .ctl{margin-top:.4rem}
+.guess-toggle{display:grid;grid-template-columns:auto 1fr;column-gap:.6rem;align-items:center;margin:.2rem 0 .8rem;cursor:pointer}
+.guess-toggle input{width:1.2rem;height:1.2rem;accent-color:#ff4f9a;grid-row:span 2}
+.guess-toggle span{font-weight:700}.guess-toggle small{opacity:.75}
+.game-moments{margin:0 0 .6rem}.game-moments h3{margin:.2rem 0 .4rem;font:700 .8rem/1 Oswald,system-ui,sans-serif;letter-spacing:.12em;text-transform:uppercase;color:#ff8fc4}
+.game-moments .chip{margin:0 .3rem .3rem 0;font-family:ui-monospace,Menlo,monospace}
+.kicker .pos-nav.back{margin-inline-end:.4rem;vertical-align:middle}

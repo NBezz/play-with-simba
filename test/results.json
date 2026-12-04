@@ -82,7 +82,7 @@
  [
   "Playing Black: Simba makes the first move",
   true,
-  "Nh3"
+  "d4"
  ],
  [
   "Board flipped for Black",
@@ -97,7 +97,7 @@
  [
   "Board responds while Simba thinks",
   true,
-  "thinking=True, click handled in 67 ms"
+  "thinking=True, click handled in 57 ms"
  ],
  [
   "New game during thinking: old reply discarded",
@@ -140,7 +140,7 @@
  [
   "Full game from move 1 to mate via the board",
   true,
-  "35 plies; last moves: a5 dxe5 Ke6 Re8+ Kf5 Nh4#; status: МАТ. ВЫ ПОБЕДИЛИ!"
+  "23 plies; last moves: dxc4 Nxc7+ Kf8 Qd6+ Ne7 Qd8#; status: МАТ. ВЫ ПОБЕДИЛИ!"
  ],
  [
   "Hebrew page is RTL, board keeps a1 bottom-left",
