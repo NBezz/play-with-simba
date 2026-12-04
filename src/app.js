@@ -43,7 +43,7 @@ const LAYERS = {
   hello: {w: 353, h: 482, base: helloBase, parts: {tail: [helloTail, 74.2, 73], arm: [helloArm, 28.3, 48.1], earl: [helloEarL, 31.7, 13.3], earr: [helloEarR, 70.3, 15.4]}},
   sleep: {w: 560, h: 558, base: sleepBase, parts: {earl: [sleepEarL, 11, 47.7], earr: [sleepEarR, 51.4, 27.7]}}
 };
-const BADGE_ART = {firstWin: bdFirstWin, quick: bdQuick, noHints: bdNoHints, master: bdMaster, stockfish: bdStockfish, puzzles: bdPuzzles, openings: bdOpenings, draw: bdDraw};
+const BADGE_ART = {firstWin: bdFirstWin, quick: bdQuick, noHints: bdNoHints, master: bdMaster, stockfish: bdStockfish, puzzles: bdPuzzles, openings: bdOpenings, draw: bdDraw, week: bdWeek};
 const COVERS = [cover1, cover2, cover3];
 import thShock from './art/thumb-shock.webp?url';
 // a small portrait of Simba for each level: from sleepy novice to grandmaster
@@ -54,6 +54,8 @@ import {installPieces, pieceSVG, geoMini} from './pieces.js';
 import {sound} from './sound.js';
 import {simbaSVG} from './mascot.js';
 import './fonts.css';
+import {rating, streak, tweakFor, levelElo, today, pickDaily} from './skill.js';
+import bdWeek from './art/badge-week.webp?url';
 import {T, pick, prefix, PUZZLES, PLAYERS, STORIES, VOICE, DONATE, LANGS, OPENINGS, ARCHIVE_NAMES} from './content.js';
 
 const lang = LANGS.includes(document.documentElement.lang) ? document.documentElement.lang : 'en';
@@ -131,11 +133,11 @@ const bot = {
     }
     return this.worker;
   },
-  ask(fen, level, history) {
+  ask(fen, level, history, tweak = null) {
     this.cancel();
     const id = ++this.seq;
     if (level.startsWith('gm')) return this.askStockfish(id, fen, history, level.slice(2));
-    return this.post({id, fen, level, history});
+    return this.post({id, fen, level, history, tweak});
   },
   post(msg) {
     return new Promise((resolve, reject) => {
@@ -219,7 +221,8 @@ function setModeNow(mode, {push = true, puzzle, game} = {}) {
   if (mode === 'play') controller = new PlayController();
   if (mode === 'puzzle') controller = new PuzzleController(puzzle ?? 0);
   if (mode === 'games') controller = new GamesController(game);
-  const hash = mode === 'play' ? '#play' : mode === 'games' ? (game ? '#game-' + game.id + (game.ply ? '-' + game.ply : '') : '#games') : '#position-' + ((puzzle ?? 0) + 1);
+  if (mode === 'daily') controller = new DailyController();
+  const hash = mode === 'play' ? '#play' : mode === 'daily' ? '#daily' : mode === 'games' ? (game ? '#game-' + game.id + (game.ply ? '-' + game.ply : '') : '#games') : '#position-' + ((puzzle ?? 0) + 1);
   if (push && location.hash !== hash) history.pushState(null, '', hash);
   if (push) $('.mode-tabs').scrollIntoView({block: 'start', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth'});
 }
@@ -228,6 +231,7 @@ function fromHash() {
   const m = /^#position-(\d)$/.exec(location.hash);
   if (m && PUZZLES[+m[1] - 1]) return setMode('puzzle', {push: false, puzzle: +m[1] - 1});
   if (location.hash === '#play') return setMode('play', {push: false});
+  if (location.hash === '#daily') return setMode('daily', {push: false});
   const g = /^#game-([A-Za-z0-9]+)(?:-(\d+))?$/.exec(location.hash);
   if (g) return setMode('games', {push: false, game: {id: g[1], ply: g[2] ? +g[2] : 0}});
   if (location.hash === '#games') return setMode('games', {push: false});
@@ -421,7 +425,8 @@ function clearResult() { $('.result-overlay')?.remove(); $('#board-host')?.class
 function showResult(mood, detail, gain = 0) {
   clearResult();
   const big = mood === 'youWin' ? t('victory') : mood === 'simbaWins' ? t('wasted') : t('drawBig');
-  const small = (mood === 'youWin' ? (detail === t('simbaResigns') ? detail : controller?.level === 'gm' ? t('gmBeaten') : t('winSmall')) : mood === 'simbaWins' ? t('loseSmall') : detail) + (gain ? ' · +' + gain + ' ' + t('respect').toUpperCase() : '');
+  const rc = controller?.ratingChange;
+  const small = (rc ? t('ratingChange', {r: rc.after, d: (rc.change >= 0 ? '+' : '') + rc.change}) + ' · ' : '') + (mood === 'youWin' ? (detail === t('simbaResigns') ? detail : controller?.level === 'gm' ? t('gmBeaten') : t('winSmall')) : mood === 'simbaWins' ? t('loseSmall') : detail) + (gain ? ' · +' + gain + ' ' + t('respect').toUpperCase() : '');
   const close = h('button', {type: 'button', class: 'result-close', onclick: () => clearResult()}, t('closeResult'));
   const box = h('div', {class: 'result-overlay ' + mood, role: 'status'},
     h('div', {class: 'result-card'}, h('img', {class: 'result-cat' + (mood === 'simbaWins' && controller?.level === 'gm' ? ' gm' : ''), src: POSE(mood === 'youWin' ? 'trophy' : mood === 'simbaWins' ? (controller?.level === 'gm' ? 'gm' : 'sit') : 'shake'), alt: ''}), h('p', {class: 'result-big', text: big}), h('p', {class: 'result-small', text: small}),
@@ -699,14 +704,15 @@ class PlayController {
     this.chess = new Chess();
     board.set({chess: this.chess, orientation: this.settings.colour === 'b' ? 'b' : 'w', interactive: false, mover: 'w', last: null});
     board.clearMarks();
+    const me = rating.get(), suggest = rating.known() ? rating.suggest(me.r) : null;
     const choice = (name, value, label, sub) => h('label', {class: 'choice'},
       h('input', {type: 'radio', name, value, checked: this.settings[name] === value}),
-      h('span', {}, h('strong', {text: label}), sub ? h('small', {text: sub}) : null),
+      h('span', {}, h('strong', {text: label}, name === 'level' && value === suggest ? h('em', {class: 'suggest-tag', text: t('suggested')}) : null), sub ? h('small', {text: sub}) : null),
       name === 'level' && THUMB[value] ? h('img', {class: 'lvl-face', src: THUMB[value], alt: '', width: 56, height: 56, loading: 'lazy', decoding: 'async'}) : null);
     const form = h('form', {class: 'setup', onsubmit: e => {
       e.preventDefault();
       const data = new FormData(form);
-      this.settings = {colour: data.get('colour'), level: data.get('level'), gmElo: data.get('gmElo') || 'max'};
+      this.settings = {colour: data.get('colour'), level: data.get('level'), gmElo: data.get('gmElo') || 'max', adaptive: data.get('adaptive') === 'on'};
       try { sessionStorage.setItem('simba-settings', JSON.stringify(this.settings)); } catch {}
       this.start();
     }},
@@ -724,6 +730,10 @@ class PlayController {
             h('input', {type: 'radio', name: 'gmElo', value: v, checked: (this.settings.gmElo || 'max') === v, onchange: () => { form.querySelector('input[name=level][value=gm]').checked = true; }}),
             h('span', {text: v === 'max' ? t('gmMax') : v}))))),
         h('p', {class: 'gm-credit'}, h('a', {href: 'https://github.com/nmrugg/stockfish.js', target: '_blank', rel: 'noopener', text: t('gmCredit')}))),
+      h('div', {class: 'my-rating'},
+        h('p', {}, h('strong', {text: rating.known() ? t('yourRating', {r: me.r}) : t('ratingNew')}), h('small', {text: t('ratingLocal')})),
+        h('label', {class: 'adapt'}, h('input', {type: 'checkbox', name: 'adaptive', checked: this.settings.adaptive !== false}),
+          h('span', {}, h('strong', {text: t('adaptive')}), h('small', {text: t('adaptiveSub')})))),
       h('button', {type: 'submit', class: 'primary big', text: t('start')}));
     form.addEventListener('change', () => {
       const c = new FormData(form).get('colour');
@@ -741,7 +751,7 @@ class PlayController {
     this.colour = from ? from.colour : this.settings.colour === 'random' ? (Math.random() < .5 ? 'w' : 'b') : this.settings.colour;
     this.level = this.settings.level;
     this.chess = from ? new Chess(from.fen) : new Chess();
-    this.over = null;
+    this.over = null; this.rated = false; this.ratingChange = null; this.lastScore = undefined;
     $('#next-steps').hidden = true;
     clearResult(); board.clearArrows();
     const ev = $('.eval-bar'); ev.hidden = false; ev.style.setProperty('--p', '50%'); ev.querySelector('.eval-num')?.remove();
@@ -876,7 +886,9 @@ class PlayController {
     const token = ++this.token;
     const started = performance.now();
     const history = this.chess.history({verbose: true}).map(m => m.before);
-    const request = bot.ask(this.chess.fen(), this.level === 'gm' ? 'gm' + (this.settings.gmElo || 'max') : this.level, history);
+    // the adaptive Simba (novice and club): softer when far ahead, sharper when the player cruises or is stronger than the level
+    const tweak = this.settings.adaptive !== false && !this.from ? tweakFor(this.level, rating.get().r, this.lastScore) : null;
+    const request = bot.ask(this.chess.fen(), this.level === 'gm' ? 'gm' + (this.settings.gmElo || 'max') : this.level, history, tweak);
     this.update();
     let reply;
     try { reply = await request; } catch (e) { if (e instanceof Cancelled) return; throw e; }
@@ -902,6 +914,7 @@ class PlayController {
       if (n >= 2) setTimeout(() => { if (controller === this && !this.over) { board.stamp(t('mateIn', {n, w: n % 10 >= 2 && n % 10 <= 4 && (n < 12 || n > 14) ? 'хода' : 'ходов'}), null, true); catPop('sit'); } }, 500);
     }
     if (typeof reply.score === 'number' && reply.score < -250 && !this.firedShown && !this.chess.isGameOver()) { this.firedShown = true; setTimeout(() => { if (controller === this && !this.over) catPop('fired'); }, 300); }
+    this.lastScore = typeof reply.score === 'number' && !reply.book ? reply.score : this.lastScore;
     if (typeof reply.score === 'number') { this.showEval(-reply.score); this.evalHist[this.chess.history().length] = Math.max(-1200, Math.min(1200, -reply.score)); this.drawSpark(); }
     this.remark(move, false);
     if (this.checkOver()) return;
@@ -910,6 +923,13 @@ class PlayController {
     if (this.lostStreak >= 2) { this.resign(); return; }
     this.update();
   }
+  // the player's rating moves after every finished game from the start position (a continued tournament game does not count)
+  rate(score) {
+    this.ratingChange = null;
+    if (this.from || this.rated || this.chess.history().length < 6) return;
+    this.rated = true;
+    this.ratingChange = rating.update(levelElo(this.level, this.settings.gmElo), score);
+  }
   resign() {
     this.over = t('simbaResigns');
     this.update();
@@ -917,6 +937,7 @@ class PlayController {
     announce(t('resultTitle') + '. ' + this.over);
     const gain = 100 * ({novice: 1, club: 2, expert: 3, master: 5, gm: 8}[this.level] || 1);
     respect.add(gain);
+    this.rate(1);
     setTimeout(() => { if (this.over) showResult('youWin', this.over, gain); }, 450);
     showNextSteps({again: () => this.start()});
     if (this.chess.history().length) panel.prepend(h('button', {type: 'button', class: 'ctl review-open wide', onclick: () => transit(() => openReview(this))}, ic('chart'), h('span', {text: t('reviewBtn')})));
@@ -937,6 +958,7 @@ class PlayController {
     voice.say(mood === 'draw' ? 'draw' : mood, {force: true});
     const gain = mood === 'youWin' ? 100 * ({novice: 1, club: 2, expert: 3, master: 5, gm: 8}[this.level] || 1) : mood === 'draw' ? 30 : 0;
     if (gain) respect.add(gain);
+    this.rate(mood === 'youWin' ? 1 : mood === 'draw' ? .5 : 0);
     if (mood === 'youWin') {
       badges.earn('firstWin');
       if (c.history().length <= 50) badges.earn('quick');
@@ -1128,6 +1150,152 @@ class GamesController {
     controller.start({fen, colour, label});
   }
 }
+// ---------- puzzle of the day: Lichess puzzles (CC0) chosen by the player's rating; a streak of days; a medal for a week ----------
+const uciMove = u => ({from: u.slice(0, 2), to: u.slice(2, 4), promotion: u[4] || undefined});
+const pause = ms => new Promise(r => setTimeout(r, ms));
+class DailyController {
+  constructor() {
+    app.dataset.phase = 'puzzle';
+    head.replaceChildren(h('h2', {class: 'panel-title', text: t('modeDaily')}));
+    panel.replaceChildren(h('p', {class: 'fine', text: t('loading')}));
+    $('#board-controls').replaceChildren();
+    this.init();
+  }
+  destroy() { clearTimeout(this.timer); this.gone = true; board.clearMarks(); board.clearArrows(); }
+  async init() {
+    const {DAILY} = await import('./daily-puzzles.js');
+    if (controller !== this) return;
+    this.list = DAILY;
+    this.day = today();
+    this.rec = streak.forToday(this.day);
+    let p = this.rec.id ? DAILY.find(x => x[0] === this.rec.id) : null;
+    if (!p) { p = pickDaily(DAILY, this.day, rating.get().r); this.rec.id = p[0]; streak.save(this.rec); }
+    this.practice = false;
+    this.load(p);
+  }
+  // another puzzle near the player's rating; it moves the rating but not the streak
+  more() {
+    const r = rating.get().r, near = this.list.filter(x => Math.abs(x[3] - r - 50) <= 200 && x[0] !== this.p[0]);
+    this.practice = true;
+    this.load(near[Math.floor(Math.random() * near.length)] || this.list[Math.floor(Math.random() * this.list.length)]);
+  }
+  async load(p, {replay = false} = {}) {
+    clearTimeout(this.timer); board.clearArrows(); board.clearMarks();
+    const token = this.token = (this.token || 0) + 1;
+    this.p = p; this.line = p[2].split(' '); this.step = 1; this.mistakes = 0; this.hints = 0; this.finished = false; this.replay = replay;
+    this.chess = new Chess(p[1]);
+    const me = this.chess.turn() === 'w' ? 'b' : 'w';             // the first move in the line is the opponent's
+    board.set({chess: this.chess, orientation: me, interactive: false, mover: me, last: null});
+    const dayName = new Intl.DateTimeFormat(lang, {day: 'numeric', month: 'long', timeZone: 'Asia/Jerusalem'}).format(new Date());
+    head.replaceChildren(
+      h('p', {class: 'kicker', text: this.practice ? t('dailyPracticeKicker') : t('dailyKicker', {d: dayName})}),
+      h('h2', {class: 'question', text: t(me === 'w' ? 'dailyWhite' : 'dailyBlack')}),
+      h('p', {class: 'meta'}, t('dailyRating', {r: p[3]}), ' · ', h('a', {href: 'https://lichess.org/training/' + p[0], target: '_blank', rel: 'noopener', text: t('lichessCredit')})));
+    this.feedback = h('div', {class: 'feedback', role: 'status'}, h('p', {class: 'fine', text: t('dailyOpponent')}));
+    this.actions = h('div', {class: 'puzzle-actions'});
+    const wide = matchMedia('(min-width: 900px)').matches;
+    panel.replaceChildren(wide ? this.feedback : '', this.streakCard());
+    $('#board-controls').replaceChildren(...[this.actions, wide ? null : this.feedback].filter(Boolean));
+    const doneToday = !this.practice && !replay && this.rec.state;
+    this.renderActions(doneToday);
+    if (doneToday) { this.showLine(true); this.feedback.replaceChildren(h('p', {class: 'right', text: t('dailyDone')})); return; }
+    await pause(700);
+    if (controller !== this || token !== this.token) return;
+    const m = this.chess.move(uciMove(this.line[0]));
+    await board.set({last: {from: m.from, to: m.to}, interactive: true});
+  }
+  // the whole solution, played out on the board (instantly for a puzzle already done today)
+  async showLine(instant) {
+    const token = this.token;
+    for (let i = this.chess.history().length; i < this.line.length; i++) {
+      const m = this.chess.move(uciMove(this.line[i]));
+      if (!instant) { if (i % 2) board.arrow(m.from, m.to); await board.set({last: {from: m.from, to: m.to}, interactive: false}); await pause(650); if (controller !== this || token !== this.token) return; }
+      else if (i === this.line.length - 1) board.set({last: {from: m.from, to: m.to}, interactive: false});
+    }
+  }
+  streakCard() {
+    const s = this.rec, r = rating.get();
+    const lit = s.streak ? (s.streak % 7 || 7) : 0;
+    return h('div', {class: 'streak-card'},
+      h('div', {class: 'streak-dots', 'aria-hidden': 'true'}, ...Array.from({length: 7}, (_, i) => h('i', {class: i < lit ? 'on' : ''}))),
+      h('p', {}, h('strong', {text: t('streakN', {n: s.streak})}), s.best ? ' · ' + t('streakBest', {n: s.best}) : ''),
+      h('p', {class: 'fine', text: t('streakHint')}),
+      h('p', {class: 'fine'}, h('strong', {text: rating.known() ? t('yourRating', {r: r.r}) : t('ratingNew')}), ' · ', t('ratingLocal')));
+  }
+  renderActions(done = this.finished) {
+    this.actions.replaceChildren(...[
+      !done ? h('button', {type: 'button', class: 'ctl', onclick: () => this.hint()}, ic('hint'), t('hint')) : null,
+      !done ? h('button', {type: 'button', class: 'ctl', onclick: () => this.finish('revealed')}, ic('reveal'), t('showSolution')) : null,
+      done && !this.practice ? h('button', {type: 'button', class: 'ctl', onclick: () => this.load(this.p, {replay: true})}, ic('retry'), t('dailyAgain')) : null,
+      done ? h('button', {type: 'button', class: 'ctl strong', onclick: () => this.more()}, t('dailyMore'), ic('next')) : null].filter(Boolean));
+  }
+  hint() {
+    if (this.finished) return;
+    if (!this.hints) catPop('idea');
+    this.hints++;
+    const want = uciMove(this.line[this.step]);
+    board.mark(want.from, 'hint');
+    if (this.hints >= 2) board.arrow(want.from, want.to);
+  }
+  async onMove({from, to, promotion}) {
+    if (this.finished || this.busy) return;
+    clearTimeout(this.timer);
+    const before = this.chess.history({verbose: true}).at(-1);
+    let move;
+    try { move = this.chess.move({from, to, promotion}); } catch { return; }
+    const want = this.line[this.step];
+    // the move from the database, or any other move that mates at once (as on Lichess)
+    if (from + to + (promotion || '') === want || this.chess.isCheckmate()) {
+      board.clearMarks(); board.clearArrows();
+      this.busy = true;
+      await board.set({last: {from, to}, interactive: false});
+      this.step++;
+      if (this.step >= this.line.length || this.chess.isCheckmate()) { this.busy = false; return this.finish('solved'); }
+      sound.play('move');
+      this.feedback.replaceChildren(h('p', {class: 'right', text: t('dailyRight')}));
+      await pause(550);
+      if (controller !== this) return;
+      const m = this.chess.move(uciMove(this.line[this.step]));
+      this.step++;
+      await board.set({last: {from: m.from, to: m.to}, interactive: true});
+      this.busy = false;
+      return;
+    }
+    this.mistakes++;
+    sound.play('wrong');
+    this.feedback.replaceChildren(h('p', {class: 'wrong', text: t('dailyWrong')}));
+    await board.set({last: {from, to}, interactive: false});
+    this.timer = setTimeout(() => { if (controller !== this) return; this.chess.undo(); board.set({last: before ? {from: before.from, to: before.to} : null, interactive: true}); }, 1000);
+  }
+  async finish(how) {
+    if (this.finished) return;
+    this.finished = true;
+    board.set({interactive: false}); board.clearMarks();
+    if (how === 'revealed') await this.showLine(false);
+    if (controller !== this) return;
+    const clean = how === 'solved' && !this.mistakes && !this.hints;
+    let rc = null;
+    // the rating moves once per puzzle: on its first try (a replay of today's puzzle does not count)
+    if (!this.replay && (this.practice || !this.rec.state)) rc = rating.update(this.p[3], clean ? 1 : 0, 'puzzle');
+    if (!this.practice && !this.replay && !this.rec.state) {
+      this.rec.state = how;
+      if (how === 'solved') { streak.solve(this.rec, this.day); if (this.rec.streak >= 7) badges.earn('week'); }
+      else streak.save(this.rec);
+      const gain = how === 'solved' ? 40 + 10 * Math.min(this.rec.streak, 7) : 10;
+      respect.add(gain);
+      banner(t(how === 'solved' ? 'dailySolved' : 'missionSeen'), '+' + gain + ' ' + t('respect').toUpperCase(), how === 'solved' ? 'passed' : 'seen');
+    }
+    sound.play(how === 'solved' ? 'win' : 'draw');
+    if (how === 'solved') catPop('sit');
+    this.feedback.replaceChildren(
+      h('p', {class: how === 'solved' ? 'right' : 'hint-text', text: how === 'solved' ? t('dailySolved') : t('dailyRevealed')}),
+      rc ? h('p', {class: 'fine', text: t('ratingChange', {r: rc.after, d: (rc.change >= 0 ? '+' : '') + rc.change})}) : '');
+    const card = panel.querySelector('.streak-card');
+    if (card) card.replaceWith(this.streakCard());
+    this.renderActions(true);
+  }
+}
+
 class PuzzleController {
   constructor(index) {
     this.load(index);
@@ -1478,7 +1646,7 @@ function styleMenu() {
 }
 styleBtn?.addEventListener('click', () => { if ($('.tool-pop .style-menu')) return closePop(); openPop(styleBtn, styleMenu(), t('styleBtn')); styleBtn.setAttribute('aria-expanded', 'true'); });
 // ---------- awards ----------
-const BADGES = [['firstWin', 'wk'], ['quick', 'wn'], ['noHints', 'wb'], ['master', 'wr'], ['stockfish', 'wq'], ['puzzles', 'bq'], ['openings', 'bn'], ['draw', 'bk']];
+const BADGES = [['firstWin', 'wk'], ['quick', 'wn'], ['noHints', 'wb'], ['master', 'wr'], ['stockfish', 'wq'], ['puzzles', 'bq'], ['openings', 'bn'], ['draw', 'bk'], ['week', 'wp']];
 const badgeKey = id => 'b' + id[0].toUpperCase() + id.slice(1);
 const badges = {
   get all() { try { return JSON.parse(localStorage.getItem('simba-badges') || '[]'); } catch { return []; } },

@@ -1348,3 +1348,32 @@ html[data-vt=mode]::view-transition-new(root){animation:vtin .42s cubic-bezier(.
 .game-moments{margin:0 0 .6rem}.game-moments h3{margin:.2rem 0 .4rem;font:700 .8rem/1 Oswald,system-ui,sans-serif;letter-spacing:.12em;text-transform:uppercase;color:#ff8fc4}
 .game-moments .chip{margin:0 .3rem .3rem 0;font-family:ui-monospace,Menlo,monospace}
 .kicker .pos-nav.back{margin-inline-end:.4rem;vertical-align:middle}
+
+/* v145: puzzle of the day, streak, player rating, adaptive Simba */
+.start-buttons{grid-template-columns:repeat(2,minmax(0,24rem))}
+@media (max-width:599px){.start-buttons{grid-template-columns:minmax(0,1fr)}}
+.start.daily{background-image:repeating-linear-gradient(-55deg,rgba(255,255,255,.14) 0 2px,transparent 2px 9px),linear-gradient(100deg,#8dffc0,#1fbf8f);color:#062a1c}
+.start.daily .start-icon{background:rgba(255,255,255,.3)}
+@media (max-width:899px){
+  #simba-app:not([data-mode=home]) .mode-tabs{flex-wrap:wrap;row-gap:.45rem}
+  #simba-app:not([data-mode=home]) .mode-tabs .board-tools{flex-basis:100%;justify-content:flex-end}
+  .mode-tabs .board-tools .tool{flex:none}
+  .mode-tabs button{white-space:normal;text-align:center;justify-content:center;font-size:.74rem;line-height:1.1;letter-spacing:.02em;min-height:42px}
+}
+#simba-app:not([data-mode=home]) .mode-tabs{grid-template-columns:repeat(4,minmax(0,max-content))}
+.streak-card{margin:1rem 0;padding:.9rem 1rem;background:rgba(20,16,40,.55);border:1px solid rgba(255,200,90,.35);display:grid;gap:.35rem}
+.streak-card p{margin:0}
+.streak-dots{display:flex;gap:.45rem}
+.streak-dots i{width:1.35rem;height:1.35rem;border-radius:50% 50% 50% 50%/60% 60% 40% 40%;background:rgba(255,255,255,.12);box-shadow:inset 0 0 0 2px rgba(255,255,255,.18)}
+.streak-dots i.on{background:radial-gradient(circle at 50% 70%,#fff3a6,#ffb02e 45%,#ff5a1f 80%);box-shadow:0 0 10px rgba(255,140,40,.7);animation:streakglow 2.4s ease-in-out infinite}
+.streak-dots i.on:nth-child(2n){animation-delay:.4s}
+@keyframes streakglow{50%{transform:scale(1.12) translateY(-1px)}}
+@media (prefers-reduced-motion:reduce){.streak-dots i.on{animation:none}}
+.my-rating{display:grid;gap:.5rem;margin:.6rem 0 1rem;padding:.75rem .9rem;border:1px dashed rgba(255,255,255,.25)}
+.my-rating p{margin:0;display:grid}
+.my-rating small,.adapt small{opacity:.75;font-size:.82rem}
+.adapt{display:flex;gap:.6rem;align-items:flex-start;cursor:pointer}
+.adapt input{margin-top:.25rem;width:1.1rem;height:1.1rem;accent-color:#ffb02e}
+.adapt span{display:grid}
+.suggest-tag{margin-inline-start:.45rem;font-style:normal;font-size:.7rem;font-weight:800;letter-spacing:.04em;text-transform:uppercase;padding:.1rem .4rem;background:#ffb02e;color:#2a1600;vertical-align:middle}
+.feedback .right{color:#7dffb2;font-weight:700}

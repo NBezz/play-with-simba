@@ -12,7 +12,7 @@ self.onmessage = ({data}) => {
     return;
   }
   if (data.type === 'book') { self.postMessage({id: data.id, move: bookMove(data.fen)}); return; }
-  const {id, fen, level, history} = data;
-  const result = searcher.choose(fen, level, history || []);
+  const {id, fen, level, history, tweak} = data;
+  const result = searcher.choose(fen, level, history || [], Math.random, tweak || null);
   self.postMessage({id, ...result});
 };

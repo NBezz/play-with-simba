@@ -826,7 +826,7 @@ export class Searcher {
   }
 
   // level: 'novice' | 'club' | 'expert'; history: FENs of earlier positions in the game
-  choose(fen, level, history = [], random = Math.random) {
+  choose(fen, level, history = [], random = Math.random, tweak = null) {
     const pos = new Position(fen);
     this.history = new Set(history.map(f => { const q = new Position(f); return q.h1 + ':' + q.h2; }));
     this.killers = [];
@@ -835,7 +835,7 @@ export class Searcher {
     if (!moves.length) return null;
     if (moves.length === 1 && level !== 'review') return {move: Position.uci(moves[0]), depth: 0, nodes: 0};
     if (!this.noBook && (level === 'club' || level === 'expert' || level === 'master') ) { const b = bookMove(fen, random); if (b) return {move: b, depth: 0, nodes: 0, book: true, score: 0}; }
-    const settings = {
+    let settings = {
       novice: {maxDepth: 1, time: 250, noise: 260},
       club: {maxDepth: 3, time: 900, noise: 35},
       expert: {maxDepth: 64, time: 2000, noise: 0},
@@ -843,6 +843,8 @@ export class Searcher {
       hint: {maxDepth: 64, time: 800, noise: 0},
       review: {maxDepth: 64, time: 260, noise: 0}
     }[level] || {maxDepth: 3, time: 900, noise: 35};
+    // the adaptive Simba (novice and club only) may soften or sharpen the level for this one move
+    if (tweak && (level === 'novice' || level === 'club')) settings = {...settings, ...tweak};
     this.age = (this.age + 1) & 255;
     this.rootSide = pos.side; this.contempt = level === 'review' || level === 'hint' || !this.opt.contempt ? 0 : 20;
     const started = performance.now(), budget = settings.time * this.timeScale;
