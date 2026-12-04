@@ -3,6 +3,10 @@
 name: Puzzle benchmark
 
 on:
+  # also starts by itself after "Train neural evaluation", testing the new net next to the hand-written evaluation
+  workflow_run:
+    workflows: ['Train neural evaluation']
+    types: [completed]
   workflow_dispatch:
     inputs:
       per_band:
@@ -19,8 +23,14 @@ permissions:
   contents: read
   actions: read
 
+env:
+  PER_BAND: ${{ inputs.per_band || '200' }}
+  SCALE: ${{ inputs.scale || '0.05' }}
+  NNUE_RUN: ${{ inputs.nnue_run || github.event.workflow_run.id || '' }}
+
 jobs:
   bench:
+    if: github.event_name == 'workflow_dispatch' || github.event.workflow_run.conclusion == 'success'
     runs-on: ubuntu-latest
     timeout-minutes: 300
     steps:
@@ -35,16 +45,16 @@ jobs:
           curl -sSL https://database.lichess.org/lichess_db_puzzle.csv.zst | zstd -d | shuf -n 400000 --random-source=<(yes) > puzzles.csv
           wc -l puzzles.csv
       - name: Hand-written evaluation
-        run: node test/puzzle-bench.mjs puzzles.csv ${{ inputs.per_band }} ${{ inputs.scale }} | tee hand.json
+        run: node test/puzzle-bench.mjs puzzles.csv $PER_BAND $SCALE | tee hand.json
       - uses: actions/download-artifact@v4
-        if: inputs.nnue_run != ''
+        if: env.NNUE_RUN != ''
         with:
-          run-id: ${{ inputs.nnue_run }}
+          run-id: ${{ env.NNUE_RUN }}
           github-token: ${{ secrets.GITHUB_TOKEN }}
           path: net
       - name: Neural evaluation
-        if: inputs.nnue_run != ''
-        run: NNUE=$(ls net/*/nnue.json | head -1) node test/puzzle-bench.mjs puzzles.csv ${{ inputs.per_band }} ${{ inputs.scale }} | tee net.json
+        if: env.NNUE_RUN != ''
+        run: NNUE=$(ls net/*/nnue.json | head -1) node test/puzzle-bench.mjs puzzles.csv $PER_BAND $SCALE | tee net.json
       - name: Summary
         if: always()
         run: |

@@ -4,6 +4,10 @@
 name: Train neural evaluation
 
 on:
+  # starts by itself after a successful "Lichess training data" run, with the defaults below
+  workflow_run:
+    workflows: ['Lichess training data']
+    types: [completed]
   workflow_dispatch:
     inputs:
       data_run:
@@ -26,8 +30,16 @@ permissions:
   contents: read
   actions: read
 
+env:
+  DATA_RUN: ${{ inputs.data_run || github.event.workflow_run.id || '' }}
+  HIDDEN: ${{ inputs.hidden || '128' }}
+  EPOCHS: ${{ inputs.epochs || '8' }}
+  MAX_ROWS: ${{ inputs.max_rows || '6000000' }}
+  MATCH_GAMES: ${{ inputs.match_games || '400' }}
+
 jobs:
   train:
+    if: github.event_name == 'workflow_dispatch' || github.event.workflow_run.conclusion == 'success'
     runs-on: ubuntu-latest
     timeout-minutes: 350
     steps:
@@ -39,10 +51,10 @@ jobs:
       - run: npm ci
       - run: pip install numpy torch --index-url https://download.pytorch.org/whl/cpu
       - name: Get the Lichess rows
-        if: inputs.data_run != ''
+        if: env.DATA_RUN != ''
         uses: actions/download-artifact@v4
         with:
-          run-id: ${{ inputs.data_run }}
+          run-id: ${{ env.DATA_RUN }}
           github-token: ${{ secrets.GITHUB_TOKEN }}
           path: lichess
       - name: Put the training file together
@@ -51,19 +63,19 @@ jobs:
           for f in lichess/*/*.zst; do zstd -d -c "$f"; done > rows.txt
           cat data/sf-*.txt >> rows.txt
           # kept in order: the script holds back whole runs of rows, so positions of one game stay on one side
-          if [ "${{ inputs.max_rows }}" != "0" ]; then head -n ${{ inputs.max_rows }} rows.txt > train.txt; else mv rows.txt train.txt; fi
+          if [ "$MAX_ROWS" != "0" ]; then head -n $MAX_ROWS rows.txt > train.txt; else mv rows.txt train.txt; fi
           wc -l train.txt
       - name: Train
-        run: python3 scripts/nnue-train.py nnue.json train.txt --hidden ${{ inputs.hidden }} --epochs ${{ inputs.epochs }} 2>&1 | grep -v Warning
+        run: python3 scripts/nnue-train.py nnue.json train.txt --hidden $HIDDEN --epochs $EPOCHS 2>&1 | grep -v Warning
       - uses: actions/upload-artifact@v4
         with:
-          name: nnue-h${{ inputs.hidden }}
+          name: nnue
           path: nnue.json
           retention-days: 30
       - name: Check match against the current engine
-        if: inputs.match_games != '0'
+        if: env.MATCH_GAMES != '0'
         run: |
-          NNUE=nnue.json node test/fast.mjs ${{ inputs.match_games }} 0.02 ./engine_v138.js 0 2 > m-a.txt &
-          NNUE=nnue.json node test/fast.mjs ${{ inputs.match_games }} 0.02 ./engine_v138.js 1 2 > m-b.txt &
+          NNUE=nnue.json node test/fast.mjs $MATCH_GAMES 0.02 ./engine_v138.js 0 2 > m-a.txt &
+          NNUE=nnue.json node test/fast.mjs $MATCH_GAMES 0.02 ./engine_v138.js 1 2 > m-b.txt &
           wait
           node test/sum-results.mjs m-a.txt m-b.txt | tail -n +2 >> "$GITHUB_STEP_SUMMARY"
