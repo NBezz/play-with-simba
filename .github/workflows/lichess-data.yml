@@ -67,7 +67,7 @@ jobs:
           python3 scripts/lichess-extract.py lichess-${{ inputs.first_file }}-${{ matrix.shard }}.txt $(cat files.txt) --min-depth ${{ inputs.min_depth }}
           node test/sign-check.mjs lichess-${{ inputs.first_file }}-${{ matrix.shard }}.txt
           wc -l lichess-*.txt
-          zstd -19 -T0 --rm lichess-*.txt
+          zstd -10 -T0 --rm lichess-*.txt
       - uses: actions/upload-artifact@v4
         with:
           name: lichess-${{ inputs.first_file }}-${{ matrix.shard }}
