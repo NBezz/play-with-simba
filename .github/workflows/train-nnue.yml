@@ -27,7 +27,7 @@ on:
         default: '400'
 
 permissions:
-  contents: read
+  contents: write
   actions: read
 
 env:
@@ -66,7 +66,7 @@ jobs:
           if [ "$MAX_ROWS" != "0" ]; then head -n $MAX_ROWS rows.txt > train.txt; else mv rows.txt train.txt; fi
           wc -l train.txt
       - name: Train
-        run: python3 scripts/nnue-train.py nnue.json train.txt --hidden $HIDDEN --epochs $EPOCHS 2>&1 | grep -v Warning
+        run: python3 scripts/nnue-train.py nnue.json train.txt --hidden $HIDDEN --epochs $EPOCHS 2>&1 | grep -v Warning | tee train-log.txt
       - uses: actions/upload-artifact@v4
         with:
           name: nnue
@@ -78,4 +78,10 @@ jobs:
           NNUE=nnue.json node test/fast.mjs $MATCH_GAMES 0.02 ./engine_v138.js 0 2 > m-a.txt &
           NNUE=nnue.json node test/fast.mjs $MATCH_GAMES 0.02 ./engine_v138.js 1 2 > m-b.txt &
           wait
-          node test/sum-results.mjs m-a.txt m-b.txt | tail -n +2 >> "$GITHUB_STEP_SUMMARY"
+          node test/sum-results.mjs m-a.txt m-b.txt | tee match.txt
+          tail -n +2 match.txt >> "$GITHUB_STEP_SUMMARY"
+      - name: Write to the results ledger (with the weights)
+        if: always()
+        run: |
+          { echo "Hidden $HIDDEN · epochs $EPOCHS · rows $(wc -l < train.txt 2>/dev/null || echo ?) · data run ${DATA_RUN:-none}"; echo; echo '```'; tail -n 4 train-log.txt 2>/dev/null; [ -f match.txt ] && head -1 match.txt; echo '```'; [ -f match.txt ] && tail -n +2 match.txt; } > ledger.md
+          scripts/ledger.sh "Neural evaluation trained" ledger.md nnue.json "nnue/${GITHUB_RUN_ID}.json"

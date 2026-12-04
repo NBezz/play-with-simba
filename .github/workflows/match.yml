@@ -74,6 +74,8 @@ jobs:
     needs: play
     if: always()
     runs-on: ubuntu-latest
+    permissions:
+      contents: write
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -87,3 +89,7 @@ jobs:
           node test/sum-results.mjs results/*/r-*.txt | tee summary.txt
           echo "Options: ${{ inputs.opt }} ${{ inputs.ewj }} · ref ${{ inputs.ref }} · scale ${{ inputs.scale }}" >> "$GITHUB_STEP_SUMMARY"
           tail -n +2 summary.txt >> "$GITHUB_STEP_SUMMARY"
+      - name: Write to the results ledger
+        run: |
+          { echo "Options: \`${{ inputs.opt }}\` ${{ inputs.ewj }} · reference ${{ inputs.ref }} · time scale ${{ inputs.scale }} · ${{ inputs.games }} games"; echo; echo '```'; head -1 summary.txt; echo '```'; tail -n +2 summary.txt; } > ledger.md
+          scripts/ledger.sh "Engine match ${{ inputs.opt }}" ledger.md

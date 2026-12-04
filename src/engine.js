@@ -845,6 +845,13 @@ export class Searcher {
     }[level] || {maxDepth: 3, time: 900, noise: 35};
     // the adaptive Simba (novice and club only) may soften or sharpen the level for this one move
     if (tweak && (level === 'novice' || level === 'club')) settings = {...settings, ...tweak};
+    // Finishing a won game: against a bare king even a weak Simba plays the mate out cleanly instead of wandering
+    // (children otherwise get endless shuffles and a draw by repetition where they should see the mate).
+    if (settings.noise) {
+      const [board, turn] = fen.split(' ');
+      const theirs = turn === 'w' ? /[pnbrq]/ : /[PNBRQ]/, mine = turn === 'w' ? /[QR]/ : /[qr]/;
+      if (!theirs.test(board) && mine.test(board)) settings = {...settings, noise: Math.min(settings.noise, 6), maxDepth: Math.max(settings.maxDepth, 4), time: Math.max(settings.time, 500)};
+    }
     this.age = (this.age + 1) & 255;
     this.rootSide = pos.side; this.contempt = level === 'review' || level === 'hint' || !this.opt.contempt ? 0 : 20;
     const started = performance.now(), budget = settings.time * this.timeScale;
@@ -869,8 +876,9 @@ export class Searcher {
       }
       if (!scored.length) scored = moves.map(m => [0, m]);
       // A beginner sees an immediate mate, but otherwise plays loosely.
-      const mate = scored.find(([s]) => s > MATE - 100);
-      if (mate) return {move: Position.uci(mate[1]), depth: settings.maxDepth, nodes: this.nodes};
+      // the fastest mate, not just the first move that still mates somewhere beyond (that one made Simba wander)
+      const mate = scored.reduce((a, b) => (b[0] > a[0] ? b : a));
+      if (mate[0] > MATE - 100) return {move: Position.uci(mate[1]), depth: settings.maxDepth, nodes: this.nodes, score: mate[0]};
       const noisy = scored.map(([s, m]) => [s + (random() * 2 - 1) * settings.noise, m]).sort((a, b) => b[0] - a[0]);
       const best = scored.reduce((a, b) => (b[0] > a[0] ? b : a));
       return {move: Position.uci(noisy[0][1]), depth: settings.maxDepth, nodes: this.nodes, score: best[0]};

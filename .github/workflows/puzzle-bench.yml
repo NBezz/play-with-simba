@@ -20,7 +20,7 @@ on:
         default: ''
 
 permissions:
-  contents: read
+  contents: write
   actions: read
 
 env:
@@ -61,3 +61,8 @@ jobs:
           for f in hand.json net.json; do [ -f $f ] || continue
             node -e "const r=JSON.parse(require('fs').readFileSync('$f','utf8'));console.log('### '+('$f'==='hand.json'?'Hand-written evaluation':'Neural evaluation')+': '+r.solved+' of '+r.total+' ('+(r.rate*100).toFixed(1)+'%)\n\n| rating | puzzles | solved | share |\n|---|---|---|---|\n'+r.bands.map(b=>'| '+b.band+' | '+b.puzzles+' | '+b.solved+' | '+(b.rate*100).toFixed(1)+'% |').join('\n')+'\n')" >> "$GITHUB_STEP_SUMMARY"
           done
+      - name: Write to the results ledger
+        if: always()
+        run: |
+          { for f in hand.json net.json; do [ -f $f ] && node -e "const r=JSON.parse(require('fs').readFileSync('$f','utf8'));console.log('- '+('$f'==='hand.json'?'Hand-written evaluation':'Neural evaluation')+': '+r.solved+' of '+r.total+' ('+(r.rate*100).toFixed(1)+'%) — '+r.bands.map(b=>b.band+' '+(b.rate*100).toFixed(0)+'%').join(', '))"; done; } > ledger.md
+          scripts/ledger.sh "Puzzle benchmark (net from run ${NNUE_RUN:-none})" ledger.md

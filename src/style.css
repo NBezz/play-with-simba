@@ -1377,3 +1377,27 @@ html[data-vt=mode]::view-transition-new(root){animation:vtin .42s cubic-bezier(.
 .adapt span{display:grid}
 .suggest-tag{margin-inline-start:.45rem;font-style:normal;font-size:.7rem;font-weight:800;letter-spacing:.04em;text-transform:uppercase;padding:.1rem .4rem;background:#ffb02e;color:#2a1600;vertical-align:middle}
 .feedback .right{color:#7dffb2;font-weight:700}
+/* v146: opening knowledge — Lichess names, ECO codes, ideas */
+.opening-tag em{display:block;font-style:normal;font-size:.68rem;opacity:.72;max-width:22rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.review-opening{display:flex;gap:.55rem;align-items:flex-start}
+.review-opening>span{display:grid;gap:.2rem}
+.review-opening small{opacity:.7;font-size:.78rem}
+.opening-idea{font-size:.92rem;line-height:1.4;padding:.45rem .6rem;border-inline-start:3px solid #ffd36a;background:rgba(255,211,106,.08)}
+.gr-opening{display:flex;align-items:center;gap:.35rem;font-size:.82rem;opacity:.85;margin-top:.15rem}
+.gr-opening .ico-wrap{width:.95rem;height:.95rem;display:inline-flex;color:#ffd36a}
+.gr-opening .ico-wrap svg{width:100%;height:100%}
+.gr-opening small{opacity:.65}
+/* v146: training by theme */
+.theme-train{margin:1.2rem 0}
+.theme-train h3{margin:0 0 .2rem;font-family:var(--display);text-transform:uppercase;letter-spacing:.04em}
+.theme-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(12.5rem,1fr));gap:.5rem;margin-top:.6rem}
+.theme-btn{position:relative;display:flex;align-items:center;gap:.6rem;padding:.55rem .7rem .75rem;text-align:start;cursor:pointer;color:var(--text);background:rgba(20,16,40,.55);border:1px solid rgba(255,255,255,.14);clip-path:polygon(8px 0,100% 0,100% calc(100% - 8px),calc(100% - 8px) 100%,0 100%,0 8px)}
+.theme-btn:hover,.theme-btn:focus-visible{border-color:#ffd36a;background:rgba(255,211,106,.1)}
+.theme-btn.current{border-color:#ffb02e;box-shadow:inset 0 0 0 1px #ffb02e}
+.theme-btn>span:nth-child(2){display:grid}
+.theme-btn small{opacity:.7;font-size:.75rem}
+.theme-pc{flex:none;width:2.1rem;height:2.1rem;display:grid;place-items:center;border-radius:50%;background:radial-gradient(circle at 35% 30%,#5a5670,#2a2640)}
+.theme-pc svg{width:1.6rem;height:1.6rem}
+.theme-bar{position:absolute;inset-inline:.7rem;bottom:.35rem;height:3px;background:rgba(255,255,255,.1)}
+.theme-bar::after{content:'';position:absolute;inset-block:0;inset-inline-start:0;width:calc(var(--p) * 100%);background:linear-gradient(90deg,#8dffc0,#ffd36a)}
+.theme-what{font-weight:600;padding:.45rem .6rem;border-inline-start:3px solid #8dffc0;background:rgba(141,255,192,.08)}

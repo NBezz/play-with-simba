@@ -408,15 +408,28 @@ function simbaPeek(on) {
   if (cat) { cat.classList.toggle('show', !!on); const lm = controller?.lastMove?.(); if (lm) { const [x] = board.xy(lm.to); cat.style.setProperty('--lean', ((x - 6) * 2.2).toFixed(1) + 'deg'); } }
 }
 // ---------- opening names: a small tag slides over the board when the game enters a known opening ----------
-function openingName(moves) {
+// Two sources: the hand-written names in four languages (content.js) and the full Lichess opening list (CC0, 3 865 lines,
+// loaded the first time a game or review needs it) with family names and opening ideas in four languages (openings-know.js).
+let ECO_DATA = null;
+const loadEco = () => ECO_DATA ? Promise.resolve(ECO_DATA) : Promise.all([import('./openings-data.js'), import('./openings-know.js')])
+  .then(([d, k]) => (ECO_DATA = {eco: d.ECO, family: k.FAMILY, idea: k.IDEA})).catch(() => null);
+function openingInfo(moves) {
   const line = moves.join(' ');
-  let best = null, len = 0;
+  let best = null, len = 0, eco = null, elen = -1;
   for (const [l, name] of OPENINGS) if ((line === l || line.startsWith(l + ' ')) && l.length > len) { best = name; len = l.length; }
-  return best ? pick(best, lang) : null;
+  if (ECO_DATA) for (const r of ECO_DATA.eco) if (r[0].length > elen && (line === r[0] || line.startsWith(r[0] + ' '))) { eco = r; elen = r[0].length; }
+  if (!best && !eco) return null;
+  const family = eco ? eco[2].split(':')[0] : null;
+  const famName = family ? (ECO_DATA.family[family] ? pick([family, ...ECO_DATA.family[family]], lang) : family) : null;
+  const idea = family && ECO_DATA.idea[family] ? pick(ECO_DATA.idea[family], lang) : null;
+  const name = best ? pick(best, lang) : famName;
+  return {name, eco: eco?.[1], full: eco?.[2], family: family || name, idea};
 }
-function showOpening(name) {
+function openingName(moves) { return openingInfo(moves)?.name || null; }
+function showOpening(name, info = null) {
   $('.opening-tag')?.remove();
-  const tag = h('div', {class: 'opening-tag', 'aria-hidden': 'true'}, ic('book'), h('span', {}, h('small', {text: t('opening')}), h('strong', {text: name})));
+  const sub = info?.eco ? info.eco + (info.full && info.full !== name ? ' · ' + info.full : '') : '';
+  const tag = h('div', {class: 'opening-tag', 'aria-hidden': 'true'}, ic('book'), h('span', {}, h('small', {text: t('opening')}), h('strong', {text: name}), sub ? h('em', {dir: 'ltr', text: sub}) : null));
   $('#board-host').append(tag);
   setTimeout(() => tag.classList.add('out'), 3400);
   setTimeout(() => tag.remove(), 4000);
@@ -531,10 +544,10 @@ function openReview(game) {
   const summary = h('p', {class: 'review-summary'});
   const list = h('ol', {class: 'review-moments'});
   head.replaceChildren(h('h2', {class: 'panel-title', text: t('reviewBtn')}), progress);
-  const opening = openingName(moves.map(m => m.from + m.to + (m.promotion || '')));
+  const op = openingInfo(moves.map(m => m.from + m.to + (m.promotion || ''))), opening = op?.name;
   // coach Simba gives the verdict in a speech bubble beside him
   const coach = h('div', {class: 'review-coach'}, h('img', {src: POSE('coach'), alt: '', width: 300, height: 300}), summary);
-  panel.replaceChildren(graphBox, caption, coach, opening ? h('p', {class: 'review-opening'}, ic('book'), h('span', {text: t('opening') + ': ' + opening})) : '', h('h3', {class: 'review-key', text: t('reviewKey')}), list,
+  panel.replaceChildren(graphBox, caption, coach, opening ? h('div', {class: 'review-opening'}, ic('book'), h('span', {}, h('strong', {text: t('opening') + ': ' + opening}), op.eco ? h('small', {dir: 'ltr', text: op.eco + (op.full && op.full !== opening ? ' · ' + op.full : '')}) : '', op.idea ? h('span', {class: 'opening-idea', text: t('openingIdea') + ' ' + op.idea}) : '')) : '', h('h3', {class: 'review-key', text: t('reviewKey')}), list,
     h('p', {class: 'fine', text: t(bot.sf?.worker ? 'reviewNoteSF' : 'reviewNote')}),
     // any game can be re-checked by Stockfish: it loads on request (about 2 MB) and the review starts over, deeper
     bot.sf?.worker ? '' : h('button', {type: 'button', class: 'ctl wide sf-review', onclick: async e => {
@@ -691,6 +704,7 @@ function openReview(game) {
 
 class PlayController {
   constructor() {
+    loadEco(); // opening names and ideas, for the tag over the board and the review
     this.settings = this.settings || {colour: 'w', level: 'novice'};
     try { Object.assign(this.settings, JSON.parse(sessionStorage.getItem('simba-settings') || '{}')); } catch {}
     this.token = 0;
@@ -805,8 +819,9 @@ class PlayController {
     if (hist.length > (this.listCount || 0)) this.movesList.querySelector('li:last-child span:last-child')?.classList.add('fresh');
     this.listCount = hist.length;
     if (hist.length && hist.length <= 20) {
-      const name = openingName(this.chess.history({verbose: true}).map(m => m.from + m.to + (m.promotion || '')));
-      if (name && name !== this.openingShown) { this.openingShown = name; showOpening(name); seenOpenings.add(name.split(' · ')[0]); announce(t('opening') + ': ' + name); }
+      const info = openingInfo(this.chess.history({verbose: true}).map(m => m.from + m.to + (m.promotion || '')));
+      const key = info && (info.full || info.name);
+      if (info && key !== this.openingShown) { this.openingShown = key; showOpening(info.name, info); seenOpenings.add(info.family); announce(t('opening') + ': ' + info.name); }
     }
     const playerMoves = this.chess.history().length - (this.colour === 'b' ? 1 : 0);
     this.undoBtn.disabled = playerMoves <= 0 && !thinking;
@@ -1023,7 +1038,7 @@ class GamesController {
     board.set({chess: new Chess(), orientation: 'w', interactive: false, last: null});
     head.replaceChildren(h('h2', {class: 'panel-title', text: t('gamesTitle')}), h('p', {class: 'status', text: t('loading')}));
     panel.replaceChildren(); $('#board-controls').replaceChildren();
-    loadArchive().then(games => {
+    Promise.all([loadArchive(), loadEco()]).then(([games]) => {
       if (controller !== this) return;
       this.games = games;
       const g = open && games.find(x => x.id === open.id);
@@ -1031,6 +1046,13 @@ class GamesController {
     }).catch(() => { if (controller === this) head.replaceChildren(h('h2', {class: 'panel-title', text: t('gamesTitle')}), h('p', {class: 'status', text: t('gamesFailed')})); });
   }
   destroy() { this.stopAuto(); board.clearArrows(); board.clearMarks(); }
+  // the opening of a tournament game, found once from its first moves
+  opening(g) {
+    if (g._op !== undefined) return g._op;
+    const c = new Chess(), uci = [];
+    for (const san of g.m.split(' ').slice(0, 30)) { let m; try { m = c.move(san); } catch { break; } uci.push(m.from + m.to + (m.promotion || '')); }
+    return (g._op = openingInfo(uci));
+  }
   stageLabel(g) { return t(STAGE_KEY[g.s]) + (g.s === 'league' && g.n ? ' · ' + t('round', {n: g.n}) : ''); }
   list() {
     this.stopAuto(); this.g = null; app.dataset.phase = 'games';
@@ -1042,7 +1064,8 @@ class GamesController {
       h('button', {type: 'button', class: 'game-row', onclick: () => this.open(g, 0)},
         h('span', {class: 'gr-players'}, h('span', {class: 'side w', 'aria-hidden': 'true'}), pname(g.w), ' — ', h('span', {class: 'side b', 'aria-hidden': 'true'}), pname(g.b)),
         h('span', {class: 'gr-meta'}, h('b', {class: 'gr-result', dir: 'ltr', text: g.r.replace('1/2-1/2', '½–½').replace('-', '–')}), ' · ' + this.stageLabel(g) + (g.notes.length ? ' · ' : ''),
-          g.notes.length ? h('span', {class: 'gr-notes', text: t('notesN', {n: g.notes.length})}) : '')))));
+          g.notes.length ? h('span', {class: 'gr-notes', text: t('notesN', {n: g.notes.length})}) : ''),
+        this.opening(g) ? h('span', {class: 'gr-opening'}, ic('book'), h('span', {text: this.opening(g).name}), this.opening(g).eco ? h('small', {dir: 'ltr', text: this.opening(g).eco}) : '') : ''))));
     const chips = h('div', {class: 'game-filters', role: 'group', 'aria-label': t('gamesFilter')}, ...filters.map(f => h('button', {type: 'button', class: 'chip', 'aria-pressed': String(this.filter === f), onclick: e => {
       this.filter = f; for (const b of e.currentTarget.parentElement.children) b.setAttribute('aria-pressed', String(b === e.currentTarget)); fill();
     }, text: f === 'all' ? t('gamesAll') : t(STAGE_KEY[f])})));
@@ -1153,6 +1176,14 @@ class GamesController {
 // ---------- puzzle of the day: Lichess puzzles (CC0) chosen by the player's rating; a streak of days; a medal for a week ----------
 const uciMove = u => ({from: u.slice(0, 2), to: u.slice(2, 4), promotion: u[4] || undefined});
 const pause = ms => new Promise(r => setTimeout(r, ms));
+// training by theme: puzzle sets per tactic (Lichess, CC0) and what each tactic means; progress kept in this browser
+let THEME_DATA = null;
+const loadThemes = () => THEME_DATA ? Promise.resolve(THEME_DATA) : Promise.all([import('./theme-puzzles.js'), import('./themes-know.js')])
+  .then(([d, k]) => (THEME_DATA = {puz: d.PUZ, themes: d.THEMES, info: k.THEME_INFO})).catch(() => null);
+const themeDone = {
+  get() { try { return JSON.parse(localStorage.getItem('simba-themes') || '{}'); } catch { return {}; } },
+  add(theme, id) { const s = this.get(); s[theme] = [...new Set([...(s[theme] || []), id])]; try { localStorage.setItem('simba-themes', JSON.stringify(s)); } catch {} return s[theme].length; }
+};
 class DailyController {
   constructor() {
     app.dataset.phase = 'puzzle';
@@ -1170,11 +1201,43 @@ class DailyController {
     this.rec = streak.forToday(this.day);
     let p = this.rec.id ? DAILY.find(x => x[0] === this.rec.id) : null;
     if (!p) { p = pickDaily(DAILY, this.day, rating.get().r); this.rec.id = p[0]; streak.save(this.rec); }
-    this.practice = false;
+    this.practice = false; this.theme = null;
     this.load(p);
+  }
+  // the next puzzle of a theme: the unsolved one closest to the player's rating
+  async train(theme) {
+    const data = await loadThemes();
+    if (!data || controller !== this) return;
+    const done = new Set(themeDone.get()[theme] || []), r = rating.get().r;
+    const all = data.themes[theme].map(i => data.puz[i]);
+    const open = all.filter(p => !done.has(p[0]) && p[0] !== this.p?.[0]);
+    const pool = open.length ? open : all;
+    const p = pool.reduce((a, b) => Math.abs(b[3] - r - 50) < Math.abs(a[3] - r - 50) ? b : a);
+    this.practice = true; this.theme = theme;
+    this.load([p[0], p[1], p[2], p[3], theme]);
+    $('.feedback')?.scrollIntoView({block: 'nearest', behavior: 'smooth'});
+  }
+  themeGrid() {
+    const box = h('section', {class: 'theme-train'}, h('h3', {text: t('themeTitle')}), h('p', {class: 'fine', text: t('themeLead')}));
+    const grid = h('div', {class: 'theme-grid'});
+    box.append(grid);
+    loadThemes().then(data => {
+      if (!data) { box.remove(); return; }
+      const done = themeDone.get();
+      grid.replaceChildren(...Object.keys(data.themes).filter(k => data.info[k]).map(k => {
+        const info = data.info[k], n = (done[k] || []).length, total = data.themes[k].length;
+        const b = h('button', {type: 'button', class: 'theme-btn' + (this.theme === k ? ' current' : ''), onclick: () => this.train(k)},
+          h('span', {class: 'theme-pc'}), h('span', {}, h('strong', {text: pick(info.name, lang)}), h('small', {text: t('themeProgress', {n, total})})),
+          h('i', {class: 'theme-bar', style: `--p:${Math.min(1, n / Math.min(total, 20))}`}));
+        b.querySelector('.theme-pc').innerHTML = pieceSVG(info.piece, 'mini');
+        return b;
+      }));
+    });
+    return box;
   }
   // another puzzle near the player's rating; it moves the rating but not the streak
   more() {
+    if (this.theme) return this.train(this.theme);
     const r = rating.get().r, near = this.list.filter(x => Math.abs(x[3] - r - 50) <= 200 && x[0] !== this.p[0]);
     this.practice = true;
     this.load(near[Math.floor(Math.random() * near.length)] || this.list[Math.floor(Math.random() * this.list.length)]);
@@ -1188,13 +1251,15 @@ class DailyController {
     board.set({chess: this.chess, orientation: me, interactive: false, mover: me, last: null});
     const dayName = new Intl.DateTimeFormat(lang, {day: 'numeric', month: 'long', timeZone: 'Asia/Jerusalem'}).format(new Date());
     head.replaceChildren(
-      h('p', {class: 'kicker', text: this.practice ? t('dailyPracticeKicker') : t('dailyKicker', {d: dayName})}),
+      h('p', {class: 'kicker', text: this.theme && THEME_DATA ? t('themeKicker', {name: pick(THEME_DATA.info[this.theme].name, lang)}) : this.practice ? t('dailyPracticeKicker') : t('dailyKicker', {d: dayName})}),
       h('h2', {class: 'question', text: t(me === 'w' ? 'dailyWhite' : 'dailyBlack')}),
       h('p', {class: 'meta'}, t('dailyRating', {r: p[3]}), ' · ', h('a', {href: 'https://lichess.org/training/' + p[0], target: '_blank', rel: 'noopener', text: t('lichessCredit')})));
-    this.feedback = h('div', {class: 'feedback', role: 'status'}, h('p', {class: 'fine', text: t('dailyOpponent')}));
+    this.feedback = h('div', {class: 'feedback', role: 'status'},
+      this.theme && THEME_DATA ? h('p', {class: 'theme-what', text: pick(THEME_DATA.info[this.theme].what, lang)}) : '',
+      h('p', {class: 'fine', text: t('dailyOpponent')}));
     this.actions = h('div', {class: 'puzzle-actions'});
     const wide = matchMedia('(min-width: 900px)').matches;
-    panel.replaceChildren(wide ? this.feedback : '', this.streakCard());
+    panel.replaceChildren(wide ? this.feedback : '', this.streakCard(), this.themeGrid());
     $('#board-controls').replaceChildren(...[this.actions, wide ? null : this.feedback].filter(Boolean));
     const doneToday = !this.practice && !replay && this.rec.state;
     this.renderActions(doneToday);
@@ -1227,6 +1292,7 @@ class DailyController {
       !done ? h('button', {type: 'button', class: 'ctl', onclick: () => this.hint()}, ic('hint'), t('hint')) : null,
       !done ? h('button', {type: 'button', class: 'ctl', onclick: () => this.finish('revealed')}, ic('reveal'), t('showSolution')) : null,
       done && !this.practice ? h('button', {type: 'button', class: 'ctl', onclick: () => this.load(this.p, {replay: true})}, ic('retry'), t('dailyAgain')) : null,
+      this.practice ? h('button', {type: 'button', class: 'ctl', onclick: () => { this.practice = false; this.theme = null; this.init(); }}, ic('retry'), t('dailyBack')) : null,
       done ? h('button', {type: 'button', class: 'ctl strong', onclick: () => this.more()}, t('dailyMore'), ic('next')) : null].filter(Boolean));
   }
   hint() {
@@ -1274,6 +1340,7 @@ class DailyController {
     if (how === 'revealed') await this.showLine(false);
     if (controller !== this) return;
     const clean = how === 'solved' && !this.mistakes && !this.hints;
+    if (this.theme && how === 'solved') { themeDone.add(this.theme, this.p[0]); const g = panel.querySelector('.theme-train'); if (g) g.replaceWith(this.themeGrid()); }
     let rc = null;
     // the rating moves once per puzzle: on its first try (a replay of today's puzzle does not count)
     if (!this.replay && (this.practice || !this.rec.state)) rc = rating.update(this.p[3], clean ? 1 : 0, 'puzzle');
@@ -1665,7 +1732,9 @@ const badges = {
 function badgeArt(id, earned) { return h('span', {class: 'badge-art' + (earned ? ' earned' : '')}, h('img', {src: BADGE_ART[id], alt: '', width: 96, height: 96, loading: 'lazy', decoding: 'async'})); }
 function badgeShelf() {
   const have = badges.all;
+  let met = 0; try { met = JSON.parse(localStorage.getItem('simba-openings') || '[]').length; } catch {}
   return h('div', {class: 'badge-shelf'}, h('h3', {text: t('badges') + ' · ' + t('badgeCount', {n: have.length, total: BADGES.length})}),
+    met ? h('p', {class: 'fine opening-count', text: t('openingsMet', {n: met})}) : '',
     h('ul', {}, ...BADGES.map(([id, code]) => h('li', {class: have.includes(id) ? 'earned' : ''}, badgeArt(id, have.includes(id)), h('span', {}, h('strong', {text: t(badgeKey(id))}), h('small', {text: t(badgeKey(id) + 'Sub')}))))));
 }
 $('#respect')?.addEventListener('click', () => { if ($('.tool-pop .badge-shelf')) return closePop(); openPop($('#respect'), badgeShelf(), t('badges')); });
