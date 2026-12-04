@@ -832,7 +832,7 @@ export class Searcher {
     const moves = pos.legalMoves();
     if (!moves.length) return null;
     if (moves.length === 1 && level !== 'review') return {move: Position.uci(moves[0]), depth: 0, nodes: 0};
-    if (level === 'club' || level === 'expert' || level === 'master') { const b = bookMove(fen, random); if (b) return {move: b, depth: 0, nodes: 0, book: true, score: 0}; }
+    if (!this.noBook && (level === 'club' || level === 'expert' || level === 'master') ) { const b = bookMove(fen, random); if (b) return {move: b, depth: 0, nodes: 0, book: true, score: 0}; }
     const settings = {
       novice: {maxDepth: 1, time: 250, noise: 260},
       club: {maxDepth: 3, time: 900, noise: 35},

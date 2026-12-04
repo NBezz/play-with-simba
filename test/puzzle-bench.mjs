@@ -25,7 +25,7 @@ for (let b = 0; b < bands.length; b++) {
     c.move({from: p.moves[0].slice(0, 2), to: p.moves[0].slice(2, 4), promotion: p.moves[0][4]});
     let good = true;
     for (let i = 1; i < p.moves.length; i += 2) {
-      const s = new Searcher(); s.timeScale = +scale;
+      const s = new Searcher(); s.timeScale = +scale; s.noBook = true; // the book would answer known opening positions without thinking
       const r = s.choose(c.fen(), level, [], () => .5);
       const want = p.moves[i];
       if (r.move !== want) {
