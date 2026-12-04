@@ -37,28 +37,39 @@ def features(fen):
         us.append(w); them.append(b); f += 1
     return (us, them) if side == 'w' else (them, us)
 
-rows = [l.rstrip('\n').split('|', 1) for f in a.files for l in open(f)]
-n = len(rows)
-cp_white = np.array([float(c) for c, _ in rows], np.float32)
-stm_white = np.array([fen.split()[1] == 'w' for _, fen in rows])
-y = np.where(stm_white, cp_white, -cp_white)  # from the side to move
-idx_s, idx_o, off = [], [], [0]
-for _, fen in rows:
-    s, o = features(fen); idx_s.append(s); idx_o.append(o)
+# Rows are read once into compact arrays: up to 32 feature numbers per side per position (int16), with offsets.
+cps, stm_list = [], []
+parts_s, parts_o, len_s, len_o, buf_s, buf_o = [], [], [], [], [], []
+def flush():
+    parts_s.append(np.asarray(buf_s, np.int16)); parts_o.append(np.asarray(buf_o, np.int16)); buf_s.clear(); buf_o.clear()
+for f in a.files:
+    for line in open(f):
+        c, fen = line.rstrip('\n').split('|', 1)
+        s, o = features(fen)
+        cps.append(float(c)); stm_list.append(fen.split()[1] == 'w')
+        buf_s.extend(s); buf_o.extend(o); len_s.append(len(s)); len_o.append(len(o))
+        if len(cps) % 500_000 == 0:
+            flush(); print('read', len(cps), file=sys.stderr)
+flush()
+s_flat = np.concatenate(parts_s); o_flat = np.concatenate(parts_o); del parts_s, parts_o
+s_off = np.concatenate([[0], np.cumsum(np.asarray(len_s, np.int64))]); o_off = np.concatenate([[0], np.cumsum(np.asarray(len_o, np.int64))]); del len_s, len_o
+n = len(cps)
+cp_white = np.asarray(cps, np.float32); stm_white = np.asarray(stm_list); del cps, stm_list
+y = np.where(stm_white, cp_white, -cp_white).astype(np.float32)  # from the side to move
 print('positions', n, file=sys.stderr)
 
 # whole runs of 2000 rows are held back together, so positions of one game never sit on both sides
 hold = (np.arange(n) // 2000) % 5 == 0
 train_ids, hold_ids = np.where(~hold)[0], np.where(hold)[0]
 
+def gather(flat, off, ids):
+    lens = off[ids + 1] - off[ids]
+    starts = np.repeat(off[ids], lens) + (np.arange(lens.sum()) - np.repeat(np.cumsum(lens) - lens, lens))
+    return torch.from_numpy(flat[starts].astype(np.int64)), torch.from_numpy(np.concatenate([[0], np.cumsum(lens)[:-1]]).astype(np.int64))
+
 def batch(ids):
-    # flatten into EmbeddingBag inputs
-    s_flat, s_off, o_flat, o_off = [], [], [], []
-    for i in ids:
-        s_off.append(len(s_flat)); s_flat += idx_s[i]
-        o_off.append(len(o_flat)); o_flat += idx_o[i]
-    T = lambda x: torch.tensor(x, dtype=torch.long)
-    return T(s_flat), T(s_off), T(o_flat), T(o_off), torch.tensor(y[ids])
+    sf, so = gather(s_flat, s_off, ids); of, oo = gather(o_flat, o_off, ids)
+    return sf, so, of, oo, torch.from_numpy(y[ids])
 
 class Net(torch.nn.Module):
     def __init__(self, h):
