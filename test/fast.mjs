@@ -1,7 +1,9 @@
 // Many short games between the current engine (with an OPT override) and a reference copy, from varied openings.
 // usage: OPT='{"improving":true}' node test/fast.mjs <games> <scale> <refEnginePath> <offset> <stride>
 // Prints W/D/L for the candidate and an Elo estimate with a 95% interval.
-import {Searcher as NewS, BOOK_LINES, EW} from '../src/engine.js';
+import {Searcher as NewS, BOOK_LINES, EW, setNNUE} from '../src/engine.js';
+import {readFileSync} from 'fs';
+if (process.env.NNUE) setNNUE(JSON.parse(readFileSync(process.env.NNUE, 'utf8'))); // neural weights for the candidate only
 if (process.env.EWJ) Object.assign(EW, JSON.parse(process.env.EWJ)); // evaluation multipliers to try
 import {Chess} from 'chess.js';
 const games = +process.argv[2] || 100, scale = +process.argv[3] || .05;

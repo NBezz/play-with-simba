@@ -1,0 +1,69 @@
+# Trains Simba's neural evaluation on the files made by "Lichess training data" (and data/sf-*.txt in the repo),
+# then plays a match: the engine with the new net against test/engine_v138.js (the same engine without a net). Weights come back as an artifact.
+# Run from the Actions tab → "Train neural evaluation" → Run workflow, giving the run id of a "Lichess training data" run.
+name: Train neural evaluation
+
+on:
+  workflow_dispatch:
+    inputs:
+      data_run:
+        description: Run id of a "Lichess training data" run (empty = only data/sf-*.txt)
+        default: ''
+      hidden:
+        description: Hidden units per side
+        default: '128'
+      epochs:
+        description: Passes over the data
+        default: '8'
+      max_rows:
+        description: Rows to train on at most (0 = all)
+        default: '6000000'
+      match_games:
+        description: Games in the check match (0 = no match)
+        default: '400'
+
+permissions:
+  contents: read
+  actions: read
+
+jobs:
+  train:
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: pip install numpy torch --index-url https://download.pytorch.org/whl/cpu
+      - name: Get the Lichess rows
+        if: inputs.data_run != ''
+        uses: actions/download-artifact@v4
+        with:
+          run-id: ${{ inputs.data_run }}
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+          path: lichess
+      - name: Put the training file together
+        run: |
+          shopt -s nullglob
+          for f in lichess/*/*.zst; do zstd -d -c "$f"; done > rows.txt
+          cat data/sf-*.txt >> rows.txt
+          # kept in order: the script holds back whole runs of rows, so positions of one game stay on one side
+          if [ "${{ inputs.max_rows }}" != "0" ]; then head -n ${{ inputs.max_rows }} rows.txt > train.txt; else mv rows.txt train.txt; fi
+          wc -l train.txt
+      - name: Train
+        run: python3 scripts/nnue-train.py nnue.json train.txt --hidden ${{ inputs.hidden }} --epochs ${{ inputs.epochs }} 2>&1 | grep -v Warning
+      - uses: actions/upload-artifact@v4
+        with:
+          name: nnue-h${{ inputs.hidden }}
+          path: nnue.json
+          retention-days: 30
+      - name: Check match against the current engine
+        if: inputs.match_games != '0'
+        run: |
+          NNUE=nnue.json node test/fast.mjs ${{ inputs.match_games }} 0.02 ./engine_v138.js 0 2 > m-a.txt &
+          NNUE=nnue.json node test/fast.mjs ${{ inputs.match_games }} 0.02 ./engine_v138.js 1 2 > m-b.txt &
+          wait
+          node test/sum-results.mjs m-a.txt m-b.txt | tail -n +2 >> "$GITHUB_STEP_SUMMARY"

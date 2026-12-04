@@ -89,6 +89,28 @@ export class Position {
     this.half = +half || 0;
     this.stack = [];
     this.computeHash();
+    this.accInit();
+  }
+  // Neural accumulators, one slot per ply: make() copies the slot and put() adds or removes single pieces,
+  // unmake() just steps back. Each slot holds White's view, then Black's view.
+  accInit() {
+    if (!NNUE.ft) { this.acc = null; return; }
+    const H = NNUE.h;
+    this.acc = new Float32Array(2 * H * 256); this.accTop = 0; this.accH = H;
+    this.acc.set(NNUE.bias, 0); this.acc.set(NNUE.bias, H);
+    for (let s = 0; s < 128; s++) { if (s & 0x88) { s += 7; continue; } if (this.board[s]) this.accPiece(this.board[s], s, 1); }
+  }
+  accPiece(p, s, sign) {
+    const H = this.accH, ft = NNUE.ft, acc = this.acc, o = this.accTop * 2 * H;
+    const t = (p & 7) - 1, white = !(p & BLACK), sq = (s >> 4) * 8 + (s & 7);
+    const fw = ((white ? t : t + 6) * 64 + sq) * H, fb = ((white ? t + 6 : t) * 64 + (sq ^ 56)) * H;
+    if (sign > 0) for (let i = 0; i < H; i++) { acc[o + i] += ft[fw + i]; acc[o + H + i] += ft[fb + i]; }
+    else for (let i = 0; i < H; i++) { acc[o + i] -= ft[fw + i]; acc[o + H + i] -= ft[fb + i]; }
+  }
+  accPush() {
+    const W = 2 * this.accH, o = this.accTop * W;
+    if (o + 2 * W > this.acc.length) { const a = new Float32Array(this.acc.length * 2); a.set(this.acc); this.acc = a; }
+    this.acc.copyWithin(o + W, o, o + W); this.accTop++;
   }
   computeHash() {
     let h1 = 0, h2 = 0;
@@ -181,7 +203,7 @@ export class Position {
     return out;
   }
 
-  put(s, p) { const old = this.board[s]; if (old) { this.h1 ^= Z1[old][s]; this.h2 ^= Z2[old][s]; } this.board[s] = p; if (p) { this.h1 ^= Z1[p][s]; this.h2 ^= Z2[p][s]; } }
+  put(s, p) { const old = this.board[s]; if (this.acc) { if (old) this.accPiece(old, s, -1); if (p) this.accPiece(p, s, 1); } if (old) { this.h1 ^= Z1[old][s]; this.h2 ^= Z2[old][s]; } this.board[s] = p; if (p) { this.h1 ^= Z1[p][s]; this.h2 ^= Z2[p][s]; } }
 
   // Returns false (and undoes) when the move leaves our king in check.
   make(m) {
@@ -190,6 +212,7 @@ export class Position {
     let captured = b[to], capSq = to;
     if (fl & F_EP) { capSq = us ? to + 16 : to - 16; captured = b[capSq]; }
     this.stack.push([m, captured, this.castle, this.ep, this.half, this.h1, this.h2]);
+    if (this.acc) this.accPush();
     this.h1 ^= ZC1[this.castle]; this.h2 ^= ZC2[this.castle];
     if (this.ep >= 0) { this.h1 ^= ZE1[this.ep]; this.h2 ^= ZE2[this.ep]; }
     if (fl & F_EP) this.put(capSq, 0);
@@ -213,6 +236,7 @@ export class Position {
   }
   unmake() {
     const [m, captured, castle, ep, half, h1, h2] = this.stack.pop();
+    if (this.acc) this.accTop--;
     const from = m & 127, to = (m >> 7) & 127, promo = (m >> 14) & 7, fl = m >> 17;
     this.side ^= 1;
     const us = this.side, b = this.board;
@@ -292,7 +316,36 @@ export class Position {
     while (d > 0) { gain[d - 1] = -Math.max(-gain[d - 1], gain[d]); d--; }
     return gain[0];
   }
+  // The neural evaluation: both sides' accumulators are rebuilt from the pieces on the board, then one layer on top.
+  nnueEvaluate() {
+    const b = this.board, H = NNUE.h;
+    if (!this.acc || this.accH !== H) this.accInit();
+    let pawnsW = 0, pawnsB = 0, pieces = 0, pw = -1, pb = -1, kpkWin = 0;
+    for (let s = 0; s < 128; s++) {
+      if (s & 0x88) { s += 7; continue; }
+      const p = b[s]; if (!p) continue;
+      const t = p & 7;
+      if (t === P) { if (p & BLACK) { pawnsB++; pb = s; } else { pawnsW++; pw = s; } } else if (t !== K) pieces++;
+    }
+    const o = this.accTop * 2 * H, acc = this.acc;
+    // king and pawn against king stays exact
+    if (!pieces && pawnsW + pawnsB === 1 && FLAGS.kpk) {
+      const c = pawnsW ? 0 : 1, to64 = s => (s >> 4) * 8 + (s & 7);
+      if (!kpkWins(c === 0, !this.side, to64(this.kings[c]), to64(this.kings[c ^ 1]), to64(c ? pb : pw))) return 0;
+      kpkWin = (c === 0) === !this.side ? 1 : -1;
+    }
+    const uo = this.side ? o + H : o, to = this.side ? o : o + H, out = NNUE.out;
+    let v = NNUE.outBias;
+    for (let i = 0; i < H; i++) {
+      const a = acc[uo + i], c = acc[to + i];
+      v += out[i] * (a < 0 ? 0 : a > 1 ? 1 : a) + out[H + i] * (c < 0 ? 0 : c > 1 ? 1 : c);
+    }
+    if (!pieces && !pawnsW && !pawnsB) return 0;
+    if (kpkWin) v = kpkWin > 0 ? Math.max(v, 500) : Math.min(v, -500);
+    return v | 0;
+  }
   evaluate() {
+    if (NNUE.ft) return this.nnueEvaluate();
     const b = this.board;
     let mg = 0, eg = 0, phase = 0;
     const bishops = EV_BISHOPS; bishops[0] = bishops[1] = 0;
@@ -416,6 +469,14 @@ export class Position {
 // 1 = draw, 2 = win for the pawn's side. Built by working backwards from promotions, stalemates and lost pawns.
 let KPK = null;
 export const FLAGS = {kpk: true};
+// ---------- the neural evaluation (scripts/nnue-train.py); off until weights are loaded ----------
+export const NNUE = {ft: null, bias: null, out: null, outBias: 0, h: 0};
+export function setNNUE(net) {
+  if (!net) { NNUE.ft = null; return; }
+  NNUE.h = net.hidden; NNUE.ft = Float32Array.from(net.ft); NNUE.bias = Float32Array.from(net.ftBias);
+  NNUE.out = Float32Array.from(net.out); NNUE.outBias = net.outBias;
+  NNUE.accW = new Float32Array(net.hidden); NNUE.accB = new Float32Array(net.hidden);
+}
 const kIdx = (stm, wk, bk, p) => ((stm * 64 + wk) * 64 + bk) * 64 + p;
 const kDist = (a, b) => Math.max(Math.abs((a & 7) - (b & 7)), Math.abs((a >> 3) - (b >> 3)));
 function buildKPK() {
