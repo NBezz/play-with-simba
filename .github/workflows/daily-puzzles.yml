@@ -1,0 +1,28 @@
+# Refreshes src/daily-puzzles.js from the Lichess puzzle database (database.lichess.org, CC0) and commits it.
+# Run from the Actions tab → "Daily puzzles" → Run workflow.
+name: Daily puzzles
+
+on:
+  workflow_dispatch:
+    inputs:
+      per_band:
+        description: Puzzles per 100-point rating band (24 bands, 400–2800)
+        default: '125'
+
+permissions:
+  contents: write
+
+jobs:
+  select:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - name: Pick the puzzles
+        run: curl -sSL https://database.lichess.org/lichess_db_puzzle.csv.zst | zstd -dc | python3 scripts/daily-select.py src/daily-puzzles.js ${{ inputs.per_band }}
+      - name: Commit
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add src/daily-puzzles.js
+          git diff --cached --quiet && echo "no change" || { git commit -m "Daily puzzles: refreshed from the Lichess puzzle database (CC0)"; git push; }
