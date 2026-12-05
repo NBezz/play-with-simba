@@ -1,7 +1,7 @@
 // Coach's homework: the sets of positions senior coach Mikhail gives the pupils of the chess school,
 // kept by date from the first one (27 October 2026), solved in the game and reported back to the coach.
 // Two kinds: sets built into the game (below), and sets carried whole inside a link (#hw=…) that a coach makes
-// in the coach's editor (#coach) and sends to the group — no server, no accounts, nothing stored outside the browser.
+// in the coach's editor (#coach) and sends to the group: no server, no accounts, nothing stored outside the browser.
 // No pupil's name is kept anywhere here.
 
 // Topics, as the coach's book names them; [en, ru, he, fr].
@@ -99,32 +99,28 @@ export function decodeSet(code) {
 }
 export const fullFen = p => p + ' - - 0 1';
 
-// A short article about the coach, from the club's editorial profile; only facts checked against the
-// sources named at the end (FIDE, the Israel Chess Federation's records, the press). No pupil is named.
+// A short article about the coach. His own results come from the federation's records and FIDE; the pupils'
+// national first places and their World and European youth championships were stated by the club. No pupil is named.
 export const COACH = {
   title: ['The coach: Michael Iskhakov', 'Тренер: Михаил Исхаков', 'המאמן: מיכאל איסחקוב', 'L’entraîneur : Mikhaïl Iskhakov'],
   paras: [
-    ['Michael Iskhakov is the head coach of the Tsameret-Duna chess club in Ashdod. He has been coaching for about 20 years. Since 2016 he has held FIDE’s coaching title FIDE Instructor, and in Israel the national grade of senior candidate master.',
-      'Михаил Исхаков — старший тренер шахматного клуба «Цамерет-Дюна» в Ашдоде. Тренером он работает около 20 лет. С 2016 года у него тренерское звание FIDE Instructor, а в Израиле — национальный разряд старшего кандидата в мастера.',
-      'מיכאל איסחקוב הוא המאמן הראשי של מועדון השחמט צמרת־דיונה באשדוד. הוא עובד כמאמן כ־20 שנה. משנת 2016 הוא נושא בתואר המאמן של FIDE ‏(FIDE Instructor), ובישראל — בדרגה הלאומית מועמד בכיר לאמן.',
-      'Mikhaïl Iskhakov est l’entraîneur principal du club d’échecs Tsameret-Duna à Ashdod. Il entraîne depuis une vingtaine d’années. Depuis 2016, il porte le titre d’entraîneur FIDE Instructor et, en Israël, le grade national de candidat maître senior.'],
-    ['Michael still plays in tournaments himself. According to the Israel Chess Federation’s records, he has taken first place three times at open tournaments in Ashkelon: the youth tournament (6 out of 7, rated in 2002), the main tournament of 2022 (8 out of 9, unbeaten) and the main tournament rated in February 2025 (5½ out of 6, unbeaten). His FIDE standard rating is 2205 (December 2026).',
-      'Михаил и сам играет в турнирах. По протоколам Федерации шахмат Израиля, он трижды занимал первое место на открытых турнирах Ашкелона: на юношеском (6 из 7, рейтинг обсчитан в 2002 году), в основном турнире 2022 года (8 из 9 без поражений) и в основном турнире, обсчитанном в феврале 2025 года (5½ из 6 без поражений). Его рейтинг FIDE в классических шахматах — 2205 (декабрь 2026 года).',
-      'מיכאל עדיין משחק בתחרויות בעצמו. לפי רישומי איגוד השחמט בישראל, הוא זכה שלוש פעמים במקום הראשון בתחרויות פתוחות באשקלון: בתחרות הנוער (6 מתוך 7, הדירוג חושב ב־2002), בתחרות הראשית של 2022 (8 מתוך 9, ללא הפסד) ובתחרות הראשית שדירוגה חושב בפברואר 2025 (5½ מתוך 6, ללא הפסד). הדירוג שלו ב־FIDE בשחמט קלאסי הוא 2205 (דצמבר 2026).',
-      'Mikhaïl joue lui-même en tournoi. Selon les relevés de la Fédération israélienne des échecs, il a pris trois fois la première place de tournois open à Ashkelon : le tournoi des jeunes (6 sur 7, classement calculé en 2002), le tournoi principal de 2022 (8 sur 9, invaincu) et le tournoi principal calculé en février 2025 (5½ sur 6, invaincu). Son classement FIDE en cadence classique est de 2205 (décembre 2026).'],
-    ['His pupils compete in Israel and abroad. In 2019 a pupil played in the European Youth Championship in Bratislava, in the under-8 section (4½ out of 9). In 2020, as the newspaper Kan Darom reported, a pupil won the under-9 section of the southern semi-final of the Israeli championship and reached the national final. In October 2026, at the Autumn children’s tournament in Ashdod, three of the club’s pupils made the podium: one first place and two second places.',
-      'Его ученики выступают в Израиле и за границей. В 2019 году ученица сыграла на первенстве Европы в Братиславе, в категории до 8 лет (4½ из 9). В 2020 году, как писала газета «Кан Даром», ученица выиграла категорию до 9 лет в южном полуфинале чемпионата Израиля и вышла в национальный финал. В октябре 2026 года на детском турнире «Осень» в Ашдоде трое учеников клуба поднялись на пьедестал: одно первое место и два вторых.',
-      'תלמידיו מתחרים בארץ ובחו״ל. ב־2019 שיחקה תלמידה באליפות אירופה לנוער בברטיסלבה, בקטגוריה עד גיל 8 (4½ מתוך 9). ב־2020, כפי שדיווח העיתון כאן דרום, זכתה תלמידה בקטגוריה עד גיל 9 בחצי הגמר הדרומי של אליפות ישראל ועלתה לגמר הארצי. באוקטובר 2026, בתחרות הסתיו לילדים באשדוד, עלו שלושה מתלמידי המועדון על הפודיום: מקום ראשון אחד ושני מקומות שניים.',
-      'Ses élèves jouent en Israël et à l’étranger. En 2019, une élève a disputé le championnat d’Europe de la jeunesse à Bratislava, chez les moins de 8 ans (4½ sur 9). En 2020, selon le journal Kan Darom, une élève a remporté la catégorie des moins de 9 ans de la demi-finale sud du championnat d’Israël et s’est qualifiée pour la finale nationale. En octobre 2026, au tournoi d’automne pour enfants d’Ashdod, trois élèves du club sont montés sur le podium : une première place et deux deuxièmes.'],
-    ['The homework Michael gives the school’s pupils is collected here by date, from 27 October 2026.',
-      'Задания, которые Михаил даёт ученикам школы, собраны здесь по датам — с 27 октября 2026 года.',
-      'המשימות שמיכאל נותן לתלמידי בית הספר מרוכזות כאן לפי תאריכים, החל מ־27 באוקטובר 2026.',
-      'Les devoirs que Mikhaïl donne aux élèves de l’école sont réunis ici par date, depuis le 27 octobre 2026.']
+    ['Michael Iskhakov is the head coach of the Tsameret-Duna chess club in Ashdod and has been coaching for about 20 years. His pupils have taken first places at national competitions in Israel and played at the World and European championships in the children’s age groups.',
+      'Михаил Исхаков работает старшим тренером шахматного клуба «Цамерет-Дюна» в Ашдоде и тренирует уже около 20 лет. Его ученики занимали первые места на всеизраильских соревнованиях и выступали на чемпионатах мира и Европы в детских категориях.',
+      'מיכאל איסחקוב הוא המאמן הראשי של מועדון השחמט צמרת־דיונה באשדוד ומאמן כבר כ־20 שנה. תלמידיו זכו במקומות ראשונים בתחרויות ארציות בישראל והשתתפו באליפויות העולם ואירופה בקטגוריות הגיל של הילדים.',
+      'Mikhaïl Iskhakov est l’entraîneur principal du club d’échecs Tsameret-Duna à Ashdod et entraîne depuis une vingtaine d’années. Ses élèves ont remporté des premières places dans des compétitions nationales en Israël et ont participé aux championnats du monde et d’Europe dans les catégories jeunes.'],
+    ['In 2019 one of his pupils played at the European Youth Championship in Bratislava in the under-8 section. In 2020 she won the under-9 section of the southern semi-final of the Israeli championship and reached the national final. In October 2026, at the Autumn children’s tournament in Ashdod, three of the club’s pupils made the podium: one first place and two second places.',
+      'В 2019 году ученица Михаила играла на чемпионате Европы среди юных шахматистов в Братиславе в категории до 8 лет. В 2020 году она выиграла категорию до 9 лет в южном полуфинале чемпионата Израиля и вышла в национальный финал. В октябре 2026 года на детском турнире «Осень» в Ашдоде трое учеников клуба поднялись на пьедестал: одно первое и два вторых места.',
+      'ב־2019 שיחקה אחת מתלמידותיו באליפות אירופה לנוער בברטיסלבה בקטגוריה עד גיל 8. ב־2020 היא זכתה בקטגוריה עד גיל 9 בחצי הגמר הדרומי של אליפות ישראל ועלתה לגמר הארצי. באוקטובר 2026, בתחרות הסתיו לילדים באשדוד, עלו שלושה מתלמידי המועדון על הפודיום: מקום ראשון אחד ושני מקומות שניים.',
+      'En 2019, l’une de ses élèves a disputé le championnat d’Europe de la jeunesse à Bratislava, chez les moins de 8 ans. En 2020, elle a remporté la catégorie des moins de 9 ans de la demi-finale sud du championnat d’Israël et s’est qualifiée pour la finale nationale. En octobre 2026, au tournoi d’automne pour enfants d’Ashdod, trois élèves du club sont montés sur le podium : une première place et deux deuxièmes.'],
+    ['Since 2016 Michael has held the FIDE Instructor coaching title, and in Israel the national grade of senior candidate master. He still plays himself: he won the Ashkelon open youth championship and has twice won the main section of the Ashkelon open championship without losing a game, in 2022 with 8 points out of 9. His FIDE standard rating is 2205 (December 2026).',
+      'С 2016 года у Михаила тренерское звание FIDE Instructor, в Израиле у него разряд старшего кандидата в мастера. Он и сам продолжает играть: выиграл открытое юношеское первенство Ашкелона, а потом дважды без единого поражения побеждал в основном турнире открытого чемпионата Ашкелона, в 2022 году с результатом 8 из 9. Рейтинг FIDE в классических шахматах 2205 (декабрь 2026 года).',
+      'משנת 2016 מיכאל נושא בתואר המאמן FIDE Instructor, ובישראל בדרגה הלאומית מועמד בכיר לאמן. הוא ממשיך לשחק בעצמו: זכה באליפות אשקלון הפתוחה לנוער, ופעמיים ניצח בלי אף הפסד בתחרות הראשית של אליפות אשקלון הפתוחה, ב־2022 עם 8 נקודות מתוך 9. הדירוג שלו ב־FIDE בשחמט קלאסי הוא 2205 (דצמבר 2026).',
+      'Depuis 2016, Mikhaïl porte le titre d’entraîneur FIDE Instructor et, en Israël, le grade national de candidat maître senior. Il joue toujours lui-même : il a gagné le championnat open jeunes d’Ashkelon, puis remporté deux fois sans aucune défaite le tournoi principal de l’open d’Ashkelon, en 2022 avec 8 points sur 9. Son classement FIDE en cadence classique est de 2205 (décembre 2026).'],
+    ['Here you will find, by date, the homework Michael gives the school’s pupils, starting from 27 October 2026.',
+      'Здесь по датам собраны задания, которые Михаил даёт ученикам школы, начиная с 27 октября 2026 года.',
+      'כאן מרוכזות לפי תאריכים המשימות שמיכאל נותן לתלמידי בית הספר, החל מ־27 באוקטובר 2026.',
+      'Retrouvez ici, par date, les devoirs que Mikhaïl donne aux élèves de l’école depuis le 27 octobre 2026.']
   ],
-  sources: ['Sources: FIDE profile, Israel Chess Federation records, Kan Darom Ashkelon (21 December 2020) and Ashdod (29 October 2026).',
-    'Источники: профиль FIDE, протоколы Федерации шахмат Израиля, «Кан Даром» Ашкелон (21.12.2020) и Ашдод (29.10.2026).',
-    'מקורות: פרופיל FIDE, רישומי איגוד השחמט בישראל, כאן דרום אשקלון (21.12.2020) ואשדוד (29.10.2026).',
-    'Sources : profil FIDE, relevés de la Fédération israélienne des échecs, Kan Darom Ashkelon (21/12/2020) et Ashdod (29/10/2026).'],
   fide: 'https://ratings.fide.com/profile/2807467',
   page: 'chess-iskhakov'
 };

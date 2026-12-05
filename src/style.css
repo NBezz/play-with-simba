@@ -1468,3 +1468,4 @@ a.ctl{text-decoration:none}
 .hw-coach summary{cursor:pointer;font-weight:800;font-size:1.02rem;color:#8dffc0}
 .hw-coach p{margin:0;line-height:1.5}
 .hw-coach-links{display:flex;flex-wrap:wrap;gap:1rem}
+.hw-coach p+p{margin-top:.65rem}

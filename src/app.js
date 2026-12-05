@@ -1383,8 +1383,8 @@ class HomeworkController {
     board.set({chess: this.chess, orientation: this.me, interactive: true, mover: this.me, last: null});
     head.replaceChildren(
       h('p', {class: 'kicker', text: set.date ? t('hwKicker', {d: longDate(set.date)}) : t('hwFromLink')}),
-      h('h2', {class: 'question', text: hwTitle(set) + ' — ' + t('task_' + this.task)}),
-      h('p', {class: 'meta'}, h('span', {class: 'side-chip ' + this.me, 'aria-hidden': 'true'}), t(this.me === 'w' ? 'sideW' : 'sideB'), ' · ',
+      h('h2', {class: 'question', text: hwTitle(set)}),
+      h('p', {class: 'meta'}, h('strong', {text: t('task_' + this.task)}), ' · ', h('span', {class: 'side-chip ' + this.me, 'aria-hidden': 'true'}), t(this.me === 'w' ? 'sideW' : 'sideB'), ' · ',
         t('hwPos', {i: i + 1, n: set.positions.length}), p[1] ? ' · ' + t('hwNum', {id: p[1]}) : ''));
     const tip = this.task === 'm1' ? 'hwTip_m1' : /Fork/.test(set.topic || '') ? 'hwTip_fork' : null;
     this.feedback = h('div', {class: 'feedback', role: 'status'}, this.bad ? h('p', {class: 'wrong', text: t('hwBadLink')}) : '', tip ? h('p', {class: 'theme-what', text: t(tip)}) : '');
@@ -1407,7 +1407,7 @@ class HomeworkController {
   }
   report() {
     const set = this.set, st = this.states(), time = Object.values(this.rec.tm || {}).reduce((a, b) => a + b, 0);
-    const v = {d: longDate(set.date) || '—', title: hwTitle(set), s: st.filter(x => x === 's' || x === 'm').length, n: st.length, c: st.filter(x => x === 's').length, time: clock(time)};
+    const v = {d: longDate(set.date) || t('hwFromLink'), title: hwTitle(set), s: st.filter(x => x === 's' || x === 'm').length, n: st.length, c: st.filter(x => x === 's').length, time: clock(time)};
     return {v, text: '♟ ' + t('pageTitle') + '\n' + t('hwReport', v) + '\n' + this.link()};
   }
   summary() {
@@ -1434,7 +1434,7 @@ class HomeworkController {
     return h('section', {class: 'hw-archive'}, h('h3', {text: t('hwTitle')}), h('p', {class: 'fine', text: t('hwLead')}),
       h('p', {class: 'hw-stats', text: t('hwStats', {d: longDate(HOMEWORK[0].date), sets: HOMEWORK.length, n: total})}),
       h('details', {class: 'hw-coach', open: this.coachOpen || false, ontoggle: e => { this.coachOpen = e.target.open; }}, h('summary', {text: pick(COACH.title, lang)}),
-        ...COACH.paras.map(x => h('p', {text: pick(x, lang)})), h('p', {class: 'fine', text: pick(COACH.sources, lang)}),
+        ...COACH.paras.map(x => h('p', {text: pick(x, lang)})),
         h('p', {class: 'hw-coach-links'}, h('a', {href: 'https://tsamerethashivyon.com/' + prefix(lang) + COACH.page, target: '_blank', rel: 'noopener'}, t('hwCoachPage')),
           h('a', {href: COACH.fide, target: '_blank', rel: 'noopener'}, 'FIDE'))),
       this.set.custom ? h('ol', {class: 'hw-list'}, h('li', {}, h('button', {type: 'button', class: 'hw-item current', 'aria-current': 'true'},
