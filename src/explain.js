@@ -1,0 +1,107 @@
+// Simba explains a move in words: what it does (mate, a fork, a pin, a free capture, a threat of mate, saving a
+// piece) and what is wrong with a move (it leaves a piece to be taken, it allows mate). Simple rules a child can
+// check on the board, the same ones as the threat map (src/alerts.js); not an engine's verdict.
+import {Chess} from 'chess.js';
+import {alertsFor, VALUE} from './alerts.js';
+
+const LANGS = ['en', 'ru', 'he', 'fr'];
+// piece names as the subject of a sentence and as its object
+const NAMES = {
+  en: {s: {p: 'the pawn', n: 'the knight', b: 'the bishop', r: 'the rook', q: 'the queen', k: 'the king'}},
+  ru: {s: {p: 'пешка', n: 'конь', b: 'слон', r: 'ладья', q: 'ферзь', k: 'король'}, o: {p: 'пешку', n: 'коня', b: 'слона', r: 'ладью', q: 'ферзя', k: 'короля'}},
+  he: {s: {p: 'הרגלי', n: 'הפרש', b: 'הרץ', r: 'הצריח', q: 'המלכה', k: 'המלך'}},
+  fr: {s: {p: 'le pion', n: 'le cavalier', b: 'le fou', r: 'la tour', q: 'la dame', k: 'le roi'}}
+};
+// {P} the piece that moves, {A} and {B} the pieces it concerns ({As}: as a subject), {sq} a square
+const TEXT = {
+  mate: ['This is checkmate.', 'Это мат.', 'זה מט.', 'C’est mat.'],
+  fork: ['{P} attacks {A} and {B} at once: a fork.', '{P} нападает сразу на {A} и {B}: вилка.', 'מזלג של {P}: גם על {A} וגם על {B}.', '{P} attaque à la fois {A} et {B} : une fourchette.'],
+  free: ['{P} takes {A} for free: nobody protects it.', '{P} берёт {A} даром: защиты нет.', 'אכילה בחינם של {A}: אין הגנה.', '{P} prend {A} gratuitement : rien ne le protège.'],
+  win: ['{P} takes {A}, which is worth more.', '{P} берёт {A}: это выгодный размен.', 'חילוף משתלם: {A} שווה יותר.', '{P} prend {A}, qui vaut plus.'],
+  pin: ['A pin: if {A} moves away, {B} comes under attack.', 'Связка: если уйдёт {As}, под ударом окажется {Bs}.', 'ריתוק: {A} ו{B} על קו אחד.', 'Un clouage : si {A} s’en va, {B} est attaqué.'],
+  mateThreat: ['It threatens mate on the next move.', 'Грозит мат следующим ходом.', 'המסע מאיים במט במסע הבא.', 'Il menace mat au prochain coup.'],
+  check: ['It gives check.', 'Это шах.', 'זה שח.', 'C’est échec.'],
+  save: ['{P} gets away from the attack.', '{P} уходит из-под удара.', 'בריחה מהתקפה: {P}.', '{P} échappe à l’attaque.'],
+  guard: ['The move protects {A}.', 'Ход защищает {A}.', 'המסע מגן על {A}.', 'Le coup protège {A}.'],
+  promote: ['The pawn becomes a queen.', 'Пешка превращается в ферзя.', 'הרגלי הופך למלכה.', 'Le pion devient une dame.'],
+  castle: ['The king hides behind the pawns and the rook comes into play.', 'Король прячется за пешки, а ладья входит в игру.', 'המלך מסתתר מאחורי הרגלים והצריח נכנס למשחק.', 'Le roi se cache derrière les pions et la tour entre en jeu.'],
+  hangs: ['It leaves {A} on {sq} to be taken.', 'После него под ударом остаётся {As} на {sq}.', 'אחריו יש התקפה על {A} ב־{sq}.', 'Il laisse {A} en {sq} en prise.'],
+  allowsMate: ['It allows mate in one.', 'Он пропускает мат в один ход.', 'הוא מאפשר מט במסע אחד.', 'Il permet un mat en un coup.']
+};
+const cap = s => s.charAt(0).toUpperCase() + s.slice(1);
+export function sentence(item, lang) {
+  const i = Math.max(0, LANGS.indexOf(lang)), n = NAMES[LANGS[i]], subj = t => n.s[t], obj = t => (n.o || n.s)[t];
+  const s = TEXT[item.k][i].replace('{P}', item.P ? subj(item.P) : '').replace('{As}', item.A ? subj(item.A) : '').replace('{Bs}', item.B ? subj(item.B) : '')
+    .replace('{A}', item.A ? obj(item.A) : '').replace('{B}', item.B ? obj(item.B) : '').replace('{sq}', item.sq ? '⁦' + item.sq + '⁩' : '');
+  return cap(s);
+}
+export const KEYS = Object.keys(TEXT);
+
+const FILES = 'abcdefgh';
+const step = (sq, df, dr) => { const f = FILES.indexOf(sq[0]) + df, r = +sq[1] + dr; return f < 0 || f > 7 || r < 1 || r > 8 ? null : FILES[f] + r; };
+const RAYS = {b: [[1, 1], [1, -1], [-1, 1], [-1, -1]], r: [[1, 0], [-1, 0], [0, 1], [0, -1]]};
+RAYS.q = [...RAYS.b, ...RAYS.r];
+// a move given as e2e4, as SAN or as chess.js's own object
+const uciMove = (c, uci) => c.move(typeof uci === 'string' && /^[a-h][1-8][a-h][1-8][qrbn]?$/.test(uci) ? {from: uci.slice(0, 2), to: uci.slice(2, 4), promotion: uci[4] || undefined} : uci);
+const matesNext = c => c.moves().some(s => s.endsWith('#'));
+
+// what a move does, most important first (at most `max` items)
+export function explain(fen, uci, max = 2) {
+  const c = new Chess(fen), me = c.turn(), opp = me === 'w' ? 'b' : 'w';
+  const before = alertsFor(c, me);
+  let m; try { m = uciMove(c, uci); } catch { return []; }
+  if (c.isCheckmate()) return [{k: 'mate'}];
+  const out = [], piece = m.promotion || m.piece;
+  if (m.promotion) out.push({k: 'promote'});
+  // a fork: the piece that moved attacks two things that matter
+  const guarded = sq => c.attackers(sq, opp).length > 0;
+  const loose = c.attackers(m.to, opp).length && !c.attackers(m.to, me).length;
+  const hit = [];
+  for (const row of c.board()) for (const p of row) {
+    if (!p || p.color !== opp || !c.attackers(p.square, me).includes(m.to)) continue;
+    if (p.type === 'k' || VALUE[p.type] > VALUE[piece] || !guarded(p.square)) hit.push(p);
+  }
+  hit.sort((a, b) => VALUE[b.type] - VALUE[a.type]);
+  const fork = hit.length >= 2 && (!loose || c.inCheck());
+  if (fork) out.push({k: 'fork', P: piece, A: hit[0].type, B: hit[1].type});
+  if (m.captured) {
+    if (!guarded(m.to)) out.push({k: 'free', P: m.piece, A: m.captured});
+    else if (VALUE[m.captured] > VALUE[m.piece]) out.push({k: 'win', P: m.piece, A: m.captured});
+  }
+  // a pin or a skewer along the line of a bishop, rook or queen
+  if (RAYS[piece] && !loose) {
+    for (const [df, dr] of RAYS[piece]) {
+      let sq = m.to, first = null;
+      while ((sq = step(sq, df, dr))) {
+        const p = c.get(sq);
+        if (!p) continue;
+        if (!first) { if (p.color !== opp || p.type === 'k') break; first = p; continue; }
+        if (p.color === opp && VALUE[p.type] > VALUE[first.type] && (p.type === 'k' || VALUE[p.type] > VALUE[piece] || !guarded(sq))) out.push({k: 'pin', A: first.type, B: p.type});
+        break;
+      }
+    }
+  }
+  if (c.inCheck() && !(fork && hit[0].type === 'k')) out.push({k: 'check'});
+  if (!c.inCheck()) {
+    // would the same side mate if it could move again?
+    try { const parts = c.fen().split(' '); parts[1] = me; parts[3] = '-'; if (matesNext(new Chess(parts.join(' ')))) out.push({k: 'mateThreat'}); } catch {}
+  }
+  if (m.flags.includes('k') || m.flags.includes('q')) out.push({k: 'castle'});
+  const after = alertsFor(c, me);
+  if (before.get(m.from) === 'danger' && after.get(m.to) !== 'danger' && !m.captured) out.push({k: 'save', P: m.piece});
+  for (const [sq, v] of before) if (v === 'danger' && sq !== m.from && after.get(sq) !== 'danger' && c.get(sq)?.color === me) { out.push({k: 'guard', A: c.get(sq).type}); break; }
+  return out.slice(0, max);
+}
+// what is wrong with a move: it allows mate in one, or leaves the most valuable piece it can to be taken
+export function explainBad(fen, uci) {
+  const c = new Chess(fen), me = c.turn();
+  const before = alertsFor(c, me);
+  let m; try { m = uciMove(c, uci); } catch { return []; }
+  if (c.isGameOver()) return [];
+  if (matesNext(c)) return [{k: 'allowsMate'}];
+  const worst = [...alertsFor(c, me)].filter(([sq, v]) => v === 'danger' && (sq === m.to || before.get(sq) !== 'danger'))
+    .map(([sq]) => ({sq, type: c.get(sq).type})).sort((a, b) => VALUE[b.type] - VALUE[a.type])[0];
+  return worst ? [{k: 'hangs', A: worst.type, sq: worst.sq}] : [];
+}
+export const explainText = (fen, uci, lang, max = 2) => explain(fen, uci, max).map(x => sentence(x, lang)).join(' ');
+export const explainBadText = (fen, uci, lang) => explainBad(fen, uci).map(x => sentence(x, lang)).join(' ');

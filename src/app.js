@@ -58,6 +58,7 @@ import {simbaSVG} from './mascot.js';
 import './fonts.css';
 import {rating, streak, tweakFor, levelElo, today, pickDaily} from './skill.js';
 import {alertsFor} from './alerts.js';
+import {explainText, explainBadText} from './explain.js';
 import {LESSONS, TASK as LEARN_TASK, WRONG as LEARN_WRONG, goFen, taskKey as learnTaskKey, starsFor, judge as learnJudge, answers as learnAnswers, battleMove, battleResult} from './learn.js';
 import bdWeek from './art/badge-week.webp?url';
 import {T, pick, prefix, PUZZLES, PLAYERS, STORIES, VOICE, DONATE, LANGS, OPENINGS, ARCHIVE_NAMES} from './content.js';
@@ -674,6 +675,12 @@ function openReview(game) {
     const label = i === 0 ? t('reviewStart') : t('reviewAfter', {move: iso(moveNo(i - 1) + (moves[i - 1].color === 'b' ? '… ' : '. ') + moves[i - 1].san)}) + (i === N - 1 ? ' · ' + t('reviewEnd') : '');
     caption.replaceChildren(h('strong', {text: label}), e !== null ? h('span', {class: 'rv-score', text: ' ' + (forPlayer(e) >= 0 ? '+' : '−') + (Math.abs(forPlayer(e)) / 100).toFixed(1)}) : '',
       moment ? h('small', {text: ' ' + t('reviewArrows')}) : '');
+    if (moment && best[i]) {
+      // in words: what the suggested move does and what was wrong with the move played
+      const good = explainText(fens[i], best[i], lang), wrong = explainBadText(fens[i], moves[i].from + moves[i].to + (moves[i].promotion || ''), lang);
+      if (wrong) caption.append(h('span', {class: 'rv-why bad'}, h('b', {text: iso(moves[i].san) + ' '}), wrong));
+      if (good) caption.append(h('span', {class: 'rv-why good'}, h('b', {text: iso(sanOf(fens[i], best[i])) + ' '}), good));
+    }
     prevBtn.disabled = i === 0; nextBtn.disabled = i === N - 1;
     list.querySelectorAll('button').forEach(b => b.classList.toggle('active', +b.dataset.k === i && !!moment));
     draw();
@@ -846,9 +853,10 @@ class PlayController {
     this.helped = false; this.evalHist = [0]; this.firedShown = false; this.mateShown = false; this.listCount = 0; this.lostStreak = 0; this.spark = h('div', {class: 'live-spark', 'aria-hidden': 'true'});
     const levelName = t({novice: 'novice', club: 'club_', expert: 'expert', master: 'master', gm: 'gm'}[this.level]) + (this.level === 'gm' ? ' · ' + (['1800', '2200', '2400'].includes(this.settings.gmElo) ? this.settings.gmElo : t('gmMax')) : '');
     app.dataset.phase = 'game'; app.dataset.level = this.level;
+    this.whyEl = h('p', {class: 'hint-why', role: 'status'});
     head.replaceChildren(
       h('p', {class: 'meta'}, t('youPlay') + ' ' + t(this.colour === 'w' ? 'withWhite' : 'withBlack') + ' · ' + levelName + (from ? ' · ' + from.label : '')),
-      this.status);
+      this.status, this.whyEl);
     panel.replaceChildren(
       this.spark,
       h('details', {class: 'moves', open: matchMedia('(min-width: 900px)').matches},
@@ -905,7 +913,10 @@ class PlayController {
     if (token !== this.token || !reply?.move) return;
     board.arrow(reply.move.slice(0, 2), reply.move.slice(2, 4), this.level === 'gm' ? {colour: '#ffc94a'} : {});
     board.pulse(reply.move.slice(0, 2));
-    announce(t('hintSays') + ' ' + reply.move.slice(0, 2) + '–' + reply.move.slice(2, 4));
+    // and why: what the suggested move does, in words
+    const why = explainText(this.chess.fen(), reply.move, lang);
+    this.whyEl.replaceChildren(...(why ? [ic('hint'), h('span', {text: why})] : []));
+    announce(t('hintSays') + ' ' + reply.move.slice(0, 2) + '–' + reply.move.slice(2, 4) + (why ? '. ' + why : ''));
     sound.play('tap');
   }
   showEval(scoreForPlayer) {
@@ -956,7 +967,7 @@ class PlayController {
     if (this.over || this.chess.turn() !== this.colour || bot.busy) return;
     let move;
     try { move = this.chess.move({from, to, promotion}); } catch { return; }
-    board.clearArrows();
+    board.clearArrows(); this.whyEl?.replaceChildren();
     const token = this.token;
     if (move.captured === 'q' || move.captured === 'r') setTimeout(() => { if (controller === this) catPop('shock'); }, 420);
     await board.set({last: {from, to}});
@@ -1954,6 +1965,7 @@ class HomeworkController {
     if (revealed) sound.play('draw');
     else { sound.play('win'); catPop('sit'); if (!prev) respect.add(state === 's' ? 15 : 8); }
     this.feedback.replaceChildren(h('p', {class: revealed ? 'hint-text' : 'right', text: revealed ? t('hwSeen') : this.chess.isCheckmate() ? t('hwMate') : t('hwSolved')}));
+    if (this.p[2] && !isMate(this.task)) { const why = explainText(fullFen(this.p[0]), this.p[2], lang); if (why) this.feedback.append(h('p', {class: 'idea'}, h('b', {text: iso(this.p[2]) + ' '}), why)); }
     panel.querySelector('.hw-set')?.replaceWith(this.setCard());
     panel.querySelector('.hw-diary')?.replaceWith(this.diary());
     panel.querySelector('.hw-archive')?.replaceWith(this.archive());

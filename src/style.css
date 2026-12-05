@@ -1610,3 +1610,10 @@ html[data-holiday=hanukkah] #board-host .board{outline:2px solid rgba(255,211,10
 .learn-won{color:#ffd23f;font-size:1.25em;letter-spacing:.06em}
 .theme-btn.done strong::after{content:' ✓';color:#3dff9a}
 .learn-entry{border-color:rgba(61,224,255,.5)}
+/* v153: Simba explains in words */
+.hint-why{margin:.35rem 0 0;display:flex;gap:.45rem;align-items:flex-start;color:#ffe6a8;font-size:.98rem;line-height:1.35}
+.hint-why:empty{display:none}
+.hint-why svg{flex:none;width:1.1em;height:1.1em;margin-top:.12em}
+.rv-why{display:block;margin-top:.3rem;font-size:.95rem;line-height:1.35}
+.rv-why.bad b{color:#ff8f70}
+.rv-why.good b{color:#3dff9a}
