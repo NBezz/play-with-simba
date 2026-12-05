@@ -43,3 +43,24 @@ Run: https://github.com/NBezz/play-with-simba/actions/runs/47449550739 · commit
 - Hand-written evaluation: 875 of 1000 (87.5%) — 600–1200 100%, 1200–1600 99%, 1600–2000 95%, 2000–2400 87%, 2400–3200 57%
 - Neural evaluation: 858 of 1000 (85.8%) — 600–1200 100%, 1200–1600 100%, 1600–2000 95%, 2000–2400 82%, 2400–3200 54%
 
+## 2026-12-05 15:24 UTC · Neural evaluation trained
+
+Run: https://github.com/NBezz/play-with-simba/actions/runs/47533075759 · commit b44007c
+
+Hidden 64 · epochs 12 · rows 20550121 · data run 47427442885
+
+```
+epoch 11: held-back error 0.00721
+epoch 12: held-back error 0.00720
+network: 0.00720
+written nnue.json
+{"w":141,"d":142,"l":117,"n":400,"score":0.53,"elo":21,"lo":-6,"hi":48}
+```
+### Match result
+
+| wins | draws | losses | games | score | Elo | 95% interval |
+|---|---|---|---|---|---|---|
+| 141 | 142 | 117 | 400 | 53.0% | 21 | -6 … 48 |
+
+Verdict: **not proven either way**
+
