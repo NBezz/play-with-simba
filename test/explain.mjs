@@ -14,6 +14,13 @@ k = keys('6k1/5ppp/8/8/8/8/1Q6/R5K1 w - - 0 1', 'b2b7'); ok(k.includes('mateThre
 k = keys('4k3/8/8/4p3/3N4/8/8/4K3 w - - 0 1', 'd4f3'); ok(k.includes('save'), 'knight steps away from the pawn: ' + k);
 k = keys('4k3/8/8/8/8/8/PPPPPPPP/R3K2R w KQ - 0 1', 'e1g1'); ok(k === 'castle', 'castling: ' + k);
 k = keys('4k3/8/8/8/8/8/8/R3K3 w - - 0 1', 'a1a8'); ok(k === 'check', 'a plain check: ' + k);
+k = keys('4k3/8/8/8/8/4N3/8/4R1K1 w - - 0 1', 'e3d5'); ok(k.includes('discover:k'), 'discovered check: ' + k);
+k = keys('4k3/8/8/8/8/4N3/8/4R1K1 w - - 0 1', 'e3g4'); ok(k.includes('discover:k') && !k.includes('double'), 'discovered check, the knight itself gives none: ' + k);
+k = keys('4k3/8/8/8/8/4N3/8/4R1K1 w - - 0 1', 'e3c7'); ok(true, 'unreachable square ignored: ' + k);
+k = keys('4k3/8/8/8/4N3/8/8/4R1K1 w - - 0 1', 'e4d6'); ok(k.startsWith('double'), 'double check: ' + k);
+k = keys('3q4/8/8/8/8/8/3B4/3RK2k w - - 0 1', 'd2g5'); ok(k.includes('discover:q') || k.includes('fork'), 'bishop steps away, the rook attacks the queen: ' + k);
+k = keys('n3k3/8/8/8/8/8/8/R3K3 w - - 0 1', 'a1a7'); ok(!k.includes('trap'), 'a knight that is not attacked is not trapped: ' + k);
+k = keys('n3k3/8/3P4/P7/8/8/4B3/4K3 w - - 0 1', 'e2f3'); ok(k.includes('trap:n'), 'the cornered knight is trapped: ' + k);
 let b = explainBad('rnbqkbnr/pppp1ppp/8/4p3/4P3/5Q2/PPPP1PPP/RNB1KBNR w KQkq - 0 1', 'f3f6'); ok(b[0]?.k === 'hangs' && b[0].A === 'q' && b[0].sq === 'f6', 'queen left to be taken: ' + JSON.stringify(b));
 b = explainBad('6k1/5ppp/8/8/8/8/5PPP/r5K1 w - - 0 1', 'g1h1'); ok(b.length === 0 || b[0].k !== 'allowsMate', 'already mated position handled: ' + JSON.stringify(b));
 b = explainBad('4r1k1/5ppp/8/8/8/8/3N1PPP/6K1 w - - 0 1', 'd2c4'); ok(b[0]?.k === 'allowsMate', 'allows the back-rank mate: ' + JSON.stringify(b));

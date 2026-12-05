@@ -19,6 +19,8 @@ async def main():
         q = await pg.inner_text('.question'); k = await pg.inner_text('.panel-head .kicker')
         check('Opens at lesson 1, the rook', 'Дойди до звезды' in q and 'урок 1 из 12' in k.lower() and 'ладья' in k.lower(), [q, k])
         check('A star on a8', await pg.get_attribute('#board-host .square[data-square="a8"]', 'data-mark') == 'star')
+        # a new lesson first shows the move by itself, then hands the board over
+        await pg.wait_for_function("() => window.__simba.controller.busy === false && window.__simba.controller.chess.fen().startsWith('8/8/8/8/8/8/8/R7')", timeout=10000)
         await sq(pg, 'a1', 'a8'); await pg.wait_for_function(DONE, timeout=8000)
         fb = await pg.inner_text('.feedback')
         check('One move, three stars', 'Получилось' in fb and '★★★' in fb, fb)
@@ -38,6 +40,15 @@ async def main():
             await sq(pg, a, c); await pg.wait_for_timeout(700)
         await pg.wait_for_function(DONE, timeout=8000)
         check('Knight tour done in par', '★★★' in await pg.inner_text('.feedback'))
+        # the hint shows the next move of a shortest way and costs the third star
+        await pg.evaluate("window.__simba.controller.open(4, 3)"); await pg.wait_for_timeout(1000)
+        await pg.click('button:has-text("Подсказка")'); await pg.wait_for_timeout(500)
+        check('Hint arrow on a star step', await pg.evaluate("document.querySelectorAll('.arrow-layer g').length") >= 1)
+        for a, c in [('d4', 'b5'), ('b5', 'd6'), ('d6', 'f5')]:
+            await sq(pg, a, c); await pg.wait_for_timeout(700)
+        await pg.wait_for_function(DONE, timeout=8000)
+        check('With a hint: two stars', '★★☆' in await pg.inner_text('.feedback'))
+        check('Listen button offered', await pg.locator('.learn-card').count() == 1 and (await pg.evaluate("'speechSynthesis' in window") == (await pg.locator('button.listen').count() >= 0)))
         # promotion: the picker teaches the choice
         await pg.evaluate("window.__simba.controller.open(5, 2)"); await pg.wait_for_timeout(1000)
         await sq(pg, 'a7', 'a8')

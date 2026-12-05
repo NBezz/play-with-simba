@@ -19,6 +19,9 @@ const TEXT = {
   free: ['{P} takes {A} for free: nobody protects it.', '{P} берёт {A} даром: защиты нет.', 'אכילה בחינם של {A}: אין הגנה.', '{P} prend {A} gratuitement : rien ne le protège.'],
   win: ['{P} takes {A}, which is worth more.', '{P} берёт {A}: это выгодный размен.', 'חילוף משתלם: {A} שווה יותר.', '{P} prend {A}, qui vaut plus.'],
   pin: ['A pin: if {A} moves away, {B} comes under attack.', 'Связка: если уйдёт {As}, под ударом окажется {Bs}.', 'ריתוק: {A} ו{B} על קו אחד.', 'Un clouage : si {A} s’en va, {B} est attaqué.'],
+  double: ['A double check: two pieces attack the king at once, so only a king move saves him.', 'Двойной шах: на короля нападают сразу две фигуры, спасает только ход королём.', 'שח כפול: שני כלים תוקפים את המלך בבת אחת, ורק מסע של המלך מציל.', 'Échec double : deux pièces attaquent le roi en même temps, seul un coup du roi le sauve.'],
+  discover: ['A discovered attack: the piece steps aside and {P} behind it attacks {A}.', 'Вскрытое нападение: фигура отходит, и {P} позади неё нападает на {A}.', 'התקפה מתגלה: הכלי זז, ונפתחת התקפה של {P} על {A}.', 'Attaque à la découverte : la pièce s’écarte et {P}, derrière elle, attaque {A}.'],
+  trap: ['A trap: {A} cannot get away, every square it can reach is attacked.', 'Ловушка: {As} не может уйти, все клетки под ударом.', 'מלכודת: {A} בלי אף משבצת בטוחה.', 'Un piège : {A} ne peut pas s’échapper, toutes ses cases sont attaquées.'],
   mateThreat: ['It threatens mate on the next move.', 'Грозит мат следующим ходом.', 'המסע מאיים במט במסע הבא.', 'Il menace mat au prochain coup.'],
   check: ['It gives check.', 'Это шах.', 'זה שח.', 'C’est échec.'],
   save: ['{P} gets away from the attack.', '{P} уходит из-под удара.', 'בריחה מהתקפה: {P}.', '{P} échappe à l’attaque.'],
@@ -31,9 +34,10 @@ const TEXT = {
 const cap = s => s.charAt(0).toUpperCase() + s.slice(1);
 export function sentence(item, lang) {
   const i = Math.max(0, LANGS.indexOf(lang)), n = NAMES[LANGS[i]], subj = t => n.s[t], obj = t => (n.o || n.s)[t];
+  const first = TEXT[item.k][i].startsWith('{P}') || TEXT[item.k][i].startsWith('{A');
   const s = TEXT[item.k][i].replace('{P}', item.P ? subj(item.P) : '').replace('{As}', item.A ? subj(item.A) : '').replace('{Bs}', item.B ? subj(item.B) : '')
     .replace('{A}', item.A ? obj(item.A) : '').replace('{B}', item.B ? obj(item.B) : '').replace('{sq}', item.sq ? '⁦' + item.sq + '⁩' : '');
-  return cap(s);
+  return first ? cap(s) : s;
 }
 export const KEYS = Object.keys(TEXT);
 
@@ -49,6 +53,9 @@ const matesNext = c => c.moves().some(s => s.endsWith('#'));
 export function explain(fen, uci, max = 2) {
   const c = new Chess(fen), me = c.turn(), opp = me === 'w' ? 'b' : 'w';
   const before = alertsFor(c, me);
+  // which of my pieces attacked which enemy piece before the move (to tell a discovered attack from an old one)
+  const hitBefore = new Set();
+  for (const row of c.board()) for (const p of row) if (p && p.color === opp) for (const a of c.attackers(p.square, me)) hitBefore.add(a + p.square);
   let m; try { m = uciMove(c, uci); } catch { return []; }
   if (c.isCheckmate()) return [{k: 'mate'}];
   const out = [], piece = m.promotion || m.piece;
@@ -81,7 +88,29 @@ export function explain(fen, uci, max = 2) {
       }
     }
   }
-  if (c.inCheck() && !(fork && hit[0].type === 'k')) out.push({k: 'check'});
+  // a discovered attack: another piece of mine, standing still, now attacks something that matters
+  let double = false;
+  for (const row of c.board()) for (const p of row) {
+    if (!p || p.color !== opp) continue;
+    for (const a of c.attackers(p.square, me)) {
+      if (a === m.to || hitBefore.has(a + p.square) || (m.captured && p.square === m.to)) continue;
+      const by = c.get(a).type;
+      if (p.type === 'k') { if (c.attackers(p.square, me).includes(m.to)) double = true; else out.unshift({k: 'discover', P: by, A: 'k'}); }
+      else if (VALUE[p.type] > VALUE[by] || !guarded(p.square)) out.push({k: 'discover', P: by, A: p.type});
+    }
+  }
+  if (double) out.unshift({k: 'double'});
+  // a trap: the piece the move attacks has no safe square to go to
+  if (!c.inCheck()) {
+    const theirs = alertsFor(c, opp);
+    for (const p of hit) {
+      if (p.type === 'k' || VALUE[p.type] < 3 || theirs.get(p.square) !== 'danger' || !c.attackers(p.square, me).includes(m.to)) continue;
+      const ways = c.moves({square: p.square, verbose: true});
+      const safe = ways.some(w => { c.move(w); const ok = alertsFor(c, opp).get(w.to) !== 'danger'; c.undo(); return ok; });
+      if (!safe && !fork && !out.some(x => x.k === 'pin')) { out.push({k: 'trap', A: p.type}); break; }
+    }
+  }
+  if (c.inCheck() && !double && !(fork && hit[0].type === 'k') && !out.some(x => x.k === 'discover' && x.A === 'k')) out.push({k: 'check'});
   if (!c.inCheck()) {
     // would the same side mate if it could move again?
     try { const parts = c.fen().split(' '); parts[1] = me; parts[3] = '-'; if (matesNext(new Chess(parts.join(' ')))) out.push({k: 'mateThreat'}); } catch {}

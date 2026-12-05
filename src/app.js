@@ -60,7 +60,7 @@ import {rating, streak, tweakFor, levelElo, today, pickDaily, HUMAN_MIN, HUMAN_M
 import {alertsFor} from './alerts.js';
 import {explainText, explainBadText} from './explain.js';
 import {REPERTOIRE, repById, lineMoves, simbaLineMove} from './repertoire.js';
-import {LESSONS, TASK as LEARN_TASK, WRONG as LEARN_WRONG, goFen, taskKey as learnTaskKey, starsFor, judge as learnJudge, answers as learnAnswers, battleMove, battleResult} from './learn.js';
+import {LESSONS, TASK as LEARN_TASK, WRONG as LEARN_WRONG, goFen, taskKey as learnTaskKey, starsFor, judge as learnJudge, answers as learnAnswers, battleMove, battleResult, firstMove as learnFirstMove} from './learn.js';
 import bdWeek from './art/badge-week.webp?url';
 import {T, pick, prefix, PUZZLES, PLAYERS, STORIES, VOICE, DONATE, LANGS, OPENINGS, ARCHIVE_NAMES} from './content.js';
 
@@ -273,9 +273,11 @@ function fromHash() {
   const hl = /^#hw=([A-Za-z0-9_-]+)$/.exec(location.hash);
   if (hl) return setMode('hw', {push: false, puzzle: 'link:' + hl[1]});
   if (location.hash === '#coach') return setMode('coach', {push: false});
+  const rp2 = /^#rep=([zj][A-Za-z0-9_-]{20,})$/.exec(location.hash);
+  if (rp2) { unpackLink(rp2[1], 6000).then(x => { const r = x && x.k === 'rep' ? repClean(x) : null; if (!r) return banner(t('hwBadLink'), '', 'failed'); repStore.addCustom(r); repStore.choose(r.id); setMode('rep', {push: false, puzzle: r.id}); }); return setMode('daily', {push: false}); }
   const rq = /^#rep([-=])([a-z0-9]+)$/.exec(location.hash);
   // (a coach's link, #rep=<id>, also makes the opening the pupil's own)
-  if (rq && repById(rq[2])) { if (rq[1] === '=') repStore.choose(rq[2]); return setMode('rep', {push: false, puzzle: rq[2]}); }
+  if (rq && repFind(rq[2])) { if (rq[1] === '=') repStore.choose(rq[2]); return setMode('rep', {push: false, puzzle: rq[2]}); }
   if (location.hash === '#rep') return setMode('rep', {push: false});
   const ln = /^#learn(?:-([a-z]+))?$/.exec(location.hash);
   if (ln) return setMode('learn', {push: false, puzzle: ln[1] || null});
@@ -885,7 +887,10 @@ class PlayController {
     const ladderOut = h('output', {class: 'ladder-value', text: String(start)});
     const ladderIn = h('input', {type: 'range', name: 'humanRange', min: HUMAN_MIN, max: HUMAN_MAX, step: 50, value: start, 'aria-label': t('ladder'),
       oninput: e => { const v = +e.target.value; ladderOut.textContent = String(v); form.dataset.human = String(v); form.querySelector(`input[name=level][value=${v < 1000 ? 'novice' : 'club'}]`).checked = true; }});
-    const ladder = h('div', {class: 'ladder'}, h('label', {}, h('span', {}, h('strong', {text: t('ladder')}), ' ', ladderOut), ladderIn), h('small', {text: rating.known() ? t('ladderSub', {r: rating.get().r}) : t('ladderSubNew')}));
+    const at = v => `left:${((v - HUMAN_MIN) / (HUMAN_MAX - HUMAN_MIN) * 100).toFixed(1)}%`, mine = rating.known() ? rating.get().r : 0;
+    const scale = h('div', {class: 'ladder-scale', 'aria-hidden': 'true'}, ...[[700, t('novice')], [1200, t('club_')], [1600, t('ladderRank')]].map(([v, name]) => h('span', {style: at(v)}, h('b', {text: String(v)}), name)),
+      mine >= HUMAN_MIN && mine <= HUMAN_MAX ? h('span', {class: 'me', style: at(mine)}, h('b', {text: '▲'}), t('ladderYou')) : '');
+    const ladder = h('div', {class: 'ladder'}, h('label', {}, h('span', {}, h('strong', {text: t('ladder')}), ' ', ladderOut), ladderIn), scale, h('small', {text: rating.known() ? t('ladderSub', {r: rating.get().r}) : t('ladderSubNew')}));
     const form = h('form', {class: 'setup', onsubmit: e => {
       e.preventDefault();
       const data = new FormData(form);
@@ -1177,8 +1182,27 @@ class PlayController {
     if (k.run === moved) k[moved] = this.clockLeft(moved) + k.inc;
     k.run = moved === 'w' ? 'b' : 'w'; k.at = performance.now();
     clearInterval(this.clockTimer);
-    this.clockTimer = setInterval(() => { if (controller !== this) return this.clockStop(); this.clockPaint(); if (!this.over && this.clockLeft(this.colour) <= 0 && k.run === this.colour) this.flag(); }, 250);
+    this.clockTimer = setInterval(() => {
+      if (controller !== this) return this.clockStop();
+      this.clockPaint();
+      if (this.over || k.run !== this.colour) return;
+      const left = this.clockLeft(this.colour);
+      if (left <= 0) return this.flag();
+      // one quiet signal when ten seconds are left
+      if (left < 10000 && !k.warned) { k.warned = true; sound.play('check'); announce(t('clockLow')); }
+      if (left > 12000) k.warned = false;
+    }, 250);
     this.clockPaint();
+    // a hidden tab (a call, a message) does not cost time: the clock waits until the game is on screen again
+    if (!this.clockVis) {
+      this.clockVis = () => {
+        const c = this.clock; if (controller !== this) return document.removeEventListener('visibilitychange', this.clockVis);
+        if (!c || this.over) return;
+        if (document.hidden) { if (c.run) { c[c.run] = this.clockLeft(c.run); c.held = c.run; c.run = null; } }
+        else if (c.held) { c.run = c.held; c.held = null; c.at = performance.now(); this.clockPaint(); }
+      };
+      document.addEventListener('visibilitychange', this.clockVis);
+    }
   }
   clockStop() { clearInterval(this.clockTimer); if (this.clock?.run) { this.clock[this.clock.run] = this.clockLeft(this.clock.run); this.clock.run = null; } }
   clockPaint() {
@@ -1820,7 +1844,9 @@ const groupStore = {
   all() { try { const a = JSON.parse(localStorage.getItem('simba-group') || '[]'); return Array.isArray(a) ? a.filter(p => p && typeof p.name === 'string' && p.x && typeof p.x === 'object') : []; } catch { return []; } },
   save(a) { try { localStorage.setItem('simba-group', JSON.stringify(a.slice(0, 60))); } catch {} },
   // a newer summary under the same name replaces the older one
-  put(name, x) { name = name.trim().slice(0, 40); if (!name) return false; const a = this.all().filter(p => p.name !== name); a.push({name, x}); a.sort((p, q) => p.name.localeCompare(q.name, lang)); this.save(a); return true; },
+  // (the summary it replaces is kept as "before", to show what changed)
+  put(name, x) { name = name.trim().slice(0, 40); if (!name) return false; const all = this.all(), old = all.find(p => p.name === name), a = all.filter(p => p.name !== name);
+    a.push({name, x, ...(old && old.x.d !== x.d ? {prev: {d: old.x.d, r: old.x.r}} : old?.prev ? {prev: old.prev} : {})}); a.sort((p, q) => p.name.localeCompare(q.name, lang)); this.save(a); return true; },
   remove(name) { this.save(this.all().filter(p => p.name !== name)); }
 };
 function showGroup() {
@@ -1829,15 +1855,20 @@ function showGroup() {
   const close = () => { dlg.close(); dlg.remove(); };
   const num = v => Math.max(0, Math.min(99999, Math.round(+v) || 0));
   const body = h('div', {class: 'group-body'});
+  let sortBy = 'groupName', down = false;
+  const SORT = {groupName: null, groupDate: p => p.x.d || '', reportRating: p => num(p.x.r), reportWeek: p => num(p.x.w?.hw), groupCourse: p => num(p.x.c?.[0]), groupRepeat: p => num(p.x.rep)};
+  const stale = addDays(today(), -7);
   const paint = () => {
     const all = groupStore.all();
+    if (SORT[sortBy]) all.sort((p, q) => { const a = SORT[sortBy](p), b = SORT[sortBy](q); return (a < b ? -1 : a > b ? 1 : 0) * (down ? -1 : 1); }); else if (down) all.reverse();
     const sheet = h('section', {class: 'group-sheet', dir: lang === 'he' ? 'rtl' : 'ltr', lang}, h('h2', {text: t('groupTitle') + ' · ' + longDate(today())}),
       all.length ? h('table', {class: 'report-table group-table'},
-        h('thead', {}, h('tr', {}, ...['groupName', 'groupDate', 'reportRating', 'reportWeek', 'groupGames', 'reportErrors', 'groupCourse', 'groupRepeat'].map(k => h('th', {scope: 'col', text: t(k)})), h('th', {class: 'no-print'}))),
-        h('tbody', {}, ...all.map(({name, x}) => h('tr', {},
+        h('thead', {}, h('tr', {}, ...['groupName', 'groupDate', 'reportRating', 'reportWeek', 'groupGames', 'reportErrors', 'groupCourse', 'groupRepeat'].map(k => h('th', {scope: 'col', 'aria-sort': sortBy === k ? (down ? 'descending' : 'ascending') : 'none'},
+          k in SORT ? h('button', {type: 'button', class: 'th-sort', onclick: () => { if (sortBy === k) down = !down; else { sortBy = k; down = k !== 'groupName'; } paint(); }}, t(k), sortBy === k ? (down ? ' ▼' : ' ▲') : '') : t(k))), h('th', {class: 'no-print'}))),
+        h('tbody', {}, ...all.map(({name, x, prev}) => h('tr', {class: x.d && x.d < stale ? 'stale' : ''},
           h('th', {scope: 'row', text: name}),
-          h('td', {text: /^\d{4}-\d\d-\d\d$/.test(x.d) ? longDate(x.d, false) : ''}),
-          h('td', {text: iso(num(x.r) + ' ± ' + Math.round(num(x.rd) / 10) * 10)}),
+          h('td', {}, /^\d{4}-\d\d-\d\d$/.test(x.d) ? longDate(x.d, false) : '', x.d && x.d < stale ? h('small', {class: 'stale-note', text: ' ' + t('groupStale')}) : ''),
+          h('td', {}, iso(num(x.r) + ' ± ' + Math.round(num(x.rd) / 10) * 10), prev && num(prev.r) !== num(x.r) ? h('small', {class: num(x.r) > num(prev.r) ? 'up' : 'down', text: ' ' + iso((num(x.r) > num(prev.r) ? '▲ +' : '▼ −') + Math.abs(num(x.r) - num(prev.r)))}) : ''),
           h('td', {text: t('groupWeekV', {s: num(x.w?.hw), c: num(x.w?.clean)})}),
           h('td', {text: iso('+' + num(x.g?.w) + ' =' + num(x.g?.d) + ' −' + num(x.g?.l))}),
           h('td', {text: num(x.e?.games) ? t('groupErrorsV', {hung: num(x.e.hung), missed: num(x.e.missed), n: num(x.e.games)}) : ''}),
@@ -2240,6 +2271,10 @@ class HomeworkController {
   }
 }
 
+// read a text aloud with the browser's own voice (for children who do not read yet)
+function speak(text) {
+  try { const u = new SpeechSynthesisUtterance(text); u.lang = {en: 'en-US', ru: 'ru-RU', he: 'he-IL', fr: 'fr-FR'}[lang]; u.rate = .92; speechSynthesis.cancel(); speechSynthesis.speak(u); } catch {}
+}
 // ---------- the course "From zero": lessons with mini-games for children who do not know the moves yet ----------
 const learnStore = {
   all() { try { const a = JSON.parse(localStorage.getItem('simba-learn') || '{}'); return a && typeof a === 'object' && !Array.isArray(a) ? a : {}; } catch { return {}; } },
@@ -2260,7 +2295,7 @@ class LearnController {
     if (l < 0) { l = LESSONS.findIndex(L => !learnStore.lessonDone(L)); if (l < 0) l = 0; }
     this.open(l, null, false);
   }
-  destroy() { this.token = (this.token || 0) + 1; clearTimeout(this.timer); board.clearArrows(); board.clearMarks(); board.autoQueen = false; }
+  destroy() { this.token = (this.token || 0) + 1; clearTimeout(this.timer); board.clearArrows(); board.clearMarks(); board.autoQueen = false; try { speechSynthesis.cancel(); } catch {} }
   hash() { return '#learn-' + LESSONS[this.l].id; }
   open(l, i = null, address = true) {
     this.destroy();
@@ -2268,7 +2303,7 @@ class LearnController {
     if (i === null) { i = L.steps.findIndex((_, k) => !got[k]); if (i < 0) i = 0; }
     const step = L.steps[i];
     this.l = l; this.i = i; this.L = L; this.step = step;
-    this.moves = 0; this.mistakes = 0; this.done = false; this.busy = false;
+    this.moves = 0; this.mistakes = 0; this.done = false; this.busy = false; this.hinted = false;
     if (address && location.hash !== this.hash()) history.replaceState(null, '', this.hash());
     this.chess = step.k === 'q' ? new Chess(step.fen) : new Chess(goFen(step.fen), {skipValidation: true});
     this.left = new Set(step.stars || []);
@@ -2281,18 +2316,39 @@ class LearnController {
       h('p', {class: 'kicker', text: t('learnKicker', {i: l + 1, n: LESSONS.length, title: pick(L.title, lang)})}),
       h('h2', {class: 'question', text: pick(LEARN_TASK[learnTaskKey(L, step)], lang)}),
       h('p', {class: 'meta'}, t('learnStep', {i: i + 1, n: L.steps.length}), step.k === 'go' ? ' · ' : '', this.counter));
-    this.feedback = h('div', {class: 'feedback', role: 'status'}, h('p', {class: 'theme-what', text: pick(L.rule, lang)}));
+    const said = pick(L.rule, lang) + ' ' + pick(LEARN_TASK[learnTaskKey(L, step)], lang) + '.';
+    this.feedback = h('div', {class: 'feedback', role: 'status'}, h('p', {class: 'theme-what', text: pick(L.rule, lang)}),
+      'speechSynthesis' in window ? h('button', {type: 'button', class: 'text-link listen', onclick: () => speak(said)}, ic('sound'), t('learnListen')) : '');
+    // the pawn battle grows with the pupil: each win in a row makes Simba look one move further
+    if (step.k === 'battle' && this.battleOf !== l + ':' + i) { this.battleOf = l + ':' + i; this.streak = 0; }
     this.actions = h('div', {class: 'puzzle-actions'});
     const wide = matchMedia('(min-width: 900px)').matches;
     panel.replaceChildren(wide ? this.feedback : '', this.card(), this.menu());
     $('#board-controls').replaceChildren(...[this.actions, wide ? null : this.feedback].filter(Boolean));
     this.render();
+    // the first step of a lesson not yet begun: the piece shows one move by itself, then comes back
+    if (i === 0 && step.k === 'go' && !got.some(Boolean) && !matchMedia('(prefers-reduced-motion: reduce)').matches) this.demo();
+  }
+  async demo() {
+    const token = this.token, live = () => controller === this && token === this.token;
+    const f = learnFirstMove(this.step.fen, this.step.stars); if (!f) return;
+    this.busy = true; board.set({interactive: false});
+    await pause(700); if (!live()) return;
+    const start = this.chess.fen();
+    board.arrow(f.from, f.to);
+    await pause(600); if (!live()) return;
+    this.chess.move({...f, promotion: 'q'}); await board.set({last: f});
+    await pause(900); if (!live()) return;
+    this.chess.load(start, {skipValidation: true}); board.clearArrows();
+    await board.set({last: null, interactive: true});
+    if (live()) this.busy = false;
   }
   render() {
     if (this.step.k === 'go') this.counter.textContent = t('learnMoves', {n: this.moves, par: this.step.par});
+    else if (this.step.k === 'battle' && this.streak) this.counter.textContent = ' · ' + t('learnStreak', {n: this.streak});
     const last = this.i === this.L.steps.length - 1, end = last && this.l === LESSONS.length - 1;
     this.actions.replaceChildren(...[
-      !this.done && this.step.k === 'q' ? h('button', {type: 'button', class: 'ctl', onclick: () => this.hint()}, ic('hint'), t('hint')) : null,
+      !this.done && this.step.k !== 'battle' ? h('button', {type: 'button', class: 'ctl', onclick: () => this.hint()}, ic('hint'), t('hint')) : null,
       h('button', {type: 'button', class: 'ctl' + (this.lost ? ' strong' : ''), onclick: () => this.open(this.l, this.i)}, ic('retry'), t('learnAgain')),
       this.done && !this.lost ? (end
         ? h('button', {type: 'button', class: 'ctl strong', onclick: () => setMode('play')}, t('learnPlay'), ic('next'))
@@ -2322,8 +2378,15 @@ class LearnController {
   }
   say(cls, text) { this.feedback.replaceChildren(h('p', {class: cls, text})); this.feedback.scrollIntoView({block: 'nearest', behavior: 'smooth'}); }
   hint() {
+    if (this.done || this.busy) return;
+    if (this.step.k === 'go') {
+      // the next move of a shortest way from where the pieces stand now (a hint costs the third star)
+      const f = learnFirstMove(this.chess.fen(), [...this.left]); if (!f) return;
+      this.hinted = true; catPop('idea'); board.clearArrows(); board.arrow(f.from, f.to); board.pulse(f.from);
+      return;
+    }
     const m = learnAnswers(this.step)[0];
-    if (!m || this.done) return;
+    if (!m) return;
     this.mistakes++; catPop('idea'); board.mark(m.from, 'hint');
   }
   async onMove({from, to, promotion}) {
@@ -2338,7 +2401,7 @@ class LearnController {
       if (this.left.delete(to)) { board.mark(to, null); sound.play('right'); }
       await board.set({last: {from, to}});
       if (!live()) return;
-      if (!this.left.size && !/[a-z]/.test(this.chess.fen().split(' ')[0])) return this.finish(starsFor(this.moves, step.par));
+      if (!this.left.size && !/[a-z]/.test(this.chess.fen().split(' ')[0])) return this.finish(Math.min(this.hinted ? 2 : 3, starsFor(this.moves, step.par)));
       if (!this.chess.moves().length) { this.say('wrong', t('learnStuck')); this.lost = true; this.done = true; }
       return this.render();
     }
@@ -2360,14 +2423,15 @@ class LearnController {
     if (!res) {
       await pause(450);
       if (!live()) return;
-      const r = this.chess.move(battleMove(this.chess.fen(), Math.random, step.depth || 3));
+      const depth = Math.min(4, (step.depth || 2) + (this.streak || 0));
+      const r = this.chess.move(battleMove(this.chess.fen(), Math.random, depth, depth === 1 ? 40 : 6));
       await board.set({last: {from: r.from, to: r.to}, interactive: true});
       if (!live()) return;
       res = battleResult(this.chess, r);
     }
     this.busy = false;
-    if (res === 'w') return this.finish(3, t('learnBattleWin'));
-    if (res) { this.done = true; this.lost = true; board.set({interactive: false}); sound.play('draw'); this.say('wrong', t(res === 'b' ? 'learnBattleLose' : 'learnBattleDraw')); this.render(); }
+    if (res === 'w') { this.streak = (this.streak || 0) + 1; return this.finish(3, t('learnBattleWin') + ' ' + t('learnBattleUp')); }
+    if (res) { this.streak = 0; this.done = true; this.lost = true; board.set({interactive: false}); sound.play('draw'); this.say('wrong', t(res === 'b' ? 'learnBattleLose' : 'learnBattleDraw')); this.render(); }
   }
   finish(stars, text) {
     this.done = true; this.busy = false;
@@ -2399,8 +2463,27 @@ const repStore = {
   record(id, k, clean) { const d = this.get(), key = id + ':' + k, it = d.lines[key] || {box: -1};
     it.box = clean ? Math.min(REPEAT_DAYS.length - 1, it.box + 1) : 0; it.n = (it.n || 0) + 1; it.due = addDays(today(), clean ? REPEAT_DAYS[it.box] : 1); d.lines[key] = it; this.save(d); },
   due() { const d = this.get(), day = today(); return Object.entries(d.lines).filter(([, it]) => it.due <= day).map(([k]) => k); },
-  chosen() { return repById(this.get().chosen); }
+  chosen() { return repFind(this.get().chosen); },
+  // openings a coach made himself and sent by link
+  customs() { try { const a = JSON.parse(localStorage.getItem('simba-rep-own') || '[]'); return Array.isArray(a) ? a.map(repClean).filter(Boolean) : []; } catch { return []; } },
+  addCustom(r) { const a = [r, ...this.customs().filter(x => x.id !== r.id)].slice(0, 8).map(x => ({n: x.name[0], s: x.side, l: x.lines})); try { localStorage.setItem('simba-rep-own', JSON.stringify(a)); } catch {} }
 };
+// a coach's opening as it travels in a link ({n: name, s: side, l: lines}), checked: every line is legal chess
+function repClean(x) {
+  if (!x || typeof x.n !== 'string' || !Array.isArray(x.l)) return null;
+  const lines = [];
+  for (const raw of x.l.slice(0, 6)) {
+    const c = new Chess(), out = [];
+    for (const tok of sheetToSan(String(raw).slice(0, 400)).split(/\s+/)) { const m = tok.replace(/^\d+\.+/, ''); if (!m || out.length >= 30) continue; try { out.push(c.move(m).san); } catch { break; } }
+    if (out.length >= 4) lines.push(out.join(' '));
+  }
+  if (!lines.length) return null;
+  const name = x.n.trim().slice(0, 60) || '?', side = x.s === 'b' ? 'b' : 'w';
+  let hsh = 0; for (const ch of name + side + lines.join('|')) hsh = (hsh * 31 + ch.charCodeAt(0)) | 0;
+  return {id: 'c' + (hsh >>> 0).toString(36), side, custom: true, name: [name, name, name, name], idea: T.repCustomIdea, lines};
+}
+const repFind = id => repById(id) || repStore.customs().find(r => r.id === id) || null;
+const repAll = () => [...REPERTOIRE, ...repStore.customs()];
 const repEntry = () => {
   const ch = repStore.chosen(), due = repStore.due().length;
   return h('section', {class: 'hw-entry rep-entry'}, h('h3', {text: t('repTitle')}),
@@ -2410,7 +2493,7 @@ const repEntry = () => {
 };
 class RepController {
   constructor(which) {
-    const rep = repById(which) || repStore.chosen() || REPERTOIRE[0];
+    const rep = repFind(which) || repStore.chosen() || REPERTOIRE[0];
     const lines = repStore.get().lines, day = today();
     let k = rep.lines.findIndex((_, i) => lines[rep.id + ':' + i]?.due <= day);
     if (k < 0) k = rep.lines.findIndex((_, i) => !lines[rep.id + ':' + i]);
@@ -2446,9 +2529,19 @@ class RepController {
       this.done && this.rep.lines.length > 1 ? h('button', {type: 'button', class: 'ctl strong', onclick: () => this.open(this.rep, next)}, t('repNextLine'), ic('next')) : null].filter(Boolean));
   }
   menu() {
-    const d = repStore.get(), url = location.origin + location.pathname + '#rep=' + this.rep.id, mine = d.chosen === this.rep.id;
+    const d = repStore.get(), mine = d.chosen === this.rep.id, here = location.origin + location.pathname;
+    const urlIn = h('input', {type: 'text', readonly: true, dir: 'ltr', value: here + '#rep=' + this.rep.id, 'aria-label': t('repForCoach'), onfocus: e => e.target.select()});
+    if (this.rep.custom) packLink({k: 'rep', n: this.rep.name[0], s: this.rep.side, l: this.rep.lines}).then(code => { urlIn.value = here + '#rep=' + code; });
+    // the coach's own lines: a name, a side, one line of moves per row
+    const ownName = h('input', {type: 'text', maxlength: 60, placeholder: t('repOwnName'), 'aria-label': t('repOwnName')});
+    const ownSide = h('select', {'aria-label': t('yourColour')}, h('option', {value: 'w', text: t('sideW')}), h('option', {value: 'b', text: t('sideB')}));
+    const ownLines = h('textarea', {rows: 4, dir: 'ltr', spellcheck: false, placeholder: '1. e4 e5 2. Nf3 Nc6 3. Bb5 a6\n1. e4 e5 2. Nf3 Nf6 3. Nxe5 d6', 'aria-label': t('repOwnLines')});
+    const ownMsg = h('p', {class: 'fine', role: 'status'});
+    const make = () => { const r = repClean({n: ownName.value, s: ownSide.value, l: ownLines.value.split('\n').filter(x => x.trim())});
+      if (!r || !ownName.value.trim()) { ownMsg.textContent = t('repOwnBad'); return; }
+      repStore.addCustom(r); this.open(r, 0); };
     return h('section', {class: 'theme-train rep-menu'}, h('h3', {text: t('repTitle')}), h('p', {class: 'fine', text: t('repLead')}),
-      h('div', {class: 'theme-grid'}, ...REPERTOIRE.map(r => {
+      h('div', {class: 'theme-grid'}, ...repAll().map(r => {
         const learnt = r.lines.filter((_, i) => d.lines[r.id + ':' + i]?.box >= 0).length;
         const b = h('button', {type: 'button', class: 'theme-btn' + (r.id === this.rep.id ? ' current' : '') + (d.chosen === r.id ? ' done' : ''), onclick: () => this.open(r, 0)},
           h('span', {class: 'theme-pc'}), h('span', {}, h('strong', {text: pick(r.name, lang)}), h('small', {text: t('repLearnt', {s: learnt, n: r.lines.length})})),
@@ -2459,9 +2552,12 @@ class RepController {
       h('label', {class: 'adapt rep-mine'}, h('input', {type: 'checkbox', checked: mine, onchange: e => { repStore.choose(e.target.checked ? this.rep.id : ''); panel.querySelector('.rep-menu')?.replaceWith(this.menu()); }}),
         h('span', {}, h('strong', {text: t('repMine')}), h('small', {text: t('repMineSub')}))),
       h('details', {class: 'hw-sync-box'}, h('summary', {text: t('repForCoach')}), h('div', {class: 'hw-sync'}, h('p', {class: 'fine', text: t('repForCoachSub')}),
-        h('input', {type: 'text', readonly: true, dir: 'ltr', value: url, 'aria-label': t('repForCoach'), onfocus: e => e.target.select()}),
-        h('div', {class: 'hw-share'}, h('button', {type: 'button', class: 'ctl strong', onclick: e => copyText(url, e.currentTarget)}, t('coachCopy')),
-          h('a', {class: 'ctl', href: waLink(t('repShare', {name: pick(this.rep.name, lang)}) + '\n' + url), target: '_blank', rel: 'noopener'}, ic('external'), t('syncShare'))))),
+        urlIn,
+        h('div', {class: 'hw-share'}, h('button', {type: 'button', class: 'ctl strong', onclick: e => copyText(urlIn.value, e.currentTarget)}, t('coachCopy')),
+          h('button', {type: 'button', class: 'ctl', onclick: () => window.open(waLink(t('repShare', {name: pick(this.rep.name, lang)}) + '\n' + urlIn.value), '_blank', 'noopener')}, ic('external'), t('syncShare'))),
+        h('h4', {text: t('repOwnTitle')}), h('p', {class: 'fine', text: t('repOwnLead')}),
+        h('div', {class: 'group-add'}, ownName, ownSide), ownLines,
+        h('div', {class: 'hw-share'}, h('button', {type: 'button', class: 'ctl', onclick: make}, ic('plus'), t('repOwnMake'))), ownMsg)),
       h('button', {type: 'button', class: 'text-link back-daily', onclick: () => setMode('daily')}, t('dailyBack')));
   }
   hint() { if (this.done || this.busy) return; this.mistakes++; const m = new Chess(this.chess.fen()).move(this.line[this.ply()]); catPop('idea'); board.arrow(m.from, m.to); board.pulse(m.from); }
@@ -2525,7 +2621,10 @@ class CoachController {
     this.items = Array.isArray(d.items) ? d.items.filter(x => Array.isArray(x) && legalFen(x[0])) : [];
     this.tool = 'wq';
     head.replaceChildren(h('p', {class: 'kicker', text: t('hwTitle')}), h('h2', {class: 'question', text: t('coachTitle')}), h('p', {class: 'meta', text: t('coachLead')}),
-      h('p', {class: 'coach-tools'}, h('button', {type: 'button', class: 'ctl', onclick: showGroup}, ic('chart'), t('groupTitle')), h('button', {type: 'button', class: 'ctl', onclick: () => setMode('rep')}, ic('book'), t('repTitle'))));
+      // everything a coach uses, in one place
+      h('p', {class: 'fine coach-all', text: t('coachAll')}),
+      h('p', {class: 'coach-tools'}, h('button', {type: 'button', class: 'ctl', onclick: showGroup}, ic('chart'), t('groupTitle')), h('button', {type: 'button', class: 'ctl', onclick: () => setMode('rep')}, ic('book'), t('repTitle')),
+        h('button', {type: 'button', class: 'ctl', onclick: async () => printOut(await verifySheet())}, ic('medal'), t('hwVerify')), h('button', {type: 'button', class: 'ctl', onclick: () => setMode('hw')}, ic('calendar'), t('hwArchive'))));
     $('#board-controls').replaceChildren();
     this.msg = h('div', {class: 'feedback', role: 'status'});
     this.render();
@@ -2833,6 +2932,8 @@ class DailyController {
     }
     sound.play(how === 'solved' ? 'win' : 'draw');
     if (how === 'solved') catPop('sit');
+    // the idea of the solution in words (after whatever this method writes into the feedback)
+    try { const c0 = new Chess(this.p[1]); c0.move(uciMove(this.line[0])); const why = explainText(c0.fen(), this.line[1], lang); if (why) setTimeout(() => { if (controller === this) this.feedback.append(h('p', {class: 'idea', text: why})); }, 0); } catch {}
     this.feedback.replaceChildren(
       h('p', {class: how === 'solved' ? 'right' : 'hint-text', text: how === 'solved' ? t('dailySolved') : t('dailyRevealed')}),
       rc ? h('p', {class: 'fine', text: t('ratingChange', {r: rc.after, d: (rc.change >= 0 ? '+' : '') + rc.change})}) : '');

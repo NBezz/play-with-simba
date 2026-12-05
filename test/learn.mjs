@@ -1,6 +1,6 @@
 // The course "From zero" (src/learn.js): every step can be done, the stored pars are right, the texts are complete.
 import {Chess} from 'chess.js';
-import {LESSONS, TASK, WRONG, minMoves, answers, judge, taskKey, battleMove, battleResult, goFen} from '../src/learn.js';
+import {LESSONS, TASK, WRONG, minMoves, firstMove, answers, judge, taskKey, battleMove, battleResult, goFen} from '../src/learn.js';
 let bad = 0, steps = 0;
 const fail = (...a) => { bad++; console.log('FAIL', ...a); };
 const four = (x, what) => { if (!Array.isArray(x) || x.length !== 4 || x.some(s => typeof s !== 'string' || !s.trim() || s.includes('—'))) fail('text', what); };
@@ -15,7 +15,8 @@ for (const L of LESSONS) {
     if (s.k === 'go') {
       const par = minMoves(s.fen, s.stars);
       if (par !== s.par) fail(name, 'par', s.par, 'should be', par);
-      new Chess(goFen(s.fen), {skipValidation: true});
+      const c = new Chess(goFen(s.fen), {skipValidation: true}), f = firstMove(s.fen, s.stars);
+      if (!f) fail(name, 'no first move'); else { const m = c.move({...f, promotion: 'q'}); if (minMoves(m.after, s.stars.filter(x => x !== m.to)) !== par - 1) fail(name, 'first move is not on a shortest way'); }
     } else if (s.k === 'q') {
       const c = new Chess(s.fen), all = c.moves({verbose: true}), ok = answers(s);
       if (!ok.length) fail(name, 'no answer');
@@ -32,7 +33,7 @@ for (const L of LESSONS) {
         const c = new Chess(goFen(s.fen), {skipValidation: true}); let res = null, n = 0;
         while (!res && n++ < 80) {
           const ms = c.moves({verbose: true}).filter(m => !m.promotion || m.promotion === 'q');
-          const m = c.turn() === 'w' ? ms[Math.floor(rng() * ms.length)] : battleMove(c.fen(), rng);
+          const m = c.turn() === 'w' ? ms[Math.floor(rng() * ms.length)] : battleMove(c.fen(), rng, 3);
           res = battleResult(c, c.move(m));
         }
         if (!res) fail(name, 'game did not end'); else tally[res]++;

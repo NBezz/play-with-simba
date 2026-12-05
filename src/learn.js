@@ -55,7 +55,7 @@ export const LESSONS = [
   {id: 'battle', piece: 'bp',
     title: ['The pawn battle', 'Пешечный бой', 'קרב הרגלים', 'La bataille de pions'],
     rule: ['A game with pawns only, against Simba. Whoever gets a pawn to the far end first wins. Watch the diagonals: pawns capture there.', 'Игра одними пешками против Симбы. Побеждает тот, кто первым доведёт пешку до конца доски. Следи за диагоналями: там пешки бьют.', 'משחק ברגלים בלבד נגד סימבה. מי שמביא ראשון רגלי לסוף הלוח מנצח. שימו לב לאלכסונים: שם הרגלים אוכלים.', 'Une partie avec seulement des pions, contre Simba. Le premier qui amène un pion au bout gagne. Surveille les diagonales : c’est là que les pions prennent.'],
-    steps: [{k: 'battle', fen: '8/3pp3/8/8/8/8/3PP3/8', depth: 2}, {k: 'battle', fen: '8/2pppp2/8/8/8/8/2PPPP2/8'}]}
+    steps: [{k: 'battle', fen: '8/3pp3/8/8/8/8/3PP3/8', depth: 1}, {k: 'battle', fen: '8/2pppp2/8/8/8/8/2PPPP2/8', depth: 2}]}
 ];
 
 // what a step asks, by its kind
@@ -118,6 +118,26 @@ export function minMoves(fen, stars, limit = 60000) {
   }
   return Infinity;
 }
+// the first move of a shortest way (for the hint and the demonstration); null when there is none within the limit
+export function firstMove(fen, stars, limit = 25000) {
+  const start = white(fen), key = (f, s) => f.split(' ')[0] + '|' + s.join(',');
+  let queue = [[start, [...stars].sort(), null]]; const seen = new Set([key(start, stars)]);
+  const c = new Chess('8/8/8/8/8/8/8/8 w - - 0 1', {skipValidation: true});
+  while (queue.length && seen.size < limit) {
+    const next = [];
+    for (const [f, s, first] of queue) {
+      if (!s.length && !/[a-z]/.test(f.split(' ')[0])) return first;
+      c.load(f, {skipValidation: true});
+      for (const m of c.moves({verbose: true})) {
+        if (m.promotion && m.promotion !== 'q') continue;
+        const nf = white(m.after), ns = s.filter(x => x !== m.to), k = key(nf, ns);
+        if (!seen.has(k)) { seen.add(k); next.push([nf, ns, first || {from: m.from, to: m.to}]); }
+      }
+    }
+    queue = next;
+  }
+  return null;
+}
 export const starsFor = (moves, par) => (moves <= par ? 3 : moves <= par + 2 ? 2 : 1);
 
 // ----- q steps: is this move (already made on c) what the step asks? returns null when right, else a WRONG key -----
@@ -152,7 +172,7 @@ export function battleResult(c, last) {
   return c.moves().length ? null : 'draw';
 }
 // Simba's move: looks a few plies ahead, but not perfectly (a beginner should win some games)
-export function battleMove(fen, rng = Math.random, depth = 3) {
+export function battleMove(fen, rng = Math.random, depth = 3, noise = 6) {
   const c = new Chess(fen, {skipValidation: true});
   const value = side => { // pawns count more the further they have marched
     let v = 0; const rows = c.fen().split(' ')[0].split('/');
@@ -170,7 +190,7 @@ export function battleMove(fen, rng = Math.random, depth = 3) {
   let pick = null, bestV = -Infinity;
   for (const m of c.moves({verbose: true})) {
     if (m.promotion && m.promotion !== 'q') continue;
-    const mv = c.move(m); const v = -search(depth - 1, mv) + rng() * 6; c.undo();
+    const mv = c.move(m); const v = -search(depth - 1, mv) + rng() * noise; c.undo();
     if (v > bestV) { bestV = v; pick = m; }
   }
   return pick;

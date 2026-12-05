@@ -1656,3 +1656,16 @@ html[data-holiday=hanukkah] #board-host .board{outline:2px solid rgba(255,211,10
 /* v154: light mode for slow devices (set by a frame-rate check in app.js): endless decoration runs once, glass is plain */
 html[data-lite] *,html[data-lite] *::before,html[data-lite] *::after{animation-iteration-count:1!important;backdrop-filter:none!important;-webkit-backdrop-filter:none!important}
 html[data-lite] .thinking::after{animation-iteration-count:infinite!important}
+/* v154: the strength slider's scale */
+.ladder-scale{position:relative;height:2.5rem;margin:0 14px;direction:ltr}
+.ladder-scale span{position:absolute;top:0;transform:translateX(-50%);display:grid;justify-items:center;font-size:.72rem;color:var(--soft);white-space:nowrap;line-height:1.15}
+.ladder-scale b{font-size:.78rem;color:inherit}
+.ladder-scale .me{color:#3dff9a;top:1.15rem}
+.ladder-scale .me b{font-size:.7rem}
+/* v154: group table polish */
+.th-sort{all:unset;cursor:pointer;font:inherit;color:inherit;text-transform:inherit;letter-spacing:inherit}
+.th-sort:focus-visible{outline:2px solid #3de0ff;outline-offset:2px}
+.group-table tr.stale td,.group-table tr.stale th{background:rgba(255,161,61,.1)}
+.stale-note{color:#ffb35c}
+.group-table small.up{color:#3dff9a}.group-table small.down{color:#ff8f70}
+@media print{.th-sort{color:#000}.stale-note,.group-table small.up,.group-table small.down{color:#000}}

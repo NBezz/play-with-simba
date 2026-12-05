@@ -15,10 +15,11 @@ const absolute = s => s.replace(/(\/play-with-simba\/)([\w.-]+\.(?:webp|png|jpg|
   (m, base, f) => (has(f) ? `${base}${f}?v=${hash(f)}` : m));
 const lazy = s => s.replace(/import\("\.\/([\w.-]+\.js)(?:\?v=\w+)?"\)/g, (m, f) => (has(f) ? `import("./${f}?v=${hash(f)}")` : m))
   .replace(/bot\.worker\.js(\?v=\w+)?/g, () => 'bot.worker.js?v=' + hash('bot.worker.js'));
-for (const f of ['bot.worker.js', 'app.css', 'app.js']) {
+// (app-en.js … app-fr.js are the per-language copies written by scripts/split-lang.mjs)
+for (const f of ['bot.worker.js', 'app.css', ...readdirSync(game).filter(f => /^app(-\w\w)?\.js$/.test(f))]) {
   const u = new URL(f, game);
   const src = readFileSync(u, 'utf8');
-  writeFileSync(u, f === 'app.js' ? lazy(absolute(src)) : absolute(src));
+  writeFileSync(u, f.endsWith('.js') && f !== 'bot.worker.js' ? lazy(absolute(src)) : absolute(src));
 }
 for (const page of readdirSync(dir).filter(f => f.endsWith('.html'))) {
   const u = new URL(page, dir);
