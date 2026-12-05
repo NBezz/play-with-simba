@@ -244,9 +244,12 @@ async def main():
         await pg.evaluate("(() => { const t = document.querySelector('.story-track'); t.style.scrollBehavior = 'auto'; document.documentElement.style.scrollBehavior = 'auto'; t.scrollLeft = 0; document.querySelector('#story-sarana').scrollIntoView({block: 'center', inline: 'start'}); })()")
         # wait until neither the track nor the page is still scrolling
         await pg.wait_for_function("() => { const t = document.querySelector('.story-track'), k = t.scrollLeft + ':' + scrollY; const same = window.__lastScroll === k; window.__lastScroll = k; return same; }", timeout=8000)
-        await pg.click('#story-sarana button'); await pg.wait_for_timeout(500)
-        hs = await pg.evaluate('location.hash')
-        check('Card action opens the position', hs == '#position-1', hs)
+        await pg.click('#story-sarana button')
+        # the screen change runs inside a view transition: polled, so a slow machine is given the time it needs
+        try: await pg.wait_for_function("() => location.hash === '#position-1'", timeout=6000)
+        except Exception: pass
+        hs = await pg.evaluate("location.hash + ' mode=' + document.getElementById('simba-app').dataset.mode")
+        check('Card action opens the position', hs.startswith('#position-1 '), hs)
         imgs = await pg.evaluate("[...document.querySelectorAll('.story img')].map(i=>i.loading)")
         check('Carousel photos load lazily', all(x == 'lazy' for x in imgs), imgs)
         await pg.goto(BASE + '/ru-play-with-simba'); await pg.wait_for_timeout(200)
