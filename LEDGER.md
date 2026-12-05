@@ -64,3 +64,12 @@ written nnue.json
 
 Verdict: **not proven either way**
 
+## 2026-12-05 15:30 UTC · Engine match {}
+
+Run: https://github.com/NBezz/play-with-simba/actions/runs/47536499592 · commit df209a2
+
+Options: `{}`  · reference ./engine_v138.js · time scale 0.02 · 1600 games · net 47533075759
+
+```
+```
+
