@@ -8,13 +8,14 @@ const pick = (rng, w1, w3) => { const u = rng(); return u < w1 ? 1 : u < w1 + w3
 const gauss = rng => Math.sqrt(-2 * Math.log(1 - rng())) * Math.cos(2 * Math.PI * rng());
 // index of the move a person with parameters p chooses; score(k) gives every move's score seen k plies deep
 // (mates: the moves that mate at once; a person who misses the mate does not play those moves either)
-export function humanChoice(n, score, caps, checks, mates, p, rng = Math.random) {
-  if (mates.length && rng() < p.mate) return mates[0];
+// (seen, when given, collects [value, index] of every move the person weighed: Simba's "thoughts" on the board)
+export function humanChoice(n, score, caps, checks, mates, p, rng = Math.random, seen = null) {
+  if (mates.length && rng() < p.mate) { seen?.push([1e9, mates[0]]); return mates[0]; }
   if (p.careless && rng() < p.careless) {
     // below the ratings in the data (a very young beginner): now and then a move made almost without looking,
     // only its immediate gain counted, as the old beginner level played every move
     const s1 = score(1); let best = -1, bestV = -Infinity;
-    for (let i = 0; i < n; i++) { if (mates.includes(i) && n > mates.length) continue; const v = s1[i] + (rng() * 2 - 1) * 260; if (v > bestV) { bestV = v; best = i; } }
+    for (let i = 0; i < n; i++) { if (mates.includes(i) && n > mates.length) continue; const v = s1[i] + (rng() * 2 - 1) * 260; seen?.push([v, i]); if (v > bestV) { bestV = v; best = i; } }
     return best;
   }
   const k = pick(rng, p.w1, p.w3), sk = score(k);
@@ -23,6 +24,7 @@ export function humanChoice(n, score, caps, checks, mates, p, rng = Math.random)
     if (mates.includes(i) && n > mates.length) continue;
     if (!checks[i] && rng() > (caps[i] ? p.cap : p.focus)) continue;
     const v = sk[i] + gauss(rng) * p.sigma;
+    seen?.push([v, i]);
     if (v > bestV) { bestV = v; best = i; }
   }
   return best >= 0 ? best : Math.floor(rng() * n);

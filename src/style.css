@@ -1576,3 +1576,14 @@ html[data-holiday=hanukkah] #board-host .board{outline:2px solid rgba(255,211,10
 .own-card .ctl{justify-self:start}
 .own-list h4{margin:.9rem 0 .35rem;font-family:var(--display);text-transform:uppercase;letter-spacing:.05em;font-size:.9rem;color:#ffb35c}
 .hw-item.own .hw-date b{color:#ffb35c}
+/* v152: Simba's thoughts, faint arrows of the moves he compared before playing */
+.arrow-layer g.faint{opacity:.55;transition:opacity .25s}
+.arrow-layer g.faint .arrow-line{stroke-width:14px;stroke-dasharray:2 30;stroke-dashoffset:0}
+.arrow-layer g.faint path:first-child{stroke-width:26px;opacity:.12}
+.arrow-layer g.faint.gone{opacity:0}
+@media (prefers-reduced-motion:no-preference){.arrow-layer g.faint{animation:thought .9s ease-out both}}
+@keyframes thought{from{opacity:0}to{opacity:.55}}
+.rv-moment.slip b{color:#ff8f70}
+.rv-moment.slip.punished b{color:#3dff9a}
+/* v152: a draw, the kings bow and gold rings pulse under them */
+.draw-ring{position:absolute;width:12.5%;height:12.5%;border-radius:50%;pointer-events:none;box-shadow:0 0 0 .5cqw rgba(255,210,122,.9),0 0 3cqw rgba(255,176,46,.65),inset 0 0 2cqw rgba(255,210,122,.45)}

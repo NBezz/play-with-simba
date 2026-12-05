@@ -406,7 +406,7 @@ export class Board {
     }
   }
   // Draw a glowing arrow from one square to another (used to show a grandmaster's move).
-  arrow(from, to, {draw = true, keep = false, colour = null} = {}) {
+  arrow(from, to, {draw = true, keep = false, colour = null, faint = false} = {}) {
     if (!keep) this.clearArrows();
     const c = sq => { const [x, y] = this.xy(sq); return [x * 100 + 50, y * 100 + 50]; };
     const [x1, y1] = c(from), [x2, y2] = c(to);
@@ -420,6 +420,8 @@ export class Board {
     const tip = [[x2, y2], [x2 - Math.cos(last - .5) * 48, y2 - Math.sin(last - .5) * 48], [x2 - Math.cos(last + .5) * 48, y2 - Math.sin(last + .5) * 48]];
     const ns = 'http://www.w3.org/2000/svg';
     const g = document.createElementNS(ns, 'g');
+    if (faint) g.setAttribute('class', 'faint');
+    g.dataset.move = from + to;
     const glow = colour || '#ff3d8b';
     g.innerHTML = `<path d="${d}" fill="none" stroke="${glow}" stroke-width="44" stroke-linecap="round" stroke-linejoin="round" opacity=".22"/><path class="arrow-line" d="${d}" fill="none" stroke="${colour || 'url(#arrow-grad)'}" stroke-width="22" stroke-linecap="round" stroke-linejoin="round" opacity=".9"/><polygon class="arrow-tip" points="${tip.map(p => p.join(',')).join(' ')}" fill="${glow}" opacity=".95"/>`;
     this.arrows.append(g);
@@ -447,6 +449,23 @@ export class Board {
       const f = sq.charCodeAt(0), r = +sq[1] + (p.color === 'w' ? 1 : -1);
       for (const df of [-1, 1]) { const t = String.fromCharCode(f + df) + r; this.cells.get(t)?.setAttribute('data-threat', ''); }
     }
+  }
+  // a draw: the two kings bow toward each other, a gold ring pulses under each, and ½ stamps the board
+  drawFx() {
+    if (reduced() || this.silent) return;
+    const kings = [...this.els].filter(([, el]) => el.dataset.code[1] === 'k');
+    if (kings.length !== 2) return;
+    const [[sa, ea], [sb, eb]] = kings, dx = FILES.indexOf(sb[0]) - FILES.indexOf(sa[0]);
+    for (const [sq, el, dir] of [[sa, ea, Math.sign(dx) || 1], [sb, eb, -(Math.sign(dx) || 1)]]) {
+      const base = this.tf(sq);
+      this.run(el, [{transform: base}, {transform: base + ` rotate(${dir * 14}deg)`, offset: .3}, {transform: base + ` rotate(${dir * -4}deg)`, offset: .55}, {transform: base + ` rotate(${dir * 10}deg)`, offset: .75}, {transform: base}], {duration: 1300, delay: 250, easing: 'ease-in-out'});
+      const ring = document.createElement('i'); ring.className = 'draw-ring';
+      const [x, y] = this.xy(sq); ring.style.left = (x * 12.5) + '%'; ring.style.top = (y * 12.5) + '%';
+      this.fx.append(ring);
+      ring.animate([{transform: 'scale(.4)', opacity: 0}, {transform: 'scale(1.05)', opacity: 1, offset: .35}, {transform: 'scale(1.5)', opacity: 0}], {duration: 1400, delay: 200, iterations: 2}).finished.catch(() => {}).finally(() => ring.remove());
+    }
+    setTimeout(() => this.stamp('½', null, true), 500);
+    setTimeout(() => sound.play('castle'), 450);
   }
   // checkmate: the board leans in toward the mated king and the mating move plays once more, slowly
   mateReplay(from, to) {

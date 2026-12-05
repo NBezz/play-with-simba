@@ -39,6 +39,37 @@ async def main():
         lst = await pg.inner_text('.own-list')
         check('Listed under "From my games"', 'из моих партий' in lst.lower() and '0/1' in lst, lst)
         await pg.screenshot(path='shots/v152-own.png')
+        # Simba's slips in the review: 2...Qg5?? and the player takes the queen
+        await pg.goto(BASE + '/ru-play-with-simba#play'); await pg.wait_for_timeout(500)
+        await pg.click('label.choice:has(input[value=w])'); await pg.click('text=Начать партию'); await pg.wait_for_timeout(1000)
+        await pg.evaluate("window.__simba.controller.testPosition('rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1','w')"); await pg.wait_for_timeout(300)
+        await pg.evaluate("(() => { const c = window.__simba.controller.chess; for (const m of ['e4', 'e5', 'Nf3', 'Qg5', 'Nxg5', 'Nc6']) c.move(m); window.__simba.openReview(window.__simba.controller); })()")
+        await pg.wait_for_selector('.slips', timeout=40000)
+        sl = await pg.inner_text('.slips')
+        check("Review lists Simba's slip and that it was punished", 'Qg5' in sl and 'Ты воспользовался' in sl and '3.Nxg5' in sl, sl)
+        # Simba's thoughts: faint arrows of the moves he compared, before his move
+        await pg.goto(BASE + '/ru-play-with-simba#play'); await pg.wait_for_timeout(500)
+        check('Thoughts setting on by default', await pg.is_checked('input[name=thoughts]'))
+        await pg.click('label.choice:has(input[value=w])'); await pg.click('label.choice:has(input[value=club])'); await pg.click('text=Начать партию'); await pg.wait_for_timeout(1000)
+        await pg.evaluate("window.__simba.controller.testPosition('r1bqkb1r/pppp1ppp/2n2n2/4p3/2B1P3/5N2/PPPP1PPP/RNBQK2R w KQkq - 4 4','w')"); await pg.wait_for_timeout(500)
+        await pg.click('#board-host .square[data-square="b1"]'); await pg.click('#board-host .square[data-square="c3"]')
+        seen = 0
+        for _ in range(40):
+            seen = max(seen, await pg.evaluate("document.querySelectorAll('.arrow-layer g.faint').length"))
+            if seen >= 2: break
+            await pg.wait_for_timeout(100)
+        check('Faint arrows of the compared moves appear', seen >= 2, seen)
+        await pg.screenshot(path='shots/v152-thoughts.png')
+        await pg.wait_for_function("() => window.__simba.controller.chess.turn() === 'w'", timeout=15000)
+        await pg.wait_for_timeout(400)
+        check('They are gone once Simba has moved', await pg.evaluate("document.querySelectorAll('.arrow-layer g.faint').length") == 0)
+        # a draw: stalemate by the player's own move, the kings bow and ½ stamps the board
+        await pg.evaluate("window.__simba.controller.testPosition('k7/8/1Q6/8/8/8/8/7K w - - 0 1','w')"); await pg.wait_for_timeout(500)
+        await pg.click('#board-host .square[data-square="h1"]'); await pg.click('#board-host .square[data-square="g1"]')
+        await pg.wait_for_timeout(900)
+        fx = await pg.evaluate("({rings: document.querySelectorAll('.draw-ring').length, stamp: [...document.querySelectorAll('.stamp')].map(s => s.textContent).join(',')})")
+        check('Stalemate: gold rings under both kings and the ½ stamp', fx['rings'] == 2 and '½' in fx['stamp'], fx)
+        await pg.screenshot(path='shots/v152-draw.png')
         # the threat map is off when unticked
         await pg.goto(BASE + '/ru-play-with-simba#play'); await pg.wait_for_timeout(500)
         await pg.uncheck('input[name=threats]'); await pg.click('text=Начать партию'); await pg.wait_for_timeout(1000)

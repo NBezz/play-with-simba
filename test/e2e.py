@@ -127,8 +127,12 @@ async def main():
         await pg.click('label.choice:has(input[value=w])'); await pg.click('label.choice:has(input[value=expert])')
         await pg.click('text=Начать партию')
         await click_sq(pg, 'e2'); await click_sq(pg, 'e4')
-        await pg.wait_for_timeout(800)
-        thinking = await pg.evaluate("document.querySelector('#simba-app').hasAttribute('data-thinking')")
+        # (polled, not a fixed wait: on a slow machine a fixed wait can outlast Simba's thinking)
+        try:
+            await pg.wait_for_function("() => document.querySelector('#simba-app').hasAttribute('data-thinking')", timeout=3000)
+            thinking = True
+        except Exception:
+            thinking = False
         # board still responds: the page can be clicked and controls react while the engine searches
         t0 = await pg.evaluate('performance.now()')
         await click_sq(pg, 'd2')
@@ -236,6 +240,8 @@ async def main():
         await pg.evaluate("document.querySelector('.story-track').scrollBy({left: 330, behavior: 'instant'})"); await pg.wait_for_timeout(500)
         c = await pg.inner_text('.story-count')
         check('Carousel follows a swipe', c.startswith('История 4'), c)
+        # back to the first card at once (a smooth scroll stalls on a machine without a graphics card)
+        await pg.evaluate("(() => { const t = document.querySelector('.story-track'); t.style.scrollBehavior = 'auto'; document.querySelector('#story-sarana').scrollIntoView({block: 'nearest', inline: 'start', behavior: 'instant'}); })()"); await pg.wait_for_timeout(400)
         await pg.click('#story-sarana button'); await pg.wait_for_timeout(500)
         check('Card action opens the position', await pg.evaluate('location.hash') == '#position-1')
         imgs = await pg.evaluate("[...document.querySelectorAll('.story img')].map(i=>i.loading)")

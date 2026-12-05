@@ -696,6 +696,29 @@ function openReview(game) {
       h('small', {text: t('reviewLoss', {p: (Math.min(m.loss, 900) / 100).toFixed(1)})})))));
     if (!top.length) list.previousElementSibling.hidden = true;
     progress.replaceChildren();
+    // Simba's own slips (he plays like a person now): did the player punish them?
+    const slips = [];
+    for (let k = 0; k + 1 < moves.length; k++) {
+      if (moves[k].color === colour || evals[k] === null || evals[k + 1] === null) continue;
+      const before = -forPlayer(evals[k]), after = -forPlayer(evals[k + 1]);
+      if (before - after < 300 || before < -900) continue;
+      const punished = evals[k + 2] !== null && forPlayer(evals[k + 2]) >= forPlayer(evals[k + 1]) - 120;
+      slips.push({k, punished, loss: before - after});
+    }
+    if (slips.length) {
+      const no = j => moveNo(j) + (moves[j].color === 'b' ? '…' : '.');
+      list.after(h('section', {class: 'slips'}, h('h3', {class: 'review-key', text: t('slipsTitle')}),
+        h('ol', {class: 'review-moments'}, ...slips.sort((a, b) => b.loss - a.loss).slice(0, 3).sort((a, b) => a.k - b.k).map(sl => h('li', {}, h('button', {type: 'button', class: 'rv-moment slip' + (sl.punished ? ' punished' : ''), 'data-k': sl.k + 1, onclick: () => {
+          stopPlay(); show(sl.k + 1);
+          const b = best[sl.k + 1], mine = moves[sl.k + 1];
+          if (!sl.punished && mine) board.arrow(mine.from, mine.to, {colour: '#ff4d4d'});
+          if (b) { board.arrow(b.slice(0, 2), b.slice(2, 4), {colour: '#3dff9a', keep: true}); if (!sl.punished) board.ghost(b.slice(0, 2), b.slice(2, 4)); }
+        }},
+          h('b', {text: t(sl.punished ? 'slipPunished' : 'slipMissed')}),
+          h('span', {text: t('slipLine', {n: no(sl.k), san: iso(moves[sl.k].san)}) + ' ' + (sl.punished
+            ? t('slipYou', {move: iso(no(sl.k + 1) + moves[sl.k + 1].san)})
+            : best[sl.k + 1] ? t('slipBest', {move: iso(no(sl.k + 1) + sanOf(fens[sl.k + 1], best[sl.k + 1]))}) : '')})))))));
+    }
     // the player's own mistakes become puzzles (a set in the diary, solved like the coach's homework)
     const own = ownPositions(moments, fens, best, evals, forPlayer);
     if (own.length) {
@@ -754,7 +777,7 @@ class PlayController {
     const form = h('form', {class: 'setup', onsubmit: e => {
       e.preventDefault();
       const data = new FormData(form);
-      this.settings = {colour: data.get('colour'), level: data.get('level'), gmElo: data.get('gmElo') || 'max', adaptive: data.get('adaptive') === 'on', threats: data.get('threats') === 'on'};
+      this.settings = {colour: data.get('colour'), level: data.get('level'), gmElo: data.get('gmElo') || 'max', adaptive: data.get('adaptive') === 'on', threats: data.get('threats') === 'on', thoughts: data.get('thoughts') === 'on'};
       try { sessionStorage.setItem('simba-settings', JSON.stringify(this.settings)); } catch {}
       this.start();
     }},
@@ -777,7 +800,9 @@ class PlayController {
         h('label', {class: 'adapt'}, h('input', {type: 'checkbox', name: 'adaptive', checked: this.settings.adaptive !== false}),
           h('span', {}, h('strong', {text: t('adaptive')}), h('small', {text: t('adaptiveSub')}))),
         h('label', {class: 'adapt threat-opt'}, h('input', {type: 'checkbox', name: 'threats', checked: this.settings.threats !== false}),
-          h('span', {}, h('strong', {}, h('i', {class: 'alert-key danger', 'aria-hidden': 'true'}), h('i', {class: 'alert-key free', 'aria-hidden': 'true'}), t('threatMap')), h('small', {text: t('threatMapSub')})))),
+          h('span', {}, h('strong', {}, h('i', {class: 'alert-key danger', 'aria-hidden': 'true'}), h('i', {class: 'alert-key free', 'aria-hidden': 'true'}), t('threatMap')), h('small', {text: t('threatMapSub')}))),
+        h('label', {class: 'adapt'}, h('input', {type: 'checkbox', name: 'thoughts', checked: this.settings.thoughts !== false}),
+          h('span', {}, h('strong', {text: t('thoughts')}), h('small', {text: t('thoughtsSub')})))),
       h('button', {type: 'submit', class: 'primary big', text: t('start')}));
     form.addEventListener('change', () => {
       const c = new FormData(form).get('colour');
@@ -943,6 +968,17 @@ class PlayController {
     const wait = 450 - (performance.now() - started);
     if (wait > 0) await new Promise(r => setTimeout(r, wait));
     if (token !== this.token) return;
+    // Simba's thoughts (beginner and club): the moves he weighed appear faintly, then the chosen one stays
+    if (this.settings.thoughts !== false && reply.thoughts?.length > 1 && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      board.clearArrows();
+      reply.thoughts.forEach((u, k) => board.arrow(u.slice(0, 2), u.slice(2, 4), {keep: true, faint: true, draw: false, colour: k ? '#9fb6ff' : '#ffa13d'}));
+      await new Promise(r => setTimeout(r, 900));
+      if (token !== this.token) return;
+      for (const g of document.querySelectorAll('.arrow-layer g.faint')) if (g.dataset.move !== reply.thoughts[0].slice(0, 4)) g.classList.add('gone');
+      await new Promise(r => setTimeout(r, 260));
+      if (token !== this.token) return;
+      board.clearArrows();
+    }
     const uci = reply.move;
     let move;
     try { move = this.chess.move({from: uci.slice(0, 2), to: uci.slice(2, 4), promotion: uci[4]}); }
@@ -1016,7 +1052,8 @@ class PlayController {
     // the mating move plays again, slowly, while the board leans in toward the king
     if (c.isCheckmate() && !matchMedia('(prefers-reduced-motion: reduce)').matches) { const lm = c.history({verbose: true}).at(-1); board.mateReplay(lm.from, lm.to); }
     if (mood === 'simbaWins') $('#board-host').classList.add('wasted');
-    setTimeout(() => { if (this.over) showResult(mood, result, gain); }, c.isCheckmate() && !matchMedia('(prefers-reduced-motion: reduce)').matches ? 1900 : 450);
+    if (mood === 'draw') { board.drawFx(); catPop('shake'); }
+    setTimeout(() => { if (this.over) showResult(mood, result, gain); }, c.isCheckmate() && !matchMedia('(prefers-reduced-motion: reduce)').matches ? 1900 : mood === 'draw' && !matchMedia('(prefers-reduced-motion: reduce)').matches ? 1500 : 450);
     showNextSteps({again: () => this.start()});
     if (c.history().length) panel.prepend(h('button', {type: 'button', class: 'ctl review-open wide', onclick: () => transit(() => openReview(this))}, ic('chart'), h('span', {text: t('reviewBtn')})));
     return true;

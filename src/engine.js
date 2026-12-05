@@ -895,11 +895,14 @@ export class Searcher {
       seen[1] = raw1.map(clip);
       const caps = moves.map(m => (m >> 17) & 1);
       const checks = moves.map(m => { pos.make(m); const c = pos.inCheck() ? 1 : 0; pos.unmake(); return c; });
-      const i = humanChoice(moves.length, score, caps, checks, mates, p, random);
+      const weighed = [];
+      const i = humanChoice(moves.length, score, caps, checks, mates, p, random, weighed);
+      // what Simba weighed: the chosen move first, then the two that came closest
+      const thoughts = [i, ...weighed.sort((a, b) => b[0] - a[0]).map(x => x[1]).filter(j => j !== i)].slice(0, 3).map(j => Position.uci(moves[j]));
       // the evaluation Simba reports (adaptive level, evaluation bar): its best move seen two plies deep, no mate stamp
       // unless Simba plays the mate
       const report = mates.includes(i) ? MATE - 1 : Math.max(...score(2).filter((v, j) => !mates.includes(j) || mates.length === moves.length));
-      return {move: Position.uci(moves[i]), depth: 3, nodes: this.nodes, score: report, human: settings.human};
+      return {move: Position.uci(moves[i]), depth: 3, nodes: this.nodes, score: report, human: settings.human, thoughts};
     }
 
     if (settings.noise) {
