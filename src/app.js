@@ -58,6 +58,7 @@ import {simbaSVG} from './mascot.js';
 import './fonts.css';
 import {rating, streak, tweakFor, levelElo, today, pickDaily} from './skill.js';
 import {alertsFor} from './alerts.js';
+import {LESSONS, TASK as LEARN_TASK, WRONG as LEARN_WRONG, goFen, taskKey as learnTaskKey, starsFor, judge as learnJudge, answers as learnAnswers, battleMove, battleResult} from './learn.js';
 import bdWeek from './art/badge-week.webp?url';
 import {T, pick, prefix, PUZZLES, PLAYERS, STORIES, VOICE, DONATE, LANGS, OPENINGS, ARCHIVE_NAMES} from './content.js';
 
@@ -220,7 +221,7 @@ function setModeNow(mode, {push = true, puzzle, game} = {}) {
   app.dataset.mode = mode;
   $('#next-steps').hidden = true;
   hideHud(); clearResult();
-  for (const b of document.querySelectorAll('[data-mode-tab]')) b.setAttribute('aria-current', b.dataset.modeTab === (['mate', 'hw', 'coach'].includes(mode) ? 'daily' : mode) ? 'page' : 'false');
+  for (const b of document.querySelectorAll('[data-mode-tab]')) b.setAttribute('aria-current', b.dataset.modeTab === (['mate', 'hw', 'coach', 'learn'].includes(mode) ? 'daily' : mode) ? 'page' : 'false');
   if (mode === 'home') {
     panel.replaceChildren(); head.replaceChildren();
     if (push) history.pushState(null, '', location.pathname + location.search);
@@ -233,7 +234,8 @@ function setModeNow(mode, {push = true, puzzle, game} = {}) {
   if (mode === 'mate') controller = new MateController(puzzle);
   if (mode === 'hw') controller = new HomeworkController(puzzle);
   if (mode === 'coach') controller = new CoachController();
-  const hash = mode === 'hw' ? controller.hash() : mode === 'coach' ? '#coach' : mode === 'play' ? '#play' : mode === 'daily' ? '#daily' : mode === 'mate' ? '#mate-' + (puzzle || 'q') : mode === 'games' ? (game ? '#game-' + game.id + (game.ply ? '-' + game.ply : '') : '#games') : '#position-' + ((puzzle ?? 0) + 1);
+  if (mode === 'learn') controller = new LearnController(puzzle);
+  const hash = mode === 'hw' || mode === 'learn' ? controller.hash() : mode === 'coach' ? '#coach' : mode === 'play' ? '#play' : mode === 'daily' ? '#daily' : mode === 'mate' ? '#mate-' + (puzzle || 'q') : mode === 'games' ? (game ? '#game-' + game.id + (game.ply ? '-' + game.ply : '') : '#games') : '#position-' + ((puzzle ?? 0) + 1);
   if (push && location.hash !== hash) history.pushState(null, '', hash);
   if (push) $('.mode-tabs').scrollIntoView({block: 'start', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth'});
 }
@@ -248,6 +250,8 @@ function fromHash() {
   const hl = /^#hw=([A-Za-z0-9_-]+)$/.exec(location.hash);
   if (hl) return setMode('hw', {push: false, puzzle: 'link:' + hl[1]});
   if (location.hash === '#coach') return setMode('coach', {push: false});
+  const ln = /^#learn(?:-([a-z]+))?$/.exec(location.hash);
+  if (ln) return setMode('learn', {push: false, puzzle: ln[1] || null});
   const sy = /^#sync=([zj][A-Za-z0-9_-]+)$/.exec(location.hash);
   if (sy) { history.replaceState(null, '', location.pathname); syncDialog(sy[1]); return setMode('hw', {push: false}); }
   // the pupil's summary for the coach: shown over the coach's own page, nothing is stored
@@ -1582,7 +1586,7 @@ function coachReportData() {
   return {v: 1, k: 'report', d: today(), r: r.r, rd: Math.round(r.rd), n: r.n,
     w: week, g: {w: games.filter(g => g.res === 'w').length, d: games.filter(g => g.res === 'd').length, l: games.filter(g => g.res === 'l').length},
     e: {games: reviewed.length, hung: reviewed.reduce((a, g) => a + (g.hung || 0), 0), missed: reviewed.reduce((a, g) => a + (g.missed || 0), 0), b: reviewed.reduce((a, g) => a + (g.b || 0), 0)},
-    hw: sets, own: [own.length, ownSolved, own.reduce((a, x) => a + x.positions.length, 0)], rep: repeatStore.due().length, s: [st.streak || 0, st.best || 0]};
+    hw: sets, own: [own.length, ownSolved, own.reduce((a, x) => a + x.positions.length, 0)], rep: repeatStore.due().length, s: [st.streak || 0, st.best || 0], c: [learnStore.done(), LESSONS.length]};
 }
 async function coachReportPanel() {
   const url = location.origin + location.pathname + '#report=' + await packLink(coachReportData());
@@ -1608,6 +1612,7 @@ function showReport(x) {
       row(t('reportErrors'), num(x.e?.games) ? t('reportErrorsV', {n: num(x.e.games), hung: num(x.e.hung), missed: num(x.e.missed)}) : t('reportNoReview')),
       row(t('reportOwn'), t('reportOwnV', {sets: num(x.own?.[0]), s: num(x.own?.[1]), n: num(x.own?.[2])})),
       row(t('reportRepeat'), String(num(x.rep))),
+      Array.isArray(x.c) ? row(t('modeLearn'), t('learnProgress', {s: num(x.c[0]), n: num(x.c[1])})) : '',
       row(t('reportStreak'), t('reportStreakV', {s: num(x.s?.[0]), b: num(x.s?.[1])})))),
     sets.length ? h('h3', {text: t('hwTitle')}) : '', sets.length ? h('ul', {class: 'report-sets'}, ...sets) : '',
     h('p', {class: 'fine', text: t('reportNote')}),
@@ -1639,14 +1644,14 @@ const solvedCount = () => {
   for (const rec of Object.values(hwStore.all())) for (const v of Object.values(rec?.r || {})) { if (v === 's' || v === 'm') s++; if (v === 's') c++; }
   return {s, c};
 };
-function diploma(n) {
+function diploma(n, forWhat) {
   return h('section', {class: 'hw-diploma', dir: lang === 'he' ? 'rtl' : 'ltr', lang},
     h('img', {class: 'dip-cat', src: POSE('trophy'), alt: '', width: 232, height: 440}),
     h('p', {class: 'dip-club', text: t('club')}),
     h('h1', {text: t('dipTitle')}),
     h('p', {text: t('dipTo')}),
     h('p', {class: 'dip-name', 'aria-hidden': 'true', text: ' '}),
-    h('p', {class: 'dip-for', text: t('dipFor', {n})}),
+    h('p', {class: 'dip-for', text: forWhat || t('dipFor', {n})}),
     h('div', {class: 'dip-sign'}, h('span', {text: t('dipDate') + ': ' + longDate(today())}), h('span', {text: t('dipCoach') + ' ____________'})));
 }
 class HomeworkController {
@@ -1964,6 +1969,157 @@ class HomeworkController {
   }
 }
 
+// ---------- the course "From zero": lessons with mini-games for children who do not know the moves yet ----------
+const learnStore = {
+  all() { try { const a = JSON.parse(localStorage.getItem('simba-learn') || '{}'); return a && typeof a === 'object' && !Array.isArray(a) ? a : {}; } catch { return {}; } },
+  stars(id) { const a = this.all()[id]; return Array.isArray(a) ? a : []; },
+  set(id, i, n) { const a = this.all(), row = Array.isArray(a[id]) ? a[id] : []; row[i] = Math.max(row[i] || 0, n); for (let k = 0; k < row.length; k++) row[k] ||= 0; a[id] = row; try { localStorage.setItem('simba-learn', JSON.stringify(a)); } catch {} },
+  lessonDone(L) { const s = this.stars(L.id); return L.steps.every((_, k) => s[k] > 0); },
+  done() { return LESSONS.filter(L => this.lessonDone(L)).length; }
+};
+const learnEntry = () => {
+  const n = learnStore.done();
+  return h('section', {class: 'hw-entry learn-entry'}, h('h3', {text: t('modeLearn')}), h('p', {text: t('modeLearnSub')}),
+    h('p', {class: 'fine', text: t('learnProgress', {s: n, n: LESSONS.length})}),
+    h('button', {type: 'button', class: 'ctl strong', onclick: () => setMode('learn')}, ic('book'), t(Object.keys(learnStore.all()).length ? 'learnContinue' : 'learnStart')));
+};
+class LearnController {
+  constructor(which) {
+    let l = LESSONS.findIndex(L => L.id === which);
+    if (l < 0) { l = LESSONS.findIndex(L => !learnStore.lessonDone(L)); if (l < 0) l = 0; }
+    this.open(l, null, false);
+  }
+  destroy() { this.token = (this.token || 0) + 1; clearTimeout(this.timer); board.clearArrows(); board.clearMarks(); board.autoQueen = false; }
+  hash() { return '#learn-' + LESSONS[this.l].id; }
+  open(l, i = null, address = true) {
+    this.destroy();
+    const L = LESSONS[l], got = learnStore.stars(L.id);
+    if (i === null) { i = L.steps.findIndex((_, k) => !got[k]); if (i < 0) i = 0; }
+    const step = L.steps[i];
+    this.l = l; this.i = i; this.L = L; this.step = step;
+    this.moves = 0; this.mistakes = 0; this.done = false; this.busy = false;
+    if (address && location.hash !== this.hash()) history.replaceState(null, '', this.hash());
+    this.chess = step.k === 'q' ? new Chess(step.fen) : new Chess(goFen(step.fen), {skipValidation: true});
+    this.left = new Set(step.stars || []);
+    board.autoQueen = step.k === 'battle';
+    app.dataset.phase = 'puzzle';
+    board.set({chess: this.chess, orientation: 'w', interactive: true, mover: 'w', last: null});
+    for (const sq of this.left) board.mark(sq, 'star');
+    this.counter = h('span', {class: 'mate-count'});
+    head.replaceChildren(
+      h('p', {class: 'kicker', text: t('learnKicker', {i: l + 1, n: LESSONS.length, title: pick(L.title, lang)})}),
+      h('h2', {class: 'question', text: pick(LEARN_TASK[learnTaskKey(L, step)], lang)}),
+      h('p', {class: 'meta'}, t('learnStep', {i: i + 1, n: L.steps.length}), step.k === 'go' ? ' · ' : '', this.counter));
+    this.feedback = h('div', {class: 'feedback', role: 'status'}, h('p', {class: 'theme-what', text: pick(L.rule, lang)}));
+    this.actions = h('div', {class: 'puzzle-actions'});
+    const wide = matchMedia('(min-width: 900px)').matches;
+    panel.replaceChildren(wide ? this.feedback : '', this.card(), this.menu());
+    $('#board-controls').replaceChildren(...[this.actions, wide ? null : this.feedback].filter(Boolean));
+    this.render();
+  }
+  render() {
+    if (this.step.k === 'go') this.counter.textContent = t('learnMoves', {n: this.moves, par: this.step.par});
+    const last = this.i === this.L.steps.length - 1, end = last && this.l === LESSONS.length - 1;
+    this.actions.replaceChildren(...[
+      !this.done && this.step.k === 'q' ? h('button', {type: 'button', class: 'ctl', onclick: () => this.hint()}, ic('hint'), t('hint')) : null,
+      h('button', {type: 'button', class: 'ctl' + (this.lost ? ' strong' : ''), onclick: () => this.open(this.l, this.i)}, ic('retry'), t('learnAgain')),
+      this.done && !this.lost ? (end
+        ? h('button', {type: 'button', class: 'ctl strong', onclick: () => setMode('play')}, t('learnPlay'), ic('next'))
+        : h('button', {type: 'button', class: 'ctl strong', onclick: () => last ? this.open(this.l + 1, 0) : this.open(this.l, this.i + 1)}, t(last ? 'learnNextLesson' : 'learnNext'), ic('next'))) : null].filter(Boolean));
+    this.lost = false;
+  }
+  card() {
+    const got = learnStore.stars(this.L.id);
+    return h('section', {class: 'hw-set learn-card'}, h('h3', {text: pick(this.L.title, lang)}),
+      h('div', {class: 'hw-dots'}, ...this.L.steps.map((_, k) => h('button', {type: 'button', class: 'hw-dot ' + (got[k] ? 's' : 'open') + (k === this.i ? ' current' : ''),
+        'aria-label': t('learnStep', {i: k + 1, n: this.L.steps.length}), 'aria-current': k === this.i ? 'step' : 'false', onclick: () => this.open(this.l, k)}, String(k + 1)))),
+      h('p', {class: 'learn-stars', 'aria-label': t('learnStars', {s: got.reduce((a, b) => a + (b || 0), 0), n: this.L.steps.length * 3}), text: this.L.steps.map((_, k) => '★'.repeat(got[k] || 0) + '☆'.repeat(3 - (got[k] || 0))).join('  ')}));
+  }
+  menu() {
+    const all = learnStore.done() === LESSONS.length;
+    return h('section', {class: 'theme-train learn-menu'}, h('h3', {text: t('modeLearn')}), h('p', {class: 'fine', text: t('learnProgress', {s: learnStore.done(), n: LESSONS.length})}),
+      h('div', {class: 'theme-grid'}, ...LESSONS.map((L, k) => {
+        const got = learnStore.stars(L.id), sum = got.reduce((a, b) => a + (b || 0), 0);
+        const b = h('button', {type: 'button', class: 'theme-btn' + (k === this.l ? ' current' : '') + (learnStore.lessonDone(L) ? ' done' : ''), onclick: () => this.open(k)},
+          h('span', {class: 'theme-pc'}), h('span', {}, h('strong', {text: (k + 1) + '. ' + pick(L.title, lang)}), h('small', {class: 'mate-stars', text: '★ ' + sum + '/' + L.steps.length * 3})),
+          h('i', {class: 'theme-bar', style: `--p:${got.filter(Boolean).length / L.steps.length}`}));
+        b.querySelector('.theme-pc').innerHTML = pieceSVG(L.piece, 'mini');
+        return b;
+      })),
+      all ? h('button', {type: 'button', class: 'ctl', onclick: () => printOut(diploma(0, t('dipForCourse')))}, ic('medal'), t('learnDiploma')) : '',
+      h('button', {type: 'button', class: 'text-link back-daily', onclick: () => setMode('daily')}, t('dailyBack')));
+  }
+  say(cls, text) { this.feedback.replaceChildren(h('p', {class: cls, text})); this.feedback.scrollIntoView({block: 'nearest', behavior: 'smooth'}); }
+  hint() {
+    const m = learnAnswers(this.step)[0];
+    if (!m || this.done) return;
+    this.mistakes++; catPop('idea'); board.mark(m.from, 'hint');
+  }
+  async onMove({from, to, promotion}) {
+    if (this.done || this.busy) return;
+    const step = this.step, token = this.token, live = () => controller === this && token === this.token;
+    let m; try { m = this.chess.move({from, to, promotion: promotion || (step.k === 'battle' ? 'q' : undefined)}); } catch { return; }
+    board.clearArrows();
+    if (step.k === 'go') {
+      this.moves++;
+      // only the pupil's side ever moves here
+      this.chess.load(goFen(m.after), {skipValidation: true});
+      if (this.left.delete(to)) { board.mark(to, null); sound.play('right'); }
+      await board.set({last: {from, to}});
+      if (!live()) return;
+      if (!this.left.size && !/[a-z]/.test(this.chess.fen().split(' ')[0])) return this.finish(starsFor(this.moves, step.par));
+      if (!this.chess.moves().length) { this.say('wrong', t('learnStuck')); this.lost = true; this.done = true; }
+      return this.render();
+    }
+    this.busy = true; board.clearMarks();
+    if (step.k === 'q') {
+      await board.set({last: {from, to}, interactive: false});
+      if (!live()) return;
+      const bad = learnJudge(step, this.chess, m);
+      if (!bad) return this.finish(this.mistakes ? (this.mistakes > 1 ? 1 : 2) : 3);
+      this.mistakes++; sound.play('wrong');
+      this.say('wrong', pick(LEARN_WRONG[bad], lang));
+      this.timer = setTimeout(() => { this.chess.undo(); board.set({last: null, interactive: true}); this.busy = false; }, 1700);
+      return;
+    }
+    // the pawn battle
+    await board.set({last: {from, to}, interactive: false});
+    if (!live()) return;
+    let res = battleResult(this.chess, m);
+    if (!res) {
+      await pause(450);
+      if (!live()) return;
+      const r = this.chess.move(battleMove(this.chess.fen(), Math.random, step.depth || 3));
+      await board.set({last: {from: r.from, to: r.to}, interactive: true});
+      if (!live()) return;
+      res = battleResult(this.chess, r);
+    }
+    this.busy = false;
+    if (res === 'w') return this.finish(3, t('learnBattleWin'));
+    if (res) { this.done = true; this.lost = true; board.set({interactive: false}); sound.play('draw'); this.say('wrong', t(res === 'b' ? 'learnBattleLose' : 'learnBattleDraw')); this.render(); }
+  }
+  finish(stars, text) {
+    this.done = true; this.busy = false;
+    board.set({interactive: false}); board.clearMarks();
+    const was = learnStore.lessonDone(this.L), allWas = learnStore.done() === LESSONS.length, first = !learnStore.stars(this.L.id)[this.i];
+    learnStore.set(this.L.id, this.i, stars);
+    if (first) { respect.add(5); logStore.day('learn'); }
+    sound.play('win'); catPop('sit');
+    this.feedback.replaceChildren(h('p', {class: 'right'}, h('strong', {text: (text || t('learnGood')) + ' '}), h('span', {class: 'learn-won', 'aria-label': t('learnStars', {s: stars, n: 3}), text: '★'.repeat(stars) + '☆'.repeat(3 - stars)})),
+      stars < 3 && this.step.k === 'go' ? h('p', {class: 'fine', text: t('learnFaster', {par: this.step.par})}) : '');
+    this.feedback.scrollIntoView({block: 'nearest', behavior: 'smooth'});
+    panel.querySelector('.learn-card')?.replaceWith(this.card());
+    panel.querySelector('.learn-menu')?.replaceWith(this.menu());
+    const later = fn => setTimeout(() => { if (controller === this) fn(); }, this.chess.isCheckmate() ? 1300 : 0);
+    if (!was && learnStore.lessonDone(this.L)) {
+      respect.add(20);
+      if (!allWas && learnStore.done() === LESSONS.length) later(() => banner(t('learnAllDone'), t('learnAllSub'), 'passed'));
+      else later(() => banner(t('learnLessonDone'), pick(this.L.title, lang), 'passed'));
+    }
+    this.render();
+  }
+}
+
 // the coach's editor: set up positions, check them with Simba, and make one link with the whole set
 const coachDraft = {
   get() { try { return JSON.parse(localStorage.getItem('simba-coach') || '{}'); } catch { return {}; } },
@@ -2195,7 +2351,7 @@ class DailyController {
       h('p', {class: 'fine', text: t('dailyOpponent')}));
     this.actions = h('div', {class: 'puzzle-actions'});
     const wide = matchMedia('(min-width: 900px)').matches;
-    panel.replaceChildren(wide ? this.feedback : '', this.streakCard(), hwEntry(), this.themeGrid(), this.mateEntry());
+    panel.replaceChildren(wide ? this.feedback : '', this.streakCard(), hwEntry(), learnEntry(), this.themeGrid(), this.mateEntry());
     $('#board-controls').replaceChildren(...[this.actions, wide ? null : this.feedback].filter(Boolean));
     const doneToday = !this.practice && !replay && this.rec.state;
     this.renderActions(doneToday);

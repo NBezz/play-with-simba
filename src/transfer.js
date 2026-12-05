@@ -3,7 +3,7 @@
 // sound settings stay as they are. Nothing in it names the pupil. Merging never loses anything: the better
 // result of the two devices wins, position by position.
 
-export const SYNC_KEYS = ['simba-hw', 'simba-openings', 'simba-themes', 'simba-respect', 'simba-rating', 'simba-mates', 'simba-daily', 'simba-badges', 'simba-own', 'simba-repeat'];
+export const SYNC_KEYS = ['simba-hw', 'simba-openings', 'simba-themes', 'simba-respect', 'simba-rating', 'simba-mates', 'simba-daily', 'simba-badges', 'simba-own', 'simba-repeat', 'simba-learn'];
 const MAX_CODE = 60000;
 const obj = x => (x && typeof x === 'object' && !Array.isArray(x) ? x : null);
 const arr = x => (Array.isArray(x) ? x.filter(v => typeof v === 'string' && v.length < 200) : null);
@@ -57,6 +57,11 @@ export function merge(a = {}, b = {}) {
       if (!rep[k] || it.due < rep[k].due) rep[k] = it;
     }
   d['simba-repeat'] = rep;
+  // the course: the better result of each step
+  const learn = {};
+  for (const src of [obj(a['simba-learn']) || {}, obj(b['simba-learn']) || {}])
+    for (const [k, v] of Object.entries(src)) if (/^[a-z]{1,20}$/.test(k) && Array.isArray(v)) { const row = learn[k] || []; v.slice(0, 12).forEach((x, i) => { row[i] = Math.max(row[i] || 0, Math.min(3, num(x))); }); learn[k] = row; }
+  d['simba-learn'] = learn;
   const themes = {};
   for (const src of [obj(a['simba-themes']) || {}, obj(b['simba-themes']) || {}])
     for (const [k, v] of Object.entries(src)) if (/^\w{1,40}$/.test(k)) themes[k] = union(themes[k], v);

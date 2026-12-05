@@ -761,7 +761,7 @@ export class Board {
       const options = target ? this.targets.filter(m => m.to === target) : [];
       if (options.length) {
         el.dragFrom = el.style.transform;
-        if (options.some(m => m.promotion)) {
+        if (options.some(m => m.promotion) && !this.autoQueen) {
           el.style.transform = this.tf(sq);
           return this.askPromotion(sq, target);
         }
@@ -815,7 +815,7 @@ export class Board {
       const options = this.targets.filter(m => m.to === sq);
       if (options.length) {
         const from = this.selected;
-        if (options.some(m => m.promotion)) return this.askPromotion(from, sq);
+        if (options.some(m => m.promotion) && !this.autoQueen) return this.askPromotion(from, sq);
         this.selected = null; this.targets = [];
         return this.onMove({from, to: sq});
       }
