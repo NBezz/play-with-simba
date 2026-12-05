@@ -516,7 +516,7 @@ html{background-color:#0c0720}
 .board-host{transition:transform .7s cubic-bezier(.3,.8,.2,1);transform-origin:50% 100%}
 .board-host.view-3d{--tilt:24deg;transform:rotateX(var(--tilt)) translateY(-2%);transform-style:preserve-3d;isolation:auto;margin-top:-2%}
 .board-host.view-3d::before{z-index:0}
-.board-host.view-3d .board{transform-style:preserve-3d;overflow:visible;contain:none;container-type:normal;transform:translateZ(1px)}
+.board-host.view-3d .board{transform-style:preserve-3d;overflow:visible;contain:none;container-type:normal}
 .board-host.view-3d .board::after{display:none}
 .board-host.view-3d .piece-layer,.board-host.view-3d .pc,.board-host.view-3d .fx-layer{transform-style:preserve-3d}
 .board-host.view-3d .pc .pc-svg{transform:rotateX(calc(-1 * var(--tilt))) scale(1.08);transform-origin:50% 88%}
