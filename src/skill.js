@@ -5,25 +5,57 @@ const read = (key, fallback) => { try { return {...fallback, ...JSON.parse(local
 const write = (key, value) => { try { localStorage.setItem(key, JSON.stringify(value)); } catch {} };
 
 // Approximate playing strength of each Simba level, measured on the same scale as Lichess puzzle ratings.
-export const LEVEL_ELO = {novice: 650, club: 1150, expert: 1550, master: 1850, gm1800: 1800, gm2200: 2200, gm2400: 2400, gmmax: 2900};
+// Beginner and club (version 152): they play like Lichess rapid players of about 700 and 1200 (src/human.js),
+// and in 30 games each against Stockfish 19 limited to 1320 they scored 5% and 32%, that is about 810 and 1190;
+// the values below sit between the two measures.
+export const LEVEL_ELO = {novice: 750, club: 1200, expert: 1550, master: 1850, gm1800: 1800, gm2200: 2200, gm2400: 2400, gmmax: 2900};
 export const levelElo = (level, gmElo) => level === 'gm' ? LEVEL_ELO['gm' + (gmElo || 'max')] : LEVEL_ELO[level] ?? 1150;
 
+// Glicko-2 (Glickman 2012): a rating with its uncertainty (rd). A new player's rating moves fast and settles as
+// results come in; a long pause makes it less certain again. Simba's levels and the puzzles are the opponents,
+// with a fixed uncertainty: a level is well known (60), a puzzle's rating less so (puzzles count about half).
+const SCALE = 173.7178, TAU = .5, RD_MIN = 45, RD_MAX = 350;
+const dayNo = d => Math.floor(Date.parse(d + 'T12:00:00Z') / 864e5);
+export function glicko(me, opponent, oppRd, score) {
+  const mu = (me.r - 1500) / SCALE, phi = me.rd / SCALE, sigma = me.vol;
+  const muJ = (opponent - 1500) / SCALE, phiJ = oppRd / SCALE;
+  const g = 1 / Math.sqrt(1 + 3 * phiJ * phiJ / Math.PI ** 2), E = 1 / (1 + Math.exp(-g * (mu - muJ)));
+  const v = 1 / (g * g * E * (1 - E)), delta = v * g * (score - E);
+  // the new volatility, by the Illinois method
+  const a = Math.log(sigma * sigma), f = x => (Math.exp(x) * (delta * delta - phi * phi - v - Math.exp(x))) / (2 * (phi * phi + v + Math.exp(x)) ** 2) - (x - a) / (TAU * TAU);
+  let A = a, B;
+  if (delta * delta > phi * phi + v) B = Math.log(delta * delta - phi * phi - v);
+  else { let k = 1; while (f(a - k * TAU) < 0 && k < 50) k++; B = a - k * TAU; }
+  let fA = f(A), fB = f(B);
+  for (let i = 0; i < 60 && Math.abs(B - A) > 1e-6; i++) { const C = A + (A - B) * fA / (fB - fA), fC = f(C); if (fC * fB <= 0) { A = B; fA = fB; } else fA /= 2; B = C; fB = fC; }
+  const vol = Math.exp(A / 2), phiStar = Math.sqrt(phi * phi + vol * vol);
+  const phiNew = 1 / Math.sqrt(1 / (phiStar * phiStar) + 1 / v), muNew = mu + phiNew * phiNew * g * (score - E);
+  return {r: SCALE * muNew + 1500, rd: Math.max(RD_MIN, Math.min(RD_MAX, SCALE * phiNew)), vol: Math.min(.2, vol)};
+}
+
 export const rating = {
-  get() { return read('simba-rating', {r: 800, n: 0, games: 0, puzzles: 0}); },
-  // Elo update: quick at first (K 40 for the first ten results), steadier later. A puzzle counts half as much as a game.
+  get(day = today()) {
+    const s = read('simba-rating', {r: 800, n: 0, games: 0, puzzles: 0});
+    // a rating kept before Glicko gets an uncertainty from how many results stand behind it
+    if (!Number.isFinite(s.rd)) s.rd = s.n >= 20 ? 110 : s.n >= 10 ? 150 : s.n >= 3 ? 220 : RD_MAX;
+    if (!Number.isFinite(s.vol)) s.vol = .06;
+    // each day without results makes the rating a little less certain
+    if (s.last && day > s.last) s.rd = Math.min(RD_MAX, Math.sqrt(s.rd ** 2 + (dayNo(day) - dayNo(s.last)) * 2.5 ** 2 * 10));
+    return s;
+  },
   update(opponent, score, kind = 'game') {
-    const s = this.get();
-    const expected = 1 / (1 + 10 ** ((opponent - s.r) / 400));
-    const k = (s.n < 10 ? 40 : 20) * (kind === 'puzzle' ? .5 : 1);
-    const before = s.r;
-    s.r = Math.round(Math.max(100, Math.min(2900, s.r + k * (score - expected))));
+    const s = this.get(), before = Math.round(s.r);
+    const n = glicko(s, opponent, kind === 'puzzle' ? 150 : 60, score);
+    s.r = Math.round(Math.max(100, Math.min(2900, n.r))); s.rd = Math.round(n.rd * 10) / 10; s.vol = n.vol; s.last = today();
     s.n++; s[kind === 'puzzle' ? 'puzzles' : 'games']++;
     write('simba-rating', s);
-    return {before, after: s.r, change: s.r - before};
+    return {before, after: s.r, change: s.r - before, rd: Math.round(s.rd)};
   },
+  // how sure the rating is, as a plus-minus a child can read (about two thirds of the time within it)
+  spread(s = this.get()) { return Math.round(s.rd / 10) * 10; },
   // Which level suits a player of this rating: the strongest one he can still beat about a third of the time.
   suggest(r = this.get().r) { return r < 900 ? 'novice' : r < 1350 ? 'club' : r < 1700 ? 'expert' : r < 2050 ? 'master' : 'gm'; },
-  known() { return this.get().n >= 3; }
+  known() { const s = this.get(); return s.n >= 3 && s.rd < 300; }
 };
 
 // The adaptive Simba (novice and club only) chooses the rating of the person Simba plays like (src/human.js):

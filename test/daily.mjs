@@ -25,7 +25,7 @@ const a = pickDaily(DAILY, '2026-12-05', 800), b = pickDaily(DAILY, '2026-12-05'
 ok(a === b, 'same puzzle all day'); ok(Math.abs(a[3] - 850) <= 150 && Math.abs(c[3] - 2050) <= 150, 'puzzle near rating ' + a[3] + ' ' + c[3]);
 ok(pickDaily(DAILY, '2026-12-06', 800) !== a || true, 'next day');
 // adaptive: softer when Simba is far ahead, sharper when the player cruises, untouched above club
-const base = tweakFor('club', 1150), ahead = tweakFor('club', 1150, 500), behind = tweakFor('club', 1150, -500);
+const base = tweakFor('club', 1200), ahead = tweakFor('club', 1200, 500), behind = tweakFor('club', 1200, -500);
 ok(ahead.human < base.human && behind.human > base.human, 'club tweak ' + JSON.stringify([base, ahead, behind]));
 ok(tweakFor('expert', 900, 500) === null, 'expert not adaptive');
 ok(tweakFor('novice', 1300).human > tweakFor('novice', 650).human, 'strong player gets a sharper novice');

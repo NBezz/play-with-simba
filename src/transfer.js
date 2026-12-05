@@ -69,7 +69,10 @@ export function merge(a = {}, b = {}) {
   // the rating with more rated games and puzzles behind it is the better measure
   const ra = obj(a['simba-rating']), rb = obj(b['simba-rating']);
   const rating = [ra, rb].filter(x => x && Number.isFinite(+x.r)).sort((x, y) => num(y.n) - num(x.n))[0];
-  if (rating) d['simba-rating'] = {r: Math.max(100, Math.min(3000, +rating.r)), n: num(rating.n), games: num(rating.games), puzzles: num(rating.puzzles)};
+  if (rating) d['simba-rating'] = {r: Math.max(100, Math.min(3000, +rating.r)), n: num(rating.n), games: num(rating.games), puzzles: num(rating.puzzles),
+    ...(Number.isFinite(+rating.rd) && rating.rd !== null ? {rd: Math.max(45, Math.min(350, +rating.rd))} : {}),
+    ...(Number.isFinite(+rating.vol) && rating.vol !== null ? {vol: Math.max(.01, Math.min(.2, +rating.vol))} : {}),
+    ...(/^\d{4}-\d\d-\d\d$/.test(rating.last || '') ? {last: rating.last} : {})};
   // the daily streak from the device that solved last; the best streak of both
   const da = obj(a['simba-daily']), db = obj(b['simba-daily']);
   const daily = [da, db].filter(Boolean).sort((x, y) => String(y.lastSolved || '').localeCompare(String(x.lastSolved || '')))[0];
@@ -94,19 +97,24 @@ export function summary(d) {
 const b64 = bytes => { let s = ''; for (const b of bytes) s += String.fromCharCode(b); return btoa(s).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, ''); };
 const unb64 = code => Uint8Array.from(atob(code.replace(/-/g, '+').replace(/_/g, '/')), c => c.charCodeAt(0));
 const pipe = async (bytes, stream) => new Uint8Array(await new Response(new Blob([bytes]).stream().pipeThrough(stream)).arrayBuffer());
-export async function encode(d) {
-  const bytes = new TextEncoder().encode(JSON.stringify({v: 1, d}));
+// any small object as a link code, and back (the progress link and the coach's summary use it)
+export async function pack(o) {
+  const bytes = new TextEncoder().encode(JSON.stringify(o));
   if (typeof CompressionStream === 'function') { try { return 'z' + b64(await pipe(bytes, new CompressionStream('deflate-raw'))); } catch {} }
   return 'j' + b64(bytes);
 }
-export async function decode(code) {
+export async function unpack(code, max = MAX_CODE) {
   try {
-    if (typeof code !== 'string' || code.length > MAX_CODE || !/^[zj][A-Za-z0-9_-]+$/.test(code)) return null;
+    if (typeof code !== 'string' || code.length > max || !/^[zj][A-Za-z0-9_-]+$/.test(code)) return null;
     let bytes = unb64(code.slice(1));
     if (code[0] === 'z') bytes = await pipe(bytes, new DecompressionStream('deflate-raw'));
-    const p = JSON.parse(new TextDecoder().decode(bytes));
-    if (!p || p.v !== 1 || !obj(p.d)) return null;
-    // keep only known keys, cleaned by merging into nothing
-    return merge({}, p.d);
+    return JSON.parse(new TextDecoder().decode(bytes));
   } catch { return null; }
+}
+export const encode = d => pack({v: 1, d});
+export async function decode(code) {
+  const p = await unpack(code);
+  if (!p || p.v !== 1 || !obj(p.d)) return null;
+  // keep only known keys, cleaned by merging into nothing
+  return merge({}, p.d);
 }

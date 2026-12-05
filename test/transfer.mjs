@@ -37,6 +37,9 @@ if (!evil || Object.keys(evil['simba-hw']).length || 'other' in evil || evil['si
 // applying writes only the progress keys
 const fresh = store({'simba-look': '{"pieces":"geo"}'}); apply(d, fresh);
 if (!SYNC_KEYS.every(k => fresh.m.has(k)) || fresh.m.get('simba-look') !== '{"pieces":"geo"}') fail('apply');
+// the Glicko uncertainty travels with the rating
+const gr = merge({'simba-rating': {r: 1100, n: 30, games: 20, puzzles: 10, rd: 80.5, vol: .06, last: '2026-12-04'}}, {'simba-rating': {r: 900, n: 3}})['simba-rating'];
+if (gr.r !== 1100 || gr.rd !== 80.5 || gr.last !== '2026-12-04') fail('rating keeps rd and date', JSON.stringify(gr));
 // puzzles from own games: both lists joined, newest first, at most six, junk dropped
 const ownA = [{code: 'eyJ0IjoiTXkgbWlzdGFrZXMifQAAA', date: '2026-12-01', n: 3}, {code: 'bad code!', date: '2026-12-09', n: 1}];
 const ownB = [{code: 'eyJ0IjoiTXkgbWlzdGFrZXMifQBBB', date: '2026-12-04', n: 2}, {code: 'eyJ0IjoiTXkgbWlzdGFrZXMifQAAA', date: '2026-12-01', n: 3}];

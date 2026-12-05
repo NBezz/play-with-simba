@@ -49,7 +49,7 @@ import thShock from './art/thumb-shock.webp?url';
 // a small portrait of Simba for each level: from sleepy novice to grandmaster
 const THUMB = {novice: thNovice, club: thClub, expert: thExpert, master: thMaster, gm: thGm};
 import {Board, miniBoard, pieceLabel} from './board.js';
-import {snapshot, merge as mergeProgress, apply as applyProgress, summary as progressSummary, encode as encodeProgress, decode as decodeProgress} from './transfer.js';
+import {snapshot, merge as mergeProgress, apply as applyProgress, summary as progressSummary, encode as encodeProgress, decode as decodeProgress, pack as packLink, unpack as unpackLink} from './transfer.js';
 import {HOMEWORK, TOPICS, TASKS, COACH, isMate, matesIn1, forcesMate, keysIn2, taskOf, homeworkById, encodeSet, decodeSet, fullFen} from './homework.js';
 import {icon} from './icons.js';
 import {installPieces, pieceSVG, geoMini} from './pieces.js';
@@ -250,6 +250,9 @@ function fromHash() {
   if (location.hash === '#coach') return setMode('coach', {push: false});
   const sy = /^#sync=([zj][A-Za-z0-9_-]+)$/.exec(location.hash);
   if (sy) { history.replaceState(null, '', location.pathname); syncDialog(sy[1]); return setMode('hw', {push: false}); }
+  // the pupil's summary for the coach: shown over the coach's own page, nothing is stored
+  const rp = /^#report=([zj][A-Za-z0-9_-]+)$/.exec(location.hash);
+  if (rp) { history.replaceState(null, '', location.pathname); unpackLink(rp[1], 8000).then(x => x && x.k === 'report' ? showReport(x) : banner(t('syncBad'), '', 'failed')); return setMode('hw', {push: false}); }
   const mt = /^#mate-(q|r|rr|bb)$/.exec(location.hash);
   if (mt) return setMode('mate', {push: false, puzzle: mt[1]});
   const g = /^#game-([A-Za-z0-9]+)(?:-(\d+))?$/.exec(location.hash);
@@ -696,6 +699,11 @@ function openReview(game) {
       h('small', {text: t('reviewLoss', {p: (Math.min(m.loss, 900) / 100).toFixed(1)})})))));
     if (!top.length) list.previousElementSibling.hidden = true;
     progress.replaceChildren();
+    // for the coach's summary: how many of the player's errors left a piece to be taken, how many missed a blow
+    const serious = moments.filter(m => m.kind !== 'inaccuracy');
+    logStore.review(gameId(moves), {b: counts.blunder, m: counts.mistake,
+      hung: serious.filter(m => best[m.k + 1] && sanOf(fens[m.k + 1], best[m.k + 1]).includes('x')).length,
+      missed: serious.filter(m => /[x+#]/.test(sanOf(fens[m.k], best[m.k]))).length});
     // Simba's own slips (he plays like a person now): did the player punish them?
     const slips = [];
     for (let k = 0; k + 1 < moves.length; k++) {
@@ -796,7 +804,7 @@ class PlayController {
             h('span', {text: v === 'max' ? t('gmMax') : v}))))),
         h('p', {class: 'gm-credit'}, h('a', {href: 'https://github.com/nmrugg/stockfish.js', target: '_blank', rel: 'noopener', text: t('gmCredit')}))),
       h('div', {class: 'my-rating'},
-        h('p', {}, h('strong', {text: rating.known() ? t('yourRating', {r: me.r}) : t('ratingNew')}), h('small', {text: t('ratingLocal')})),
+        h('p', {title: t('ratingSure')}, h('strong', {text: rating.known() ? t('yourRating', {r: me.r, d: rating.spread(me)}) : t('ratingNew')}), h('small', {text: t('ratingLocal')})),
         h('label', {class: 'adapt'}, h('input', {type: 'checkbox', name: 'adaptive', checked: this.settings.adaptive !== false}),
           h('span', {}, h('strong', {text: t('adaptive')}), h('small', {text: t('adaptiveSub')}))),
         h('label', {class: 'adapt threat-opt'}, h('input', {type: 'checkbox', name: 'threats', checked: this.settings.threats !== false}),
@@ -1015,6 +1023,7 @@ class PlayController {
   }
   resign() {
     this.over = t('simbaResigns');
+    if (this.chess.history().length) logStore.game(gameId(this.chess.history({verbose: true})), 'w', this.level);
     this.update();
     app.dataset.result = 'youWin';
     announce(t('resultTitle') + '. ' + this.over);
@@ -1035,6 +1044,7 @@ class PlayController {
     else if (c.isDraw()) result = t('fifty');
     if (!result) { this.update(); return false; }
     this.over = result;
+    if (c.history().length) logStore.game(gameId(c.history({verbose: true})), mood === 'youWin' ? 'w' : mood === 'draw' ? 'd' : 'l', this.level);
     this.update();
     app.dataset.result = mood;
     announce(t('resultTitle') + '. ' + result);
@@ -1409,6 +1419,16 @@ const repeatStore = {
   },
   due() { const day = today(); return Object.values(this.all()).filter(it => it && it.due <= day).sort((x, y) => x.due < y.due ? -1 : 1); }
 };
+// a small activity diary for the coach's summary: games with their result and, once reviewed, their typical
+// mistakes; positions solved per day. Sixty days, in this browser only, no names.
+const logStore = {
+  get() { try { const d = JSON.parse(localStorage.getItem('simba-log') || '{}'); return {days: d.days && typeof d.days === 'object' ? d.days : {}, games: Array.isArray(d.games) ? d.games : []}; } catch { return {days: {}, games: []}; } },
+  save(d) { const cut = addDays(today(), -60); for (const k of Object.keys(d.days)) if (k < cut) delete d.days[k]; d.games = d.games.filter(g => g && g.d >= cut).slice(-40); try { localStorage.setItem('simba-log', JSON.stringify(d)); } catch {} },
+  day(key, n = 1) { const d = this.get(), x = d.days[today()] ||= {}; x[key] = (x[key] || 0) + n; this.save(d); },
+  game(id, res, lvl) { const d = this.get(); if (!d.games.some(g => g.id === id)) d.games.push({id, d: today(), res, lvl}); this.save(d); },
+  review(id, stats) { const d = this.get(), g = d.games.find(x => x.id === id); if (g) { Object.assign(g, stats); this.save(d); } }
+};
+const gameId = moves => { let x = 0; for (const ch of (moves[0]?.before || '') + moves.map(m => m.san).join(' ')) x = (x * 31 + ch.charCodeAt(0)) | 0; return (x >>> 0).toString(36); };
 // today's repetition as one set: each position keeps where it came from
 function repeatSet() {
   const positions = [];
@@ -1552,6 +1572,51 @@ async function syncPanel() {
     h('input', {type: 'text', readonly: true, dir: 'ltr', value: url, 'aria-label': t('syncTitle'), onfocus: e => e.target.select()}),
     h('div', {class: 'hw-share'}, h('button', {type: 'button', class: 'ctl strong', onclick: e => copyText(url, e.currentTarget)}, t('coachCopy')), share));
 }
+// the coach's summary: what the pupil did, in numbers, as a link; no name, nothing sent anywhere
+function coachReportData() {
+  const r = rating.get(), log = logStore.get(), all = hwStore.all(), since = addDays(today(), -6), st = streak.get();
+  const week = Object.entries(log.days).filter(([d]) => d >= since).reduce((a, [, x]) => ({hw: a.hw + (x.hw || 0), clean: a.clean + (x.clean || 0)}), {hw: 0, clean: 0});
+  const games = log.games.filter(g => g.d >= since), reviewed = log.games.filter(g => 'b' in g).slice(-10);
+  const sets = HOMEWORK.map(x => { const v = Object.values(all[x.id]?.r || {}); return [x.id, v.filter(y => y === 's' || y === 'm').length, v.filter(y => y === 's').length, x.positions.length]; }).filter(x => x[1]);
+  const own = ownStore.all().map(o => linkSet(o.code)).filter(Boolean), ownSolved = own.reduce((a, x) => a + Object.values(all[x.id]?.r || {}).filter(y => y === 's' || y === 'm').length, 0);
+  return {v: 1, k: 'report', d: today(), r: r.r, rd: Math.round(r.rd), n: r.n,
+    w: week, g: {w: games.filter(g => g.res === 'w').length, d: games.filter(g => g.res === 'd').length, l: games.filter(g => g.res === 'l').length},
+    e: {games: reviewed.length, hung: reviewed.reduce((a, g) => a + (g.hung || 0), 0), missed: reviewed.reduce((a, g) => a + (g.missed || 0), 0), b: reviewed.reduce((a, g) => a + (g.b || 0), 0)},
+    hw: sets, own: [own.length, ownSolved, own.reduce((a, x) => a + x.positions.length, 0)], rep: repeatStore.due().length, s: [st.streak || 0, st.best || 0]};
+}
+async function coachReportPanel() {
+  const url = location.origin + location.pathname + '#report=' + await packLink(coachReportData());
+  const share = navigator.share ? h('button', {type: 'button', class: 'ctl', onclick: () => navigator.share({title: t('pageTitle'), url}).catch(() => {})}, ic('external'), t('syncShare'))
+    : h('a', {class: 'ctl', href: waLink(t('reportFor') + '\n' + url), target: '_blank', rel: 'noopener'}, ic('external'), t('syncShare'));
+  return h('div', {class: 'hw-sync hw-report'}, h('p', {class: 'fine', text: t('reportLead')}),
+    h('input', {type: 'text', readonly: true, dir: 'ltr', value: url, 'aria-label': t('reportTitle'), onfocus: e => e.target.select()}),
+    h('div', {class: 'hw-share'}, h('button', {type: 'button', class: 'ctl strong', onclick: e => copyText(url, e.currentTarget)}, t('coachCopy')), share,
+      h('button', {type: 'button', class: 'ctl', onclick: () => showReport(coachReportData())}, t('reportPreview'))));
+}
+// what the coach sees when he opens the link
+function showReport(x) {
+  const num = v => Math.max(0, Math.min(99999, Math.round(+v) || 0));
+  const dlg = h('dialog', {class: 'sync-dialog report-dialog', dir: lang === 'he' ? 'rtl' : 'ltr'});
+  const close = () => { dlg.close(); dlg.remove(); };
+  const row = (label, value) => h('tr', {}, h('th', {scope: 'row', text: label}), h('td', {text: value}));
+  const sets = Array.isArray(x.hw) ? x.hw.slice(0, 40).map(([id, sv, c, n]) => { const set = homeworkById(String(id)); return set ? h('li', {text: t('hwMonthLine', {d: longDate(set.date, false), title: hwTitle(set), s: num(sv), n: num(n)}) + ' · ' + t('reportClean', {c: num(c)})}) : ''; }) : [];
+  dlg.append(h('h2', {text: t('reportTitle')}), h('p', {class: 'fine', text: t('reportWhen', {d: longDate(/^\d{4}-\d\d-\d\d$/.test(x.d) ? x.d : today())})}),
+    h('table', {class: 'report-table'}, h('tbody', {},
+      row(t('reportRating'), num(x.r) + ' ± ' + Math.round(num(x.rd) / 10) * 10),
+      row(t('reportWeek'), t('reportWeekV', {s: num(x.w?.hw), c: num(x.w?.clean)})),
+      row(t('reportGames'), t('reportGamesV', {w: num(x.g?.w), d: num(x.g?.d), l: num(x.g?.l)})),
+      row(t('reportErrors'), num(x.e?.games) ? t('reportErrorsV', {n: num(x.e.games), hung: num(x.e.hung), missed: num(x.e.missed)}) : t('reportNoReview')),
+      row(t('reportOwn'), t('reportOwnV', {sets: num(x.own?.[0]), s: num(x.own?.[1]), n: num(x.own?.[2])})),
+      row(t('reportRepeat'), String(num(x.rep))),
+      row(t('reportStreak'), t('reportStreakV', {s: num(x.s?.[0]), b: num(x.s?.[1])})))),
+    sets.length ? h('h3', {text: t('hwTitle')}) : '', sets.length ? h('ul', {class: 'report-sets'}, ...sets) : '',
+    h('p', {class: 'fine', text: t('reportNote')}),
+    h('div', {class: 'hw-share'}, h('button', {type: 'button', class: 'ctl strong', onclick: close}, t('reportClose'))));
+  document.body.append(dlg);
+  try { dlg.showModal(); } catch { dlg.setAttribute('open', ''); }
+  // start at the top (the dialog focuses its button, at the bottom, on a small screen)
+  const title = dlg.querySelector('h2'); title.tabIndex = -1; title.focus({preventScroll: true}); dlg.scrollTop = 0;
+}
 async function syncDialog(code) {
   const d = await decodeProgress(code);
   if (!d) return banner(t('syncBad'), '', 'failed');
@@ -1686,6 +1751,8 @@ class HomeworkController {
         h('a', {class: 'ctl strong', href: waLink(text), target: '_blank', rel: 'noopener'}, ic('external'), t('hwSendMonth')),
         h('button', {type: 'button', class: 'ctl', onclick: e => copyText(text, e.currentTarget)}, t('hwCopy'))) : '',
       h('p', {class: 'fine', text: t('hwPrivacyDiary')}),
+      h('details', {class: 'report-box', ontoggle: async e => { const box = e.target; if (box.open && !box.querySelector('.hw-sync')) box.append(await coachReportPanel()); }},
+        h('summary', {text: t('reportTitle')})),
       h('details', {class: 'hw-sync-box', ontoggle: async e => { const box = e.target; if (box.open && !box.querySelector('.hw-sync')) box.append(await syncPanel()); }},
         h('summary', {text: t('syncTitle')})));
   }
@@ -1865,6 +1932,7 @@ class HomeworkController {
     if (!prev || rank[state] > rank[prev]) this.rec.r[k] = state;
     this.rec.tm = this.rec.tm || {};
     this.rec.tm[k] = Math.round((this.rec.tm[k] || 0) + Math.min(600, (Date.now() - this.t0) / 1000));
+    if (!revealed) { logStore.day('hw'); if (state === 's') logStore.day('clean'); }
     if (this.set.repeat) {
       // a repetition counts for the position's own set and moves its next date; the session itself is not kept
       const {set: from, k: fk} = this.p[4], rec = hwStore.get(from.id);
@@ -2151,7 +2219,7 @@ class DailyController {
       h('div', {class: 'streak-dots', 'aria-hidden': 'true'}, ...Array.from({length: 7}, (_, i) => h('i', {class: i < lit ? 'on' : ''}))),
       h('p', {}, h('strong', {text: t('streakN', {n: s.streak})}), s.best ? ' · ' + t('streakBest', {n: s.best}) : ''),
       h('p', {class: 'fine', text: t('streakHint')}),
-      h('p', {class: 'fine'}, h('strong', {text: rating.known() ? t('yourRating', {r: r.r}) : t('ratingNew')}), ' · ', t('ratingLocal')));
+      h('p', {class: 'fine', title: t('ratingSure')}, h('strong', {text: rating.known() ? t('yourRating', {r: r.r, d: rating.spread(r)}) : t('ratingNew')}), ' · ', t('ratingLocal')));
   }
   renderActions(done = this.finished) {
     this.actions.replaceChildren(...[

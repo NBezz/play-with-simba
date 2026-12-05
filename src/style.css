@@ -1541,7 +1541,8 @@ html[data-holiday=hanukkah] #board-host .board{outline:2px solid rgba(255,211,10
 @media (prefers-reduced-motion:reduce){.mn-flame{animation:none}}
 @media print{.menorah,.holiday-chip{display:none!important}}
 /* v151: moving progress to another device */
-.hw-sync-box summary{cursor:pointer;font-weight:700;color:#8dffc0}
+.hw-sync-box summary,.report-box summary{cursor:pointer;font-weight:700;color:#8dffc0}
+.report-box{margin:.4rem 0}
 .hw-sync{display:grid;gap:.5rem;margin-top:.5rem}
 .hw-sync input{width:100%;box-sizing:border-box;min-height:44px;padding:.4rem .6rem;font:.8rem ui-monospace,Menlo,monospace;color:var(--text);background:rgba(20,16,40,.6);border:1px solid rgba(255,255,255,.3);border-radius:8px}
 .sync-qr{width:12rem;justify-self:center;padding:.5rem;background:#fff;color:#111;border-radius:8px}
@@ -1592,3 +1593,9 @@ html[data-holiday=hanukkah] #board-host .board{outline:2px solid rgba(255,211,10
 .repeat-entry p{margin:0}
 .repeat-entry small{color:var(--soft)}
 .repeat-entry .ctl{justify-self:start}
+/* v152: the pupil's summary for the coach */
+.report-dialog{max-width:min(560px,94vw)}
+.report-table{width:100%;border-collapse:collapse;margin:.6rem 0}
+.report-table th,.report-table td{text-align:start;padding:.45rem .5rem;border-bottom:1px solid var(--glass-line,rgba(255,255,255,.15));vertical-align:top}
+.report-table th{font-weight:700;color:var(--soft);width:42%}
+.report-sets{margin:.3rem 0 .6rem;padding-inline-start:1.2rem;display:grid;gap:.2rem}
