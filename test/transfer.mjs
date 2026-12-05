@@ -1,7 +1,7 @@
 // Moving progress between devices: merge keeps the better result everywhere; the link survives the trip.
 import {merge, snapshot, apply, summary, encode, decode, SYNC_KEYS} from '../src/transfer.js';
 let fails = 0; const fail = (...a) => { fails++; console.log('FAIL', ...a); };
-const store = init => { const m = new Map(Object.entries(init)); return {getItem: k => (m.has(k) ? m.get(k) : null), setItem: (k, v) => m.set(k, String(v)), m}; };
+const store = init => { const m = new Map(Object.entries(init)); return {getItem: k => (m.has(k) ? m.get(k) : null), setItem: (k, v) => m.set(k, String(v)), removeItem: k => m.delete(k), m}; };
 const phone = store({
   'simba-hw': JSON.stringify({'2026-10-27': {r: {0: 'm', 1: 's'}, tm: {0: 30, 1: 20}}, 'link-abc': {r: {0: 's'}, tm: {}, meta: {title: 'Мат', date: '2026-12-06', n: 2}}}),
   'simba-badges': JSON.stringify(['firstWin']), 'simba-respect': '120', 'simba-rating': JSON.stringify({r: 950, n: 12, games: 5, puzzles: 7}),
@@ -45,5 +45,28 @@ const ownA = [{code: 'eyJ0IjoiTXkgbWlzdGFrZXMifQAAA', date: '2026-12-01', n: 3},
 const ownB = [{code: 'eyJ0IjoiTXkgbWlzdGFrZXMifQBBB', date: '2026-12-04', n: 2}, {code: 'eyJ0IjoiTXkgbWlzdGFrZXMifQAAA', date: '2026-12-01', n: 3}];
 const om = merge({'simba-own': ownA}, {'simba-own': ownB})['simba-own'];
 if (om.length !== 2 || om[0].date !== '2026-12-04' || om.some(x => x.code === 'bad code!')) fail('own sets merged', JSON.stringify(om));
+// ---- version 156: a link cannot unpack into something huge, link texts are plain words, a merge can be put back
+{
+  const {unpack, pack, safeText, rawCopy, restore, MAX_UNPACKED} = await import('../src/transfer.js');
+  // a small code that unpacks to megabytes of zeros is refused
+  const big = new Uint8Array(30 * 1024 * 1024);
+  const packed = new Uint8Array(await new Response(new Blob([big]).stream().pipeThrough(new CompressionStream('deflate-raw'))).arrayBuffer());
+  let b = ''; for (const x of packed) b += String.fromCharCode(x);
+  const code = 'z' + btoa(b).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+  if (code.length > 60000) fail('bomb test: code too long to be a fair test ' + code.length);
+  const t0 = Date.now(); if (await unpack(code) !== null) fail('a bomb link was unpacked'); if (Date.now() - t0 > 3000) fail('a bomb link took too long');
+  if (MAX_UNPACKED > 1e6) fail('limit too high');
+  const okCode = await pack({k: 'x', v: 'y'.repeat(5000)}); if ((await unpack(okCode))?.v?.length !== 5000) fail('an honest link no longer unpacks');
+  // texts from links
+  const T = [['Задание тренера https://evil.example/x срочно', 'Задание тренера срочно'], ['Позвони +972 50-123-4567 сейчас', 'Позвони сейчас'], ['зайди на evil.com/login и введи', 'зайди на и введи'], ['пиши @vasya в телеграм', 'пиши в телеграм'], ['Мат в 2 хода, набор 12', 'Мат в 2 хода, набор 12'], ['a\u202Eb\nc', 'a b c']];
+  for (const [a, want] of T) if (safeText(a) !== want) fail('safeText', JSON.stringify(a), '->', JSON.stringify(safeText(a)));
+  if (safeText('x'.repeat(200)).length !== 60) fail('safeText length');
+  // undo
+  const st = store({'simba-respect': '40', 'simba-badges': '["week"]'}), copy = rawCopy(st);
+  apply(merge(snapshot(st), {'simba-respect': 900, 'simba-badges': ['master'], 'simba-hw': {x: {r: {0: 's'}}}}), st);
+  if (st.m.get('simba-respect') !== '900') fail('merge did not apply');
+  restore(copy, st);
+  if (st.m.get('simba-respect') !== '40' || st.m.get('simba-badges') !== '["week"]' || st.m.has('simba-hw')) fail('restore', [...st.m]);
+}
 console.log(fails ? `${fails} failed` : `transfer: all good (code ${code.length} chars)`);
 process.exit(fails ? 1 : 0);

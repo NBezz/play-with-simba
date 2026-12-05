@@ -11,7 +11,8 @@ function parseGame(text) {
     c.reset();
     for (const tok of src.replace(/\{[^}]*\}/g, ' ').split(/\s+/)) { const m = tok.replace(/^\d+\.+/, '').replace(/[?!]+$/, ''); if (!m || /^(1-0|0-1|1\/2-1\/2|\*)$/.test(m)) continue; try { c.move(m); } catch { break; } }
   }
-  if (c.history().length < 4) return null;
+  // (a real game is never this long; a huge paste would only stall the review)
+  if (c.history().length < 4 || c.history().length > 400) return null;
   const res = /(1-0|0-1|1\/2-1\/2)\s*$/.exec(src)?.[1] || c.header?.().Result || '';
   return {chess: c, result: res};
 }
@@ -46,7 +47,7 @@ function ownGamesBox(play) {
   };
   return h('details', {class: 'own-box'}, h('summary', {text: t('ownGameTitle')}), h('p', {class: 'fine', text: t('ownGameLead')}),
     area, h('div', {class: 'hw-share'}, side, h('button', {type: 'button', class: 'ctl strong', onclick: () => { const g = parseGame(area.value); if (!g) { msg.textContent = t('ownGameBad'); return; } open(g, side.value, t('ownGameLabel')); }}, ic('chart'), t('ownGameReview'))),
-    h('p', {class: 'fine own-sep', text: t('ownGameOr')}),
+    h('p', {class: 'fine own-sep', text: t('ownGameOr')}), h('p', {class: 'fine third-party-note', text: t('lichessNote')}),
     h('div', {class: 'group-add'}, nick, h('button', {type: 'button', class: 'ctl', onclick: load}, t('ownGameLoad'))), h('p', {class: 'fine', text: t('ownGamePrivacy')}), list, msg);
 }
 class PlayController {
@@ -128,6 +129,7 @@ class PlayController {
     $('#board-controls').replaceChildren();
   }
   start(from = null) {
+    this.played = null;
     this.token++; bot.cancel(); stopReview();
     // from = {fen, colour, label}: a game of the tournament continued against Simba from a chosen move
     this.from = from;
@@ -283,6 +285,9 @@ class PlayController {
     // the adaptive Simba (novice and club): softer when far ahead, sharper when the player cruises or is stronger than the level
     const base = ['novice', 'club'].includes(this.level) && !this.from ? this.settings.human || null : null;
     const tweak = this.settings.adaptive !== false && !this.from ? tweakFor(this.level, rating.get().r, this.lastScore, base) : base ? {human: base} : null;
+    // (the strength Simba really played at is remembered move by move: the rating is counted against it, so losing
+    // on purpose to make him softer brings no points)
+    if (tweak?.human) { this.played = this.played || {sum: 0, n: 0}; this.played.sum += tweak.human; this.played.n++; }
     // the pupil's chosen opening: while the game follows one of its lines, Simba plays the line (not at Grandmaster level)
     const lineSan = !this.from && this.level !== 'gm' ? simbaLineMove(repStore.chosen(), this.chess.history(), this.chess.turn()) : null;
     let reply;
@@ -345,7 +350,10 @@ class PlayController {
     this.ratingChange = null;
     if (this.from || this.rated || this.chess.history().length < 6) return;
     this.rated = true;
-    this.ratingChange = rating.update(this.settings.human && ['novice', 'club'].includes(this.level) ? humanElo(this.settings.human) : levelElo(this.level, this.settings.gmElo), score);
+    const nominal = this.settings.human && ['novice', 'club'].includes(this.level) ? humanElo(this.settings.human) : levelElo(this.level, this.settings.gmElo);
+    // against a Simba who played softer than his level, the win is worth what that softer Simba is worth
+    const real = this.played?.n ? humanElo(this.played.sum / this.played.n) : nominal;
+    this.ratingChange = rating.update(Math.min(nominal, real), score);
   }
   // a game played elsewhere (typed in, pasted or fetched) goes straight to the review, with everything the review gives
   importGame(chess, colour, label, res) {

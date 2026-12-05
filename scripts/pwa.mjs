@@ -49,4 +49,8 @@ self.addEventListener('fetch', e => {
 });
 `;
 writeFileSync(new URL('simba-sw.js', dist), sw);
+// The switch-off: if the site ever has to drop the offline copy at once (a bad release, a compromised file), publish
+// the text of this file under the name simba-sw.js. Every device that opens the game then erases the kept copy and
+// goes back to loading from the network. Published under its own name it does nothing.
+writeFileSync(new URL('simba-sw-off.js', dist), `// Play with Simba: switches the offline copy off (see docs/security.md)\nself.addEventListener('install', () => self.skipWaiting());\nself.addEventListener('activate', e => e.waitUntil((async () => { for (const k of await caches.keys()) if (k.startsWith('simba-')) await caches.delete(k); await self.registration.unregister(); for (const c of await self.clients.matchAll({type: 'window'})) c.navigate(c.url); })()));\n`);
 console.log('pwa: manifests, icons, simba-sw.js (' + core.length + ' files ahead, version ' + version + ')');

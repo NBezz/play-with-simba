@@ -5,6 +5,10 @@
 
 export const SYNC_KEYS = ['simba-hw', 'simba-openings', 'simba-themes', 'simba-respect', 'simba-rating', 'simba-mates', 'simba-daily', 'simba-badges', 'simba-own', 'simba-repeat', 'simba-learn', 'simba-wins', 'simba-rep', 'simba-learn-log'];
 const MAX_CODE = 60000;
+// the most a link may unpack to: far above any real progress, far below what would freeze a phone
+export const MAX_UNPACKED = 400000;
+// a text that arrived in a link is shown as plain words: no addresses, no handles, no phone numbers, one line
+export const safeText = (s, max = 60) => String(s ?? '').replace(/[\u0000-\u001f\u200b-\u200f\u202a-\u202e\u2066-\u2069]/g, ' ').replace(/\b(?:https?:\/\/|www\.)\S+/gi, ' ').replace(/\S+\.(?:com|net|org|ru|il|me|ly|io|xyz|info|site|top|link|click|app|co)(?:\/\S*)?(?=\s|$)/gi, ' ').replace(/@\S+/g, ' ').replace(/(?:\+?\d[\s().-]?){7,}/g, ' ').replace(/\s+/g, ' ').trim().slice(0, max);
 const obj = x => (x && typeof x === 'object' && !Array.isArray(x) ? x : null);
 const arr = x => (Array.isArray(x) ? x.filter(v => typeof v === 'string' && v.length < 200) : null);
 const num = x => (Number.isFinite(+x) && +x >= 0 ? +x : 0);
@@ -32,7 +36,7 @@ function mergeHomework(a = {}, b = {}) {
       for (const [i, v] of Object.entries(obj(src.tm) || {})) tm[i] = Math.max(tm[i] || 0, Math.min(num(v), 36000));
     }
     const meta = obj(x.meta) || obj(y.meta);
-    out[id] = {r, tm, ...(meta ? {meta: {title: String(meta.title || '').slice(0, 80), date: String(meta.date || '').slice(0, 10), n: Math.min(num(meta.n), 60)}} : {})};
+    out[id] = {r, tm, ...(meta ? {meta: {title: safeText(meta.title, 60), date: String(meta.date || '').slice(0, 10), n: Math.min(num(meta.n), 60)}} : {})};
   }
   return out;
 }
@@ -104,6 +108,9 @@ export function merge(a = {}, b = {}) {
     best: Math.max(num(da?.best), num(db?.best), num(daily.streak)), lastSolved: String(daily.lastSolved || '')};
   return d;
 }
+// the progress exactly as it is stored now, key by key, to put back if a merge was a mistake
+export function rawCopy(store = globalThis.localStorage) { const c = {}; for (const k of SYNC_KEYS) { try { c[k] = store.getItem(k); } catch { c[k] = null; } } return c; }
+export function restore(c, store = globalThis.localStorage) { for (const k of SYNC_KEYS) { try { if (typeof c?.[k] === 'string' && c[k].length < 400000) store.setItem(k, c[k]); else store.removeItem(k); } catch {} } }
 export function apply(d, store = globalThis.localStorage) {
   for (const k of SYNC_KEYS) {
     if (!(k in d)) continue;
@@ -120,7 +127,13 @@ export function summary(d) {
 // the link's code: JSON, packed with deflate where the browser can, in base64url; 'z' packed, 'j' plain
 const b64 = bytes => { let s = ''; for (const b of bytes) s += String.fromCharCode(b); return btoa(s).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, ''); };
 const unb64 = code => Uint8Array.from(atob(code.replace(/-/g, '+').replace(/_/g, '/')), c => c.charCodeAt(0));
-const pipe = async (bytes, stream) => new Uint8Array(await new Response(new Blob([bytes]).stream().pipeThrough(stream)).arrayBuffer());
+// (unpacking stops as soon as the result grows past the limit: a small link cannot blow up into a huge text)
+const pipe = async (bytes, stream, limit = Infinity) => {
+  const reader = new Blob([bytes]).stream().pipeThrough(stream).getReader(), parts = []; let size = 0;
+  for (;;) { const {done, value} = await reader.read(); if (done) break; size += value.length; if (size > limit) { try { await reader.cancel(); } catch {} throw new RangeError('too large'); } parts.push(value); }
+  const out = new Uint8Array(size); let at = 0; for (const p of parts) { out.set(p, at); at += p.length; }
+  return out;
+};
 // any small object as a link code, and back (the progress link and the coach's summary use it)
 export async function pack(o) {
   const bytes = new TextEncoder().encode(JSON.stringify(o));
@@ -131,7 +144,7 @@ export async function unpack(code, max = MAX_CODE) {
   try {
     if (typeof code !== 'string' || code.length > max || !/^[zj][A-Za-z0-9_-]+$/.test(code)) return null;
     let bytes = unb64(code.slice(1));
-    if (code[0] === 'z') bytes = await pipe(bytes, new DecompressionStream('deflate-raw'));
+    if (code[0] === 'z') bytes = await pipe(bytes, new DecompressionStream('deflate-raw'), MAX_UNPACKED);
     return JSON.parse(new TextDecoder().decode(bytes));
   } catch { return null; }
 }

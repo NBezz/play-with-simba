@@ -15,6 +15,11 @@ on:
         description: Puzzles per theme in each of the four rating bands
         default: '30'
 
+# what was typed when the run was started reaches the commands as plain values (env), never as command text
+env:
+  IN_PER_BAND: ${{ inputs.per_band || '125' }}
+  IN_PER_THEME_BAND: ${{ inputs.per_theme_band || '30' }}
+
 permissions:
   contents: write
 
@@ -27,7 +32,7 @@ jobs:
       - name: Pick the puzzles
         run: |
           curl -sSL https://database.lichess.org/lichess_db_puzzle.csv.zst | zstd -dc | \
-            python3 scripts/daily-select.py src/daily-puzzles.js ${{ inputs.per_band || '125' }} src/theme-puzzles.js ${{ inputs.per_theme_band || '30' }}
+            python3 scripts/daily-select.py src/daily-puzzles.js "$IN_PER_BAND" src/theme-puzzles.js "$IN_PER_THEME_BAND"
       - uses: actions/setup-node@v4
         with:
           node-version: 22

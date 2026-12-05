@@ -20,6 +20,13 @@ on:
         description: Smallest search depth to keep
         default: '24'
 
+# what was typed when the run was started reaches the commands as plain values (env), never as command text
+env:
+  IN_JOBS: ${{ inputs.jobs }}
+  IN_FILES_PER_JOB: ${{ inputs.files_per_job }}
+  IN_FIRST_FILE: ${{ inputs.first_file }}
+  IN_MIN_DEPTH: ${{ inputs.min_depth }}
+
 permissions:
   contents: read
 
@@ -30,7 +37,7 @@ jobs:
       shards: ${{ steps.p.outputs.shards }}
     steps:
       - id: p
-        run: echo "shards=$(python3 -c 'import json,sys; print(json.dumps(list(range(int(sys.argv[1])))))' '${{ inputs.jobs }}')" >> "$GITHUB_OUTPUT"
+        run: echo "shards=$(python3 -c 'import json,sys; print(json.dumps(list(range(int(sys.argv[1])))))' "$IN_JOBS")" >> "$GITHUB_OUTPUT"
 
   extract:
     needs: plan
@@ -51,10 +58,11 @@ jobs:
       - name: Download this job's files
         run: |
           python3 - <<'EOF'
+          import os
           from huggingface_hub import list_repo_files, hf_hub_download
           repo = 'Lichess/chess-position-evaluations'
           files = sorted(f for f in list_repo_files(repo, repo_type='dataset') if f.endswith('.parquet'))
-          per, k, first = int('${{ inputs.files_per_job }}'), int('${{ matrix.shard }}'), int('${{ inputs.first_file }}')
+          per, k, first = int(os.environ['IN_FILES_PER_JOB']), int('${{ matrix.shard }}'), int(os.environ['IN_FIRST_FILE'])
           mine = files[first + k * per: first + (k + 1) * per]
           print(len(files), 'parquet files in the dataset; this job takes', mine)
           with open('files.txt', 'w') as out:
@@ -64,8 +72,8 @@ jobs:
       - name: Keep quiet, deep positions
         run: |
           [ -s files.txt ] || { echo "no files left in this slice"; exit 0; }
-          python3 scripts/lichess-extract.py lichess-${{ inputs.first_file }}-${{ matrix.shard }}.txt $(cat files.txt) --min-depth ${{ inputs.min_depth }}
-          node test/sign-check.mjs lichess-${{ inputs.first_file }}-${{ matrix.shard }}.txt
+          python3 scripts/lichess-extract.py lichess-"$IN_FIRST_FILE"-${{ matrix.shard }}.txt $(cat files.txt) --min-depth "$IN_MIN_DEPTH"
+          node test/sign-check.mjs lichess-"$IN_FIRST_FILE"-${{ matrix.shard }}.txt
           wc -l lichess-*.txt
           zstd -10 -T0 --rm lichess-*.txt
       - uses: actions/upload-artifact@v4

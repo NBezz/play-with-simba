@@ -35,7 +35,7 @@ async def main():
         await pg.click('.rep-menu details summary'); await pg.wait_for_function("() => /#rep=[zj]/.test(document.querySelector('.rep-menu details input[readonly]').value)", timeout=5000)
         link = await pg.input_value('.rep-menu details input[readonly]')
         pupil = await b.new_page(viewport={'width': 390, 'height': 844}); pupil.on('pageerror', lambda e: errs.append(str(e)))
-        await pupil.goto(link); await pupil.wait_for_function("() => window.__simba && window.__simba.controller && window.__simba.controller.rep && window.__simba.controller.rep.custom", timeout=10000)
+        await pupil.goto(link); await pupil.click('[data-rep-add]'); await pupil.wait_for_function("() => window.__simba && window.__simba.controller && window.__simba.controller.rep && window.__simba.controller.rep.custom", timeout=10000)
         check('Pupil gets the coach\'s opening as his own', 'Испанская для группы' in await pupil.inner_text('.question') and (await pupil.evaluate("JSON.parse(localStorage.getItem('simba-rep')).chosen")).startswith('c'))
         await pupil.close()
         # the group table: sorting, a stale row, the change in rating

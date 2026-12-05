@@ -46,6 +46,7 @@ export function keysIn2(c, limit = Infinity) {
 // `range` the place of these positions in it. Positions: [board and side to move, number in the coach's book,
 // the book's solution (SAN), task if it differs from the set's]. Every one is checked by test/homework.mjs:
 // a legal position; for a mate, the solution mates; for a fork, the engine finds the solution and wins with it.
+import {safeText} from './transfer.js';
 import {ADDED} from './homework-added.js';
 const BUILT = [
   {id: '2026-10-27', date: '2026-10-27', ch: '1.1', topic: 'rook', task: 'm1', range: '1–5', positions: [
@@ -123,7 +124,7 @@ export function decodeSet(code) {
       return POS.test(board + ' ' + side) && TASKS.includes(task) ? [board + ' ' + side, task] : null;
     }).filter(Boolean);
     if (!positions.length) return null;
-    return {title: typeof d.t === 'string' ? d.t.slice(0, 80) : '', date: typeof d.d === 'string' && /^\d{4}-\d\d-\d\d$/.test(d.d) ? d.d : '', positions};
+    return {title: typeof d.t === 'string' ? safeText(d.t, 60) : '', date: typeof d.d === 'string' && /^\d{4}-\d\d-\d\d$/.test(d.d) ? d.d : '', positions};
   } catch { return null; }
 }
 export const fullFen = p => p + ' - - 0 1';

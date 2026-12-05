@@ -120,9 +120,10 @@ function showGroup() {
     if (!groupStore.put(nameIn.value, x)) { msg.textContent = t('groupNeedName'); nameIn.focus(); return; }
     nameIn.value = ''; linkIn.value = ''; msg.textContent = ''; paint(); nameIn.focus();
   };
-  dlg.append(h('h2', {text: t('groupTitle')}), h('p', {class: 'fine', text: t('groupLead')}),
+  const wipe = h('button', {type: 'button', class: 'text-link group-wipe', onclick: () => { if (wipe.dataset.sure) { groupStore.save([]); delete wipe.dataset.sure; wipe.textContent = t('groupWipe'); paint(); } else { wipe.dataset.sure = '1'; wipe.textContent = t('groupWipeSure'); } }}, t('groupWipe'));
+  dlg.append(h('h2', {text: t('groupTitle')}), h('p', {class: 'fine', text: t('groupLead')}), h('p', {class: 'link-note', role: 'note', text: t('groupPrivacy')}),
     h('div', {class: 'group-add'}, nameIn, linkIn, h('button', {type: 'button', class: 'ctl strong', onclick: add}, t('groupAdd'))), msg, body,
-    h('div', {class: 'hw-share'}, h('button', {type: 'button', class: 'ctl', onclick: close}, t('reportClose'))));
+    h('div', {class: 'hw-share'}, h('button', {type: 'button', class: 'ctl', onclick: close}, t('reportClose')), wipe));
   paint();
   document.body.append(dlg);
   try { dlg.showModal(); } catch { dlg.setAttribute('open', ''); }
@@ -147,7 +148,7 @@ function showReport(x) {
       Array.isArray(x.ch) && x.ch.length ? row(t('reportHard'), x.ch.slice(0, 3).filter(v => Array.isArray(v) && LESSONS[num(v[0]) - 1]).map(v => t('reportHardV', {title: pick(LESSONS[num(v[0]) - 1].title, lang), i: num(v[1]), n: num(v[2])})).join('; ')) : '',
       row(t('reportStreak'), t('reportStreakV', {s: num(x.s?.[0]), b: num(x.s?.[1])})))),
     sets.length ? h('h3', {text: t('hwTitle')}) : '', sets.length ? h('ul', {class: 'report-sets'}, ...sets) : '',
-    h('p', {class: 'fine', text: t('reportNote')}),
+    h('p', {class: 'fine', text: t('reportNote')}), h('p', {class: 'fine report-trust', text: t('reportTrust')}),
     (() => { const nm = h('input', {type: 'text', maxlength: 40, placeholder: t('groupNamePh'), 'aria-label': t('groupName')});
       return h('div', {class: 'group-add report-add'}, nm, h('button', {type: 'button', class: 'ctl', onclick: () => { if (groupStore.put(nm.value, x)) { close(); showGroup(); } else nm.focus(); }}, t('groupAddThis'))); })(),
     h('div', {class: 'hw-share'}, h('button', {type: 'button', class: 'ctl strong', onclick: close}, t('reportClose'))));

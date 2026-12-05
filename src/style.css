@@ -1699,3 +1699,9 @@ html[data-theme=beach] .rep-check .ok{color:#0d7a43}html[data-theme=beach] .rep-
 .first-run .first-run-row .start{grid-column:auto!important;width:100%;max-width:none;margin:0}
 .first-run .text-link{background:none;border:0;color:#7fe8ff;text-decoration:underline;cursor:pointer;padding:.3rem 0;font:inherit}
 html[data-theme=beach] .first-run .text-link{color:#0b5c7a}
+
+/* ---------- version 156 ---------- */
+.link-note{display:flex;gap:.5rem;align-items:flex-start;margin:.4rem 0;padding:.55rem .7rem;border-radius:10px;border:1px solid #ffb74a;background:rgba(255,183,74,.14);font-size:.88rem;line-height:1.35}
+html[data-theme=beach] .link-note{background:#fff3dc;color:#4a2f00}
+.group-wipe{color:#ff9a8a}.group-wipe[data-sure]{font-weight:700}
+.sync-undo{display:block;margin:.4rem 0}

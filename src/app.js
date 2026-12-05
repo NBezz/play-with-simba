@@ -49,7 +49,7 @@ import thShock from './art/thumb-shock.webp?url';
 // a small portrait of Simba for each level: from sleepy novice to grandmaster
 const THUMB = {novice: thNovice, club: thClub, expert: thExpert, master: thMaster, gm: thGm};
 import {Board, miniBoard, pieceLabel} from './board.js';
-import {snapshot, merge as mergeProgress, apply as applyProgress, summary as progressSummary, encode as encodeProgress, decode as decodeProgress, pack as packLink, unpack as unpackLink} from './transfer.js';
+import {rawCopy, restore as restoreProgress, safeText, snapshot, merge as mergeProgress, apply as applyProgress, summary as progressSummary, encode as encodeProgress, decode as decodeProgress, pack as packLink, unpack as unpackLink} from './transfer.js';
 import {HOMEWORK, TOPICS, TASKS, COACH, isMate, matesIn1, forcesMate, keysIn2, taskOf, homeworkById, encodeSet, decodeSet, fullFen} from './homework.js';
 import {icon} from './icons.js';
 import {installPieces, pieceSVG, geoMini} from './pieces.js';
@@ -65,7 +65,7 @@ import bdWeek from './art/badge-week.webp?url';
 import {T, pick, prefix, PUZZLES, PLAYERS, STORIES, VOICE, DONATE, LANGS, OPENINGS, ARCHIVE_NAMES, PIECE_NAMES} from './content.js';
 
 const lang = LANGS.includes(document.documentElement.lang) ? document.documentElement.lang : 'en';
-const APP_VERSION = '155';
+const APP_VERSION = '156';
 // the last few script errors are kept in memory for the "report a problem" text (nothing is sent anywhere)
 const lastErrors = [];
 addEventListener('error', e => { lastErrors.push(String(e.message || e.error || 'error').slice(0, 160) + (e.lineno ? ' @' + e.lineno : '')); if (lastErrors.length > 8) lastErrors.shift(); });
@@ -316,7 +316,7 @@ function fromHash() {
   if (hl) return setMode('hw', {push: false, puzzle: 'link:' + hl[1]});
   if (location.hash === '#coach') return setMode('coach', {push: false});
   const rp2 = /^#rep=([zj][A-Za-z0-9_-]{20,})$/.exec(location.hash);
-  if (rp2) { unpackLink(rp2[1], 6000).then(x => { const r = x && x.k === 'rep' ? repClean(x) : null; if (!r) return banner(t('hwBadLink'), '', 'failed'); repStore.addCustom(r); repStore.choose(r.id); setMode('rep', {push: false, puzzle: r.id}); }); return setMode('daily', {push: false}); }
+  if (rp2) { unpackLink(rp2[1], 6000).then(x => { const r = x && x.k === 'rep' ? repClean(x) : null; if (!r) return banner(t('hwBadLink'), '', 'failed'); history.replaceState(null, '', location.pathname); repLinkDialog(r); }); return setMode('daily', {push: false}); }
   const rq = /^#rep([-=])([a-z0-9]+)$/.exec(location.hash);
   // (a coach's link, #rep=<id>, also makes the opening the pupil's own)
   if (rq && repFind(rq[2])) { if (rq[1] === '=') repStore.choose(rq[2]); return setMode('rep', {push: false, puzzle: rq[2]}); }
@@ -843,12 +843,31 @@ async function syncPanel() {
   } else qr.append(h('small', {text: t('syncTooLong')}));
   const share = navigator.share ? h('button', {type: 'button', class: 'ctl', onclick: () => navigator.share({title: t('pageTitle'), url}).catch(() => {})}, ic('external'), t('syncShare'))
     : h('a', {class: 'ctl', href: waLink(url), target: '_blank', rel: 'noopener'}, ic('external'), t('syncShare'));
+  const undo = syncUndo.get();
   return h('div', {class: 'hw-sync'}, h('p', {class: 'fine', text: t('syncLead')}), qr,
+    undo ? h('button', {type: 'button', class: 'text-link sync-undo', onclick: e => { undoMerge(); e.target.remove(); }}, t('syncUndoLong', {d: longDate(undo.at, false)})) : '',
     h('input', {type: 'text', readonly: true, dir: 'ltr', value: url, 'aria-label': t('syncTitle'), onfocus: e => e.target.select()}),
     h('div', {class: 'hw-share', onclick: e => { if (e.target.closest('button, a')) backupStore.saved(); }}, h('button', {type: 'button', class: 'ctl strong', onclick: e => copyText(url, e.currentTarget)}, t('coachCopy')), share));
 }
 // the coach's summary: what the pupil did, in numbers, as a link; no name, nothing sent anywhere
 // (coach: src/feat/coach.js, loaded on demand)
+// an opening that came in a link is added only after a yes: its name and lines are somebody else's text
+function repLinkDialog(r) {
+  const dlg = h('dialog', {class: 'sync-dialog rep-link-dialog', dir: lang === 'he' ? 'rtl' : 'ltr'});
+  const close = () => { dlg.close(); dlg.remove(); };
+  dlg.append(h('h2', {text: t('repLinkAsk')}), h('p', {}, h('strong', {text: '«' + r.name[0] + '»'}), ' · ', t('repLinkWhat', {n: r.lines.length, side: t(r.side === 'b' ? 'sideB' : 'sideW')})),
+    h('p', {class: 'fine link-note', text: t('linkNote')}),
+    h('div', {class: 'hw-share'}, h('button', {type: 'button', class: 'ctl strong', 'data-rep-add': '', onclick: () => { close(); repStore.addCustom(r); repStore.choose(r.id); setMode('rep', {puzzle: r.id}); }}, t('repLinkAdd')),
+      h('button', {type: 'button', class: 'ctl', onclick: close}, t('syncCancel'))));
+  document.body.append(dlg); try { dlg.showModal(); } catch { dlg.setAttribute('open', ''); }
+}
+// the progress as it was before the last merge, kept for a week so that a wrong link can be undone
+const syncUndo = {
+  get() { try { const d = JSON.parse(localStorage.getItem('simba-sync-undo') || 'null'); return d && d.at >= addDays(today(), -7) && d.c && typeof d.c === 'object' ? d : null; } catch { return null; } },
+  keep() { try { localStorage.setItem('simba-sync-undo', JSON.stringify({at: today(), c: rawCopy()})); } catch {} },
+  back() { const d = this.get(); if (!d) return false; restoreProgress(d.c); try { localStorage.removeItem('simba-sync-undo'); } catch {} return true; }
+};
+const undoMerge = () => { if (!syncUndo.back()) return; $('.undo-bar')?.remove(); respect.paint?.(); banner(t('syncUndone'), '', 'seen'); if (F.HomeworkController && controller instanceof F.HomeworkController) controller.choose(controller.set, false); };
 async function syncDialog(code) {
   const d = await decodeProgress(code);
   if (!d) return banner(t('syncBad'), '', 'failed');
@@ -857,7 +876,9 @@ async function syncDialog(code) {
   dlg.append(h('h2', {text: t('syncAsk')}), h('p', {text: t('syncWhat', progressSummary(d))}), h('p', {class: 'fine', text: t('syncMerge')}),
     h('div', {class: 'hw-share'},
       h('button', {type: 'button', class: 'ctl strong', onclick: () => {
-        applyProgress(mergeProgress(snapshot(), d)); close();
+        syncUndo.keep(); applyProgress(mergeProgress(snapshot(), d)); close();
+        $('.undo-bar')?.remove();
+        document.body.append(h('div', {class: 'update-bar undo-bar', role: 'status'}, h('span', {text: t('syncUndoAsk')}), h('button', {type: 'button', class: 'ctl', 'data-undo': '', onclick: undoMerge}, t('syncUndoDo')), h('button', {type: 'button', class: 'text-link', onclick: e => e.target.closest('.undo-bar').remove()}, t('reportClose'))));
         if (F.HomeworkController && controller instanceof F.HomeworkController) controller.choose(controller.set, false);
         banner(t('syncDone'), t('hwDiaryTotal', solvedCount()), 'passed');
       }}, t('syncDo')),
@@ -938,7 +959,7 @@ function repClean(x) {
     if (out.length >= 4) lines.push(out.join(' '));
   }
   if (!lines.length) return null;
-  const name = x.n.trim().slice(0, 60) || '?', side = x.s === 'b' ? 'b' : 'w';
+  const name = safeText(x.n, 60) || '?', side = x.s === 'b' ? 'b' : 'w';
   let hsh = 0; for (const ch of name + side + lines.join('|')) hsh = (hsh * 31 + ch.charCodeAt(0)) | 0;
   return {id: 'c' + (hsh >>> 0).toString(36), side, custom: true, name: [name, name, name, name], idea: T.repCustomIdea, lines};
 }
@@ -1406,14 +1427,14 @@ if ('serviceWorker' in navigator && (!navigator.webdriver || (() => { try { retu
   if (ios && !standalone) btn.hidden = false;
   addEventListener('offline', () => banner(t('offlineNote'), '', 'seen'));
 }
-// <X> what the parts loaded on demand share with the page: when a part needs one more name, add it here and to the
-// list at the top of the part (variables that change go through accessors, and the part reads them as X.name)
+// <X> what the parts loaded on demand share with the page (written by the split tool; mutable ones go through accessors)
 const X = {$, addDays, alertsFor, announce, app, APP_VERSION, atNoon, badges, banner, board, bot, Cancelled, CAP, catLeap, catPop, cellsFen, Chess, clampEval, clearResult, clock, COACH, coachDraft, coachReportPanel, get controller() { return controller; }, set controller(v) { controller = v; }, copyText, COVERS, diploma, EMPTY_CELLS, encodeSet, explainBadText, explainText, fenCells, figurine, flyCapture, forcesMate, fullFen, gameId, h, head, hideHud, HOMEWORK, homeworkById, homeworkSheet, HUMAN_MAX, HUMAN_MIN, humanElo, HW_KEEP, hwEntry, hwStore, hwTitle, ic, isMate, iso, jerSmallUrl, jerUrl, keysIn2, lang, LANG_I, learnEntry, learnLog, learnStore, legalFen, LESSONS, levelElo, lineMoves, linkSet, loadArchive, loadDailyPuzzles, loadEco, loadQr, loadStockfish, loadThemes, logStore, longDate, makeWorker, MARK, MATES, matesIn1, mateStart, mateStore, MILESTONES, miniBoard, moveWords, openingInfo, openReview, openReviewT, ownPositions, ownStore, packLink, panel, pause, pick, pickDaily, pieceLabel, pieceSVG, PLAYERS, playNow, playWin, pname, POSE, prefix, printBoard, printOut, PUZZLES, puzzleState, rating, renderHud, repAll, repCheckLine, repClean, repeatEntry, repeatSet, repeatStore, repEntry, REPERTOIRE, repFind, repStore, respect, get reviewWorker() { return reviewWorker; }, set reviewWorker(v) { reviewWorker = v; }, sanOf, sanText, savePuzzles, seenOpenings, setMode, severity, sheetToSan, showNextSteps, showOpening, showResult, simbaLineMove, simbaNap, simbaPeek, site, solvedCount, sound, speak, STAGE_KEY, stockfishReviewer, get stopFilm() { return stopFilm; }, set stopFilm(v) { stopFilm = v; }, stopReview, streak, surname, syncPanel, t, taskOf, TASKS, get THEME_DATA() { return THEME_DATA; }, set THEME_DATA(v) { THEME_DATA = v; }, themeDone, THUMB, today, tweakFor, uciMove, unpackLink, verifySheet, voice, waLink, winEntry, winKey, winStore};
 // </X>
 // when the first screen has settled, fetch the parts most people open next, so that the first press does not wait
 // (not on a metered connection that asked to save data)
 if (!navigator.connection?.saveData) setTimeout(() => { for (const p of ['play', 'daily', 'puzzle']) part(p).catch(() => {}); }, 2500);
-window.__simba = {version: APP_VERSION, bot, board, get controller() { return controller; }, PUZZLES, puzzleState, openReview, showResult, WINS};
+// (the game's internals are reachable from outside only in an automated browser, for the checks)
+if (navigator.webdriver) window.__simba = {version: APP_VERSION, bot, board, get controller() { return controller; }, PUZZLES, puzzleState, openReview, showResult, WINS};
 
 // the origin comic slides in when it scrolls into view
 { const o = $('#origin'); if (o) { if ('IntersectionObserver' in window) new IntersectionObserver((es, io) => { if (es.some(e => e.isIntersecting)) { o.classList.add('seen'); io.disconnect(); } }, {threshold: .2}).observe(o); else o.classList.add('seen'); } }

@@ -32,7 +32,7 @@ class HomeworkController {
     this.me = this.chess.turn();
     board.set({chess: this.chess, orientation: this.me, interactive: true, mover: this.me, last: null});
     head.replaceChildren(
-      h('p', {class: 'kicker', text: set.repeat ? t('repeatKicker', {d: p[4].set.own ? t('ownCard') : hwTitle(p[4].set)}) : set.own ? t('ownKicker', {d: longDate(set.date)}) : set.date ? t('hwKicker', {d: longDate(set.date)}) : t('hwFromLink')}),
+      h('p', {class: 'kicker', text: set.repeat ? t('repeatKicker', {d: p[4].set.own ? t('ownCard') : hwTitle(p[4].set)}) : set.own ? t('ownKicker', {d: longDate(set.date)}) : set.custom ? t('hwFromLink') + (set.date ? ' · ' + longDate(set.date) : '') : set.date ? t('hwKicker', {d: longDate(set.date)}) : t('hwFromLink')}),
       h('h2', {class: 'question', text: hwTitle(set)}),
       h('p', {class: 'meta'}, h('strong', {text: set.own && this.task !== 'm1' ? t('ownTask') : t('task_' + this.task)}), ' · ', h('span', {class: 'side-chip ' + this.me, 'aria-hidden': 'true'}), t(this.me === 'w' ? 'sideW' : 'sideB'), ' · ',
         t('hwPos', {i: i + 1, n: set.positions.length}), p[1] ? ' · ' + t('hwNum', {id: p[1]}) : ''));
@@ -40,7 +40,9 @@ class HomeworkController {
     this.feedback = h('div', {class: 'feedback', role: 'status'}, this.bad ? h('p', {class: 'wrong', text: t('hwBadLink')}) : '', tip ? h('p', {class: 'theme-what', text: t(tip)}) : '');
     this.actions = h('div', {class: 'puzzle-actions'});
     const wide = matchMedia('(min-width: 900px)').matches;
-    panel.replaceChildren(wide ? this.feedback : '', this.setCard(), this.diary(), this.archive());
+    // a set that came in a link and is not one of the player's own: said plainly, it is not from the club's list
+    const foreign = set.custom && !set.own && !set.repeat ? h('p', {class: 'link-note', role: 'note'}, ic('hint'), t('linkNote')) : '';
+    panel.replaceChildren(wide ? this.feedback : '', foreign, this.setCard(), this.diary(), this.archive());
     $('#board-controls').replaceChildren(...[this.actions, wide ? null : this.feedback].filter(Boolean));
     this.renderActions();
   }
