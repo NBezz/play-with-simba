@@ -1628,3 +1628,10 @@ html[data-holiday=hanukkah] #board-host .board{outline:2px solid rgba(255,211,10
 .ladder input[type=range]{width:100%;accent-color:#ff3d8b;height:28px}
 .ladder-value{font-family:var(--display);font-size:1.15rem;color:#ffb35c;margin-inline-start:.4rem}
 .ladder small{color:var(--soft)}
+/* v153: the chess clock */
+.choices.four{grid-template-columns:repeat(4,1fr)}
+@media (max-width:520px){.choices.four{grid-template-columns:repeat(2,1fr)}}
+.hud-clock{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-weight:700;font-size:1.15rem;padding:.25rem .55rem;border-radius:8px;background:rgba(0,0,0,.35);border:1px solid var(--glass-line);margin-inline-start:.5rem;min-width:4.2ch;text-align:center;direction:ltr}
+.hud-clock.run{background:#fff;color:#1a0c38;border-color:#fff}
+.hud-clock.low{color:#ff5a6e}
+.hud-clock.run.low{background:#ff3b5c;color:#fff;border-color:#ff3b5c}

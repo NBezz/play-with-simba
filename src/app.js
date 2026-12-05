@@ -798,9 +798,9 @@ class PlayController {
     bot.ensure(); // start downloading the engine while the player chooses
     this.showSetup();
   }
-  destroy() { this.token++; bot.cancel(); stopReview(); simbaPeek(false); board.setAlerts(null); }
+  destroy() { this.token++; bot.cancel(); stopReview(); simbaPeek(false); board.setAlerts(null); this.clockStop(); }
   showSetup() {
-    this.token++; bot.cancel(); stopReview(); board.setAlerts(null);
+    this.token++; bot.cancel(); stopReview(); board.setAlerts(null); this.clockStop(); this.clock = null;
     hideHud(); clearResult();
     this.chess = new Chess();
     board.set({chess: this.chess, orientation: this.settings.colour === 'b' ? 'b' : 'w', interactive: false, mover: 'w', last: null});
@@ -815,12 +815,12 @@ class PlayController {
     const ladderOut = h('output', {class: 'ladder-value', text: String(start)});
     const ladderIn = h('input', {type: 'range', name: 'humanRange', min: HUMAN_MIN, max: HUMAN_MAX, step: 50, value: start, 'aria-label': t('ladder'),
       oninput: e => { const v = +e.target.value; ladderOut.textContent = String(v); form.dataset.human = String(v); form.querySelector(`input[name=level][value=${v < 1000 ? 'novice' : 'club'}]`).checked = true; }});
-    const ladder = h('div', {class: 'ladder'}, h('label', {}, h('span', {}, h('strong', {text: t('ladder')}), ' ', ladderOut), ladderIn), h('small', {text: t('ladderSub', {r: rating.known() ? rating.get().r : '?'})}));
+    const ladder = h('div', {class: 'ladder'}, h('label', {}, h('span', {}, h('strong', {text: t('ladder')}), ' ', ladderOut), ladderIn), h('small', {text: rating.known() ? t('ladderSub', {r: rating.get().r}) : t('ladderSubNew')}));
     const form = h('form', {class: 'setup', onsubmit: e => {
       e.preventDefault();
       const data = new FormData(form);
       this.settings = {colour: data.get('colour'), level: data.get('level'), gmElo: data.get('gmElo') || 'max', adaptive: data.get('adaptive') === 'on', threats: data.get('threats') === 'on', thoughts: data.get('thoughts') === 'on',
-        human: ['novice', 'club'].includes(data.get('level')) && form.dataset.human ? +form.dataset.human : null};
+        human: ['novice', 'club'].includes(data.get('level')) && form.dataset.human ? +form.dataset.human : null, clock: data.get('clock') || 'none'};
       try { sessionStorage.setItem('simba-settings', JSON.stringify(this.settings)); } catch {}
       this.start();
     }},
@@ -839,6 +839,10 @@ class PlayController {
             h('input', {type: 'radio', name: 'gmElo', value: v, checked: (this.settings.gmElo || 'max') === v, onchange: () => { form.querySelector('input[name=level][value=gm]').checked = true; }}),
             h('span', {text: v === 'max' ? t('gmMax') : v}))))),
         h('p', {class: 'gm-credit'}, h('a', {href: 'https://github.com/nmrugg/stockfish.js', target: '_blank', rel: 'noopener', text: t('gmCredit')}))),
+      h('fieldset', {}, h('legend', {text: t('clockTitle')}),
+        h('div', {class: 'choices four'}, ...[['none', t('clockNone')], ['15+10', '15+10'], ['10+0', '10+0'], ['5+3', '5+3']].map(([v, label]) => h('label', {class: 'choice small'},
+          h('input', {type: 'radio', name: 'clock', value: v, checked: (this.settings.clock || 'none') === v}), h('span', {}, h('strong', {text: label}))))),
+        h('p', {class: 'fine', text: t('clockSub')})),
       h('div', {class: 'my-rating'},
         h('p', {title: t('ratingSure')}, h('strong', {text: rating.known() ? t('yourRating', {r: me.r, d: rating.spread(me)}) : t('ratingNew')}), h('small', {text: t('ratingLocal')})),
         h('label', {class: 'adapt'}, h('input', {type: 'checkbox', name: 'adaptive', checked: this.settings.adaptive !== false}),
@@ -871,6 +875,7 @@ class PlayController {
     this.over = null; this.rated = false; this.ratingChange = null; this.lastScore = undefined;
     $('#next-steps').hidden = true;
     clearResult(); board.clearArrows();
+    this.clockStart();
     const ev = $('.eval-bar'); ev.hidden = false; ev.style.setProperty('--p', '50%'); ev.querySelector('.eval-num')?.remove();
     board.set({chess: this.chess, orientation: this.colour, interactive: true, mover: this.colour, last: null});
     this.status = h('p', {class: 'status', role: 'status'});
@@ -915,6 +920,7 @@ class PlayController {
     // the threat map, on the player's turn only (src/alerts.js)
     board.setAlerts(this.settings.threats !== false && !this.over && !thinking && this.chess.turn() === this.colour ? alertsFor(this.chess, this.colour) : null);
     renderHud(this.chess, this.colour, t({novice: 'novice', club: 'club_', expert: 'expert', master: 'master', gm: 'gm'}[this.level]), thinking);
+    this.clockPaint();
     simbaPeek(thinking);
     this.napWatch(!this.over && !thinking && this.chess.turn() === this.colour);
     const hist = this.chess.history();
@@ -1003,6 +1009,7 @@ class PlayController {
     if (token !== this.token || controller !== this) return;
     announce(t('moved', {piece: '', from, to}).trim() + (move.san.includes('+') ? ' · ' + t('check') : ''));
     this.remark(move, true);
+    this.clockPress(this.colour);
     if (this.checkOver()) return;
     this.botTurn();
   }
@@ -1025,8 +1032,10 @@ class PlayController {
       this.update();
       try { reply = await request; } catch (e) { if (e instanceof Cancelled) return; throw e; }
     }
-    // A quick reply still gets a short pause so the move is visible as Simba's.
-    const wait = 450 - (performance.now() - started);
+    // A quick reply still gets a short pause so the move is visible as Simba's. With a clock he takes a human
+    // amount of time: longer in the middlegame, shorter when his own time runs low, never more than four seconds.
+    const sim = this.clock && !reply.book ? Math.min(4000, this.clockLeft(this.chess.turn()) / 60 * (.4 + Math.random() * 1.2), 600 + this.chess.history().length * 120) : 0;
+    const wait = Math.max(450, sim) - (performance.now() - started);
     if (wait > 0) await new Promise(r => setTimeout(r, wait));
     if (token !== this.token) return;
     // Simba's thoughts (beginner and club): the moves he weighed appear faintly, then the chosen one stays
@@ -1050,6 +1059,7 @@ class PlayController {
     }
     await board.set({last: {from: move.from, to: move.to}});
     if (token !== this.token) return;
+    this.clockPress(this.colour === 'w' ? 'b' : 'w');
     announce(t('simbaMoved', {move: move.san}));
     if (typeof reply.score === 'number' && reply.score > 29700 && !this.mateShown && !this.chess.isGameOver()) {
       // Simba has found a forced mate and says so, like a stamp in a game
@@ -1074,7 +1084,48 @@ class PlayController {
     this.rated = true;
     this.ratingChange = rating.update(this.settings.human && ['novice', 'club'].includes(this.level) ? humanElo(this.settings.human) : levelElo(this.level, this.settings.gmElo), score);
   }
+  // ----- the chess clock (minutes + seconds added per move); time starts after the player's first move -----
+  clockStart() {
+    this.clockStop(); this.clock = null;
+    const m = /^(\d+)\+(\d+)$/.exec(this.from ? '' : this.settings.clock || '');
+    if (!m) return;
+    this.clock = {w: +m[1] * 60000, b: +m[1] * 60000, inc: +m[2] * 1000, run: null, at: 0};
+  }
+  clockLeft(c) { const k = this.clock; return Math.max(0, k[c] - (k.run === c ? performance.now() - k.at : 0)); }
+  // the side that has just moved stops its clock and gets the increment; the other side's clock starts
+  clockPress(moved) {
+    const k = this.clock; if (!k || this.over) return;
+    if (k.run === moved) k[moved] = this.clockLeft(moved) + k.inc;
+    k.run = moved === 'w' ? 'b' : 'w'; k.at = performance.now();
+    clearInterval(this.clockTimer);
+    this.clockTimer = setInterval(() => { if (controller !== this) return this.clockStop(); this.clockPaint(); if (!this.over && this.clockLeft(this.colour) <= 0 && k.run === this.colour) this.flag(); }, 250);
+    this.clockPaint();
+  }
+  clockStop() { clearInterval(this.clockTimer); if (this.clock?.run) { this.clock[this.clock.run] = this.clockLeft(this.clock.run); this.clock.run = null; } }
+  clockPaint() {
+    const k = this.clock; if (!k) return;
+    for (const c of ['w', 'b']) {
+      const host = $(c === this.colour ? '.hud.bottom' : '.hud.top'); if (!host) continue;
+      let el = host.querySelector('.hud-clock'); if (!el) { el = h('span', {class: 'hud-clock', role: 'timer'}); host.append(el); }
+      const ms = this.clockLeft(c), sec = Math.ceil(ms / 1000);
+      el.textContent = Math.floor(sec / 60) + ':' + String(sec % 60).padStart(2, '0');
+      el.classList.toggle('run', k.run === c); el.classList.toggle('low', ms < 30000);
+    }
+  }
+  // the player's time has run out
+  flag() {
+    this.token++; bot.cancel(); this.clockStop();
+    this.over = t('timeOut'); this.update();
+    app.dataset.result = 'simbaWins';
+    announce(t('resultTitle') + '. ' + this.over);
+    if (this.chess.history().length) logStore.game(gameId(this.chess.history({verbose: true})), 'l', this.level);
+    this.rate(0);
+    setTimeout(() => { if (this.over) showResult('simbaWins', this.over, 0); }, 450);
+    showNextSteps({again: () => this.start()});
+    if (this.chess.history().length) panel.prepend(h('button', {type: 'button', class: 'ctl review-open wide', onclick: () => transit(() => openReview(this))}, ic('chart'), h('span', {text: t('reviewBtn')})));
+  }
   resign() {
+    this.clockStop();
     this.over = t('simbaResigns');
     if (this.chess.history().length) logStore.game(gameId(this.chess.history({verbose: true})), 'w', this.level);
     this.update();
@@ -1096,6 +1147,7 @@ class PlayController {
     else if (c.isInsufficientMaterial()) result = t('insufficient');
     else if (c.isDraw()) result = t('fifty');
     if (!result) { this.update(); return false; }
+    this.clockStop();
     this.over = result;
     if (this.from?.win) {
       // the won position: only mate counts
