@@ -45,5 +45,17 @@ async def main():
         await pg.click('#board-host .square[data-square="c3"]'); print('m c3 clicked', json.dumps(await pg.evaluate(B)))
         await pg.click('#board-host .square[data-square="b5"]'); await pg.wait_for_timeout(900)
         print('m b5 clicked', json.dumps(await pg.evaluate(B)), (await pg.inner_text('.feedback')).split(chr(10))[0][:60])
+        # three ways to press a square on a fresh phone-sized page with touch: mouse click, tap, and the button's click()
+        for how in ['click', 'tap', 'js']:
+            ctx = await b.new_context(viewport={'width': 390, 'height': 844}, device_scale_factor=2, has_touch=True)
+            q = await ctx.new_page()
+            await q.goto(BASE + '/ru-play-with-simba#position-1'); await q.wait_for_timeout(3000)
+            sel = '#board-host .square[data-square="c3"]'
+            if how == 'click': await q.click(sel)
+            elif how == 'tap': await q.tap(sel)
+            else: await q.evaluate(f"document.querySelector('{sel}').click()")
+            await q.wait_for_timeout(1500)
+            print('press', how, await q.evaluate("({selected: window.__simba.board.selected, targets: window.__simba.board.targets.length, interactive: window.__simba.board.interactive})"))
+            await ctx.close()
         await b.close()
 asyncio.run(main())
