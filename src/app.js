@@ -200,6 +200,7 @@ function transit(change, kind = 'mode') {
   let done = false;
   const run = () => { if (!done) { done = true; change(); } };
   let vt; try { vt = document.startViewTransition(run); } catch { delete document.documentElement.dataset.vt; return run(); }
+  vt.ready?.catch(() => {}); vt.updateCallbackDone?.catch(() => {});
   setTimeout(() => { if (!done) { try { vt.skipTransition(); } catch {} run(); } }, 400);
   vt.finished.catch(() => {}).finally(() => { if (document.documentElement.dataset.vt === kind) delete document.documentElement.dataset.vt; });
 }
