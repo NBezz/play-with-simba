@@ -221,7 +221,7 @@ export const T = {
   streakN: ['Days in a row: {n}', 'Дней подряд: {n}', 'ימים ברציפות: {n}', 'Jours de suite : {n}'],
   streakBest: ['best {n}', 'рекорд {n}', 'שיא {n}', 'record {n}'],
   streakHint: ['Solve the puzzle 7 days in a row and get a medal', 'Решай задачу 7 дней подряд и получишь медаль', 'פתרו את החידה 7 ימים ברציפות וקבלו מדליה', 'Résous le problème 7 jours de suite et gagne une médaille'],
-  yourRating: ['Your rating ≈ {r} ± {d}', 'Твой рейтинг ≈ {r} ± {d}', 'הדירוג שלך ≈ {r} ± {d}', 'Ton classement ≈ {r} ± {d}'],
+  yourRating: ['Your rating ≈ {r} ± {d}', 'Твой рейтинг ≈ {r} ± {d}', 'הדירוג שלך ≈ \u2066{r} ± {d}\u2069', 'Ton classement ≈ {r} ± {d}'],
   ratingSure: ['The ± shows how sure the rating is: it narrows as you play and solve, and widens a little after a long break.', 'Число после ± показывает, насколько рейтинг точен: с каждой партией и задачей оно уменьшается, а после долгого перерыва немного растёт.', 'המספר אחרי ± מראה כמה הדירוג מדויק: הוא קטן עם כל משחק וחידה, וגדל מעט אחרי הפסקה ארוכה.', 'Le nombre après ± montre la précision du classement : il diminue à chaque partie et exercice, et augmente un peu après une longue pause.'],
   ratingNew: ['Your rating appears after a few games and puzzles', 'Рейтинг появится после нескольких партий и задач', 'הדירוג יופיע אחרי כמה משחקים וחידות', 'Ton classement apparaîtra après quelques parties et problèmes'],
   ratingChange: ['rating {r} ({d})', 'рейтинг {r} ({d})', 'דירוג {r} ({d})', 'classement {r} ({d})'],

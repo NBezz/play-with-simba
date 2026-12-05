@@ -1602,7 +1602,7 @@ function showReport(x) {
   const sets = Array.isArray(x.hw) ? x.hw.slice(0, 40).map(([id, sv, c, n]) => { const set = homeworkById(String(id)); return set ? h('li', {text: t('hwMonthLine', {d: longDate(set.date, false), title: hwTitle(set), s: num(sv), n: num(n)}) + ' · ' + t('reportClean', {c: num(c)})}) : ''; }) : [];
   dlg.append(h('h2', {text: t('reportTitle')}), h('p', {class: 'fine', text: t('reportWhen', {d: longDate(/^\d{4}-\d\d-\d\d$/.test(x.d) ? x.d : today())})}),
     h('table', {class: 'report-table'}, h('tbody', {},
-      row(t('reportRating'), num(x.r) + ' ± ' + Math.round(num(x.rd) / 10) * 10),
+      row(t('reportRating'), iso(num(x.r) + ' ± ' + Math.round(num(x.rd) / 10) * 10)),
       row(t('reportWeek'), t('reportWeekV', {s: num(x.w?.hw), c: num(x.w?.clean)})),
       row(t('reportGames'), t('reportGamesV', {w: num(x.g?.w), d: num(x.g?.d), l: num(x.g?.l)})),
       row(t('reportErrors'), num(x.e?.games) ? t('reportErrorsV', {n: num(x.e.games), hung: num(x.e.hung), missed: num(x.e.missed)}) : t('reportNoReview')),
