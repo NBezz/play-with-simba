@@ -2168,7 +2168,7 @@ class DailyController {
         b.querySelector('.theme-pc').innerHTML = pieceSVG(info.piece, 'mini');
         return b;
       }));
-    }).catch(() => { if (controller === this) head.querySelector('.status')?.replaceChildren(t('loadFailed')); });
+    });
     return box;
   }
   // another puzzle near the player's rating; it moves the rating but not the streak
