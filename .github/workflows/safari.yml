@@ -37,6 +37,9 @@ jobs:
           nohup ./scripts/serve-test.sh > /tmp/serve.log 2>&1 &
           for i in $(seq 1 30); do curl -sf http://localhost:4173/ru-play-with-simba > /dev/null && break; sleep 1; done
       - run: mkdir -p shots
+      - name: Probe
+        run: python test/webkit_probe.py
+        if: always()
       - name: Homework
         run: python test/homework_e2e.py
       - name: Homework v149
