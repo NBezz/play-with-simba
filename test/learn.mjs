@@ -1,8 +1,13 @@
 // The course "From zero" (src/learn.js): every step can be done, the stored pars are right, the texts are complete.
 import {Chess} from 'chess.js';
-import {LESSONS, TASK, WRONG, minMoves, firstMove, answers, judge, taskKey, battleMove, battleResult, goFen} from '../src/learn.js';
+import {alertsFor} from '../src/alerts.js';
+import {LESSONS, TASK, WRONG, minMoves, firstMove, answers, judge, taskKey, battleMove, battleResult, goFen, useChess} from '../src/learn.js';
+import {LESSONS as INDEX} from '../src/learn-index.js';
+useChess(Chess, alertsFor);
 let bad = 0, steps = 0;
 const fail = (...a) => { bad++; console.log('FAIL', ...a); };
+// the short index the first screen uses must agree with the lessons
+if (JSON.stringify(INDEX) !== JSON.stringify(LESSONS.map(L => ({id: L.id, piece: L.piece, title: L.title, steps: L.steps.map(st => ({k: st.k}))})))) fail('learn-index.js differs from learn.js');
 const four = (x, what) => { if (!Array.isArray(x) || x.length !== 4 || x.some(s => typeof s !== 'string' || !s.trim() || s.includes('—'))) fail('text', what); };
 for (const [k, v] of Object.entries(TASK)) four(v, 'TASK.' + k);
 for (const [k, v] of Object.entries(WRONG)) four(v, 'WRONG.' + k);

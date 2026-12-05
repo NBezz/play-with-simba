@@ -1,0 +1,200 @@
+// Part of the game loaded on demand: daily (see PARTS in app.js). It imports nothing from the page:
+// everything shared comes in through X, and what the page needs back is returned at the end.
+export default X => {
+const {loadDailyPuzzles, $, Chess, MATES, app, badges, banner, board, catPop, explainText, h, head, hwEntry, ic, lang, learnEntry, loadThemes, mateStore, panel, pause, pick, pickDaily, pieceSVG, rating, repEntry, respect, setMode, sound, streak, t, themeDone, today, uciMove, winEntry} = X;
+class DailyController {
+  constructor() {
+    app.dataset.phase = 'puzzle';
+    head.replaceChildren(h('h2', {class: 'panel-title', text: t('modeDaily')}));
+    panel.replaceChildren(h('p', {class: 'fine', text: t('loading')}));
+    $('#board-controls').replaceChildren();
+    this.init();
+  }
+  destroy() { clearTimeout(this.timer); this.gone = true; board.clearMarks(); board.clearArrows(); }
+  async init() {
+    let DAILY;
+    // a page left while the puzzles load (or a lost connection) must not end in an error
+    try { ({DAILY} = await loadDailyPuzzles()); } catch { if (X.controller === this) panel.replaceChildren(h('p', {class: 'fine', text: t('loadFailed')}), h('button', {type: 'button', class: 'ctl', onclick: () => this.init()}, ic('retry'), t('tryAgain'))); return; }
+    if (X.controller !== this) return;
+    this.list = DAILY;
+    this.day = today();
+    this.rec = streak.forToday(this.day);
+    let p = this.rec.id ? DAILY.find(x => x[0] === this.rec.id) : null;
+    if (!p) { p = pickDaily(DAILY, this.day, rating.get().r); this.rec.id = p[0]; streak.save(this.rec); }
+    this.practice = false; this.theme = null;
+    this.load(p);
+  }
+  // the next puzzle of a theme: the unsolved one closest to the player's rating
+  async train(theme) {
+    const data = await loadThemes();
+    if (!data || X.controller !== this) return;
+    const done = new Set(themeDone.get()[theme] || []), r = rating.get().r;
+    const all = data.themes[theme].map(i => data.puz[i]);
+    const open = all.filter(p => !done.has(p[0]) && p[0] !== this.p?.[0]);
+    const pool = open.length ? open : all;
+    const p = pool.reduce((a, b) => Math.abs(b[3] - r - 50) < Math.abs(a[3] - r - 50) ? b : a);
+    this.practice = true; this.theme = theme;
+    this.load([p[0], p[1], p[2], p[3], theme]);
+    $('.feedback')?.scrollIntoView({block: 'nearest', behavior: 'smooth'});
+  }
+  mateEntry() {
+    const best = mateStore.get();
+    return h('section', {class: 'theme-train mate-train'}, h('h3', {text: t('mateTitle')}), h('p', {class: 'fine', text: t('mateLead')}),
+      h('div', {class: 'theme-grid'}, ...Object.keys(MATES).map(k => {
+        const b = h('button', {type: 'button', class: 'theme-btn', onclick: () => setMode('mate', {puzzle: k})},
+          h('span', {class: 'theme-pc'}), h('span', {}, h('strong', {text: t('mate_' + k)}), h('small', {class: 'mate-stars', text: '★'.repeat(best[k] || 0) + '☆'.repeat(3 - (best[k] || 0))})));
+        b.querySelector('.theme-pc').innerHTML = pieceSVG(MATES[k].piece, 'mini');
+        return b;
+      })));
+  }
+  themeGrid() {
+    const box = h('section', {class: 'theme-train'}, h('h3', {text: t('themeTitle')}), h('p', {class: 'fine', text: t('themeLead')}));
+    const grid = h('div', {class: 'theme-grid'});
+    box.append(grid);
+    loadThemes().then(data => {
+      if (!data) { box.remove(); return; }
+      const done = themeDone.get();
+      grid.replaceChildren(...Object.keys(data.themes).filter(k => data.info[k]).map(k => {
+        const info = data.info[k], n = (done[k] || []).length, total = data.themes[k].length;
+        const b = h('button', {type: 'button', class: 'theme-btn' + (this.theme === k ? ' current' : ''), onclick: () => this.train(k)},
+          h('span', {class: 'theme-pc'}), h('span', {}, h('strong', {text: pick(info.name, lang)}), h('small', {text: t('themeProgress', {n, total})})),
+          h('i', {class: 'theme-bar', style: `--p:${Math.min(1, n / Math.min(total, 20))}`}));
+        b.querySelector('.theme-pc').innerHTML = pieceSVG(info.piece, 'mini');
+        return b;
+      }));
+    });
+    return box;
+  }
+  // another puzzle near the player's rating; it moves the rating but not the streak
+  more() {
+    if (this.theme) return this.train(this.theme);
+    const r = rating.get().r, near = this.list.filter(x => Math.abs(x[3] - r - 50) <= 200 && x[0] !== this.p[0]);
+    this.practice = true;
+    this.load(near[Math.floor(Math.random() * near.length)] || this.list[Math.floor(Math.random() * this.list.length)]);
+  }
+  async load(p, {replay = false} = {}) {
+    clearTimeout(this.timer); board.clearArrows(); board.clearMarks();
+    const token = this.token = (this.token || 0) + 1;
+    this.p = p; this.line = p[2].split(' '); this.step = 1; this.mistakes = 0; this.hints = 0; this.finished = false; this.replay = replay;
+    this.chess = new Chess(p[1]);
+    const me = this.chess.turn() === 'w' ? 'b' : 'w';             // the first move in the line is the opponent's
+    board.set({chess: this.chess, orientation: me, interactive: false, mover: me, last: null});
+    const dayName = new Intl.DateTimeFormat(lang, {day: 'numeric', month: 'long', timeZone: 'Asia/Jerusalem'}).format(new Date());
+    head.replaceChildren(
+      h('p', {class: 'kicker', text: this.theme && X.THEME_DATA ? t('themeKicker', {name: pick(X.THEME_DATA.info[this.theme].name, lang)}) : this.practice ? t('dailyPracticeKicker') : t('dailyKicker', {d: dayName})}),
+      h('h2', {class: 'question', text: t(me === 'w' ? 'dailyWhite' : 'dailyBlack')}),
+      h('p', {class: 'meta'}, t('dailyRating', {r: p[3]}), ' · ', h('a', {href: 'https://lichess.org/training/' + p[0], target: '_blank', rel: 'noopener', text: t('lichessCredit')})));
+    this.feedback = h('div', {class: 'feedback', role: 'status'},
+      this.theme && X.THEME_DATA ? h('p', {class: 'theme-what', text: pick(X.THEME_DATA.info[this.theme].what, lang)}) : '',
+      h('p', {class: 'fine', text: t('dailyOpponent')}));
+    this.actions = h('div', {class: 'puzzle-actions'});
+    const wide = matchMedia('(min-width: 900px)').matches;
+    panel.replaceChildren(wide ? this.feedback : '', this.streakCard(), hwEntry(), learnEntry(), repEntry(), this.themeGrid(), this.mateEntry(), winEntry());
+    $('#board-controls').replaceChildren(...[this.actions, wide ? null : this.feedback].filter(Boolean));
+    const doneToday = !this.practice && !replay && this.rec.state;
+    this.renderActions(doneToday);
+    if (doneToday) { this.showLine(true); this.feedback.replaceChildren(h('p', {class: 'right', text: t('dailyDone')})); return; }
+    await pause(700);
+    if (X.controller !== this || token !== this.token) return;
+    const m = this.chess.move(uciMove(this.line[0]));
+    await board.set({last: {from: m.from, to: m.to}, interactive: true});
+  }
+  // the whole solution, played out on the board (instantly for a puzzle already done today)
+  async showLine(instant) {
+    const token = this.token;
+    for (let i = this.chess.history().length; i < this.line.length; i++) {
+      const m = this.chess.move(uciMove(this.line[i]));
+      if (!instant) { if (i % 2) board.arrow(m.from, m.to); await board.set({last: {from: m.from, to: m.to}, interactive: false}); await pause(650); if (X.controller !== this || token !== this.token) return; }
+      else if (i === this.line.length - 1) board.set({last: {from: m.from, to: m.to}, interactive: false});
+    }
+  }
+  streakCard() {
+    const s = this.rec, r = rating.get();
+    const lit = s.streak ? (s.streak % 7 || 7) : 0;
+    return h('div', {class: 'streak-card'},
+      h('div', {class: 'streak-dots', 'aria-hidden': 'true'}, ...Array.from({length: 7}, (_, i) => h('i', {class: i < lit ? 'on' : ''}))),
+      h('p', {}, h('strong', {text: t('streakN', {n: s.streak})}), s.best ? ' · ' + t('streakBest', {n: s.best}) : ''),
+      h('p', {class: 'fine', text: t('streakHint')}),
+      h('p', {class: 'fine', title: t('ratingSure')}, h('strong', {text: rating.known() ? t('yourRating', {r: r.r, d: rating.spread(r)}) : t('ratingNew')}), ' · ', t('ratingLocal')));
+  }
+  renderActions(done = this.finished) {
+    this.actions.replaceChildren(...[
+      !done ? h('button', {type: 'button', class: 'ctl', onclick: () => this.hint()}, ic('hint'), t('hint')) : null,
+      !done ? h('button', {type: 'button', class: 'ctl', onclick: () => this.finish('revealed')}, ic('reveal'), t('showSolution')) : null,
+      done && !this.practice ? h('button', {type: 'button', class: 'ctl', onclick: () => this.load(this.p, {replay: true})}, ic('retry'), t('dailyAgain')) : null,
+      this.practice ? h('button', {type: 'button', class: 'ctl', onclick: () => { this.practice = false; this.theme = null; this.init(); }}, ic('retry'), t('dailyBack')) : null,
+      done ? h('button', {type: 'button', class: 'ctl strong', onclick: () => this.more()}, t('dailyMore'), ic('next')) : null].filter(Boolean));
+  }
+  hint() {
+    if (this.finished) return;
+    if (!this.hints) catPop('idea');
+    this.hints++;
+    const want = uciMove(this.line[this.step]);
+    board.mark(want.from, 'hint');
+    if (this.hints >= 2) board.arrow(want.from, want.to);
+  }
+  async onMove({from, to, promotion}) {
+    if (this.finished || this.busy) return;
+    clearTimeout(this.timer);
+    const before = this.chess.history({verbose: true}).at(-1);
+    let move;
+    try { move = this.chess.move({from, to, promotion}); } catch { return; }
+    const want = this.line[this.step];
+    // the move from the database, or any other move that mates at once (as on Lichess)
+    if (from + to + (promotion || '') === want || this.chess.isCheckmate()) {
+      board.clearMarks(); board.clearArrows();
+      this.busy = true;
+      await board.set({last: {from, to}, interactive: false});
+      this.step++;
+      if (this.step >= this.line.length || this.chess.isCheckmate()) { this.busy = false; return this.finish('solved'); }
+      sound.play('move');
+      this.feedback.replaceChildren(h('p', {class: 'right', text: t('dailyRight')}));
+      await pause(550);
+      if (X.controller !== this) return;
+      const m = this.chess.move(uciMove(this.line[this.step]));
+      this.step++;
+      await board.set({last: {from: m.from, to: m.to}, interactive: true});
+      this.busy = false;
+      return;
+    }
+    this.mistakes++;
+    sound.play('wrong');
+    this.feedback.replaceChildren(h('p', {class: 'wrong', text: t('dailyWrong')}));
+    await board.set({last: {from, to}, interactive: false});
+    this.timer = setTimeout(() => { if (X.controller !== this) return; this.chess.undo(); board.set({last: before ? {from: before.from, to: before.to} : null, interactive: true}); }, 1000);
+  }
+  async finish(how) {
+    if (this.finished) return;
+    this.finished = true;
+    board.set({interactive: false}); board.clearMarks();
+    if (how === 'revealed') await this.showLine(false);
+    if (X.controller !== this) return;
+    const clean = how === 'solved' && !this.mistakes && !this.hints;
+    if (this.theme && how === 'solved') { themeDone.add(this.theme, this.p[0]); const g = panel.querySelector('.theme-train:not(.mate-train)'); if (g) g.replaceWith(this.themeGrid()); }
+    let rc = null;
+    // the rating moves once per puzzle: on its first try (a replay of today's puzzle does not count)
+    if (!this.replay && (this.practice || !this.rec.state)) rc = rating.update(this.p[3], clean ? 1 : 0, 'puzzle');
+    if (!this.practice && !this.replay && !this.rec.state) {
+      this.rec.state = how;
+      if (how === 'solved') { streak.solve(this.rec, this.day); if (this.rec.streak >= 7) badges.earn('week'); }
+      else streak.save(this.rec);
+      const gain = how === 'solved' ? 40 + 10 * Math.min(this.rec.streak, 7) : 10;
+      respect.add(gain);
+      banner(t(how === 'solved' ? 'dailySolved' : 'missionSeen'), '+' + gain + ' ' + t('respect').toUpperCase(), how === 'solved' ? 'passed' : 'seen');
+    }
+    sound.play(how === 'solved' ? 'win' : 'draw');
+    if (how === 'solved') catPop('sit');
+    // the idea of the solution in words (after whatever this method writes into the feedback)
+    try { const c0 = new Chess(this.p[1]); c0.move(uciMove(this.line[0])); const why = explainText(c0.fen(), this.line[1], lang); if (why) setTimeout(() => { if (X.controller === this) this.feedback.append(h('p', {class: 'idea', text: why})); }, 0); } catch {}
+    this.feedback.replaceChildren(
+      h('p', {class: how === 'solved' ? 'right' : 'hint-text', text: how === 'solved' ? t('dailySolved') : t('dailyRevealed')}),
+      rc ? h('p', {class: 'fine', text: t('ratingChange', {r: rc.after, d: (rc.change >= 0 ? '+' : '') + rc.change})}) : '');
+    const card = panel.querySelector('.streak-card');
+    if (card) card.replaceWith(this.streakCard());
+    this.renderActions(true);
+  }
+}
+
+
+return {DailyController};
+};

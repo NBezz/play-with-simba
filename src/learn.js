@@ -4,8 +4,10 @@
 //   q       a real position and one task: give check, mate, get out of check, castle, take the free piece...
 //   battle  the pawn battle against Simba: the first pawn to reach the far rank wins
 // Texts are [en, ru, he, fr]. test/learn.mjs checks every step: the stored par, and that each task can be done.
-import {Chess} from 'chess.js';
-import {alertsFor} from './alerts.js';
+// (the chess rules and the threat map are handed in by whoever loads this file, so that the course, loaded on demand,
+// shares them with the page instead of importing its own copy)
+let Chess, alertsFor;
+export const useChess = (C, alerts) => { Chess = C; alertsFor = alerts; };
 
 export const LESSONS = [
   {id: 'rook', piece: 'wr',
