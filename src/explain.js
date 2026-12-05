@@ -15,6 +15,11 @@ const NAMES = {
 // {P} the piece that moves, {A} and {B} the pieces it concerns ({As}: as a subject), {sq} a square
 const TEXT = {
   mate: ['This is checkmate.', 'Это мат.', 'זה מט.', 'C’est mat.'],
+  backRank: ['Checkmate on the back rank: the king is shut in by his own pieces.', 'Мат по последней горизонтали: короля заперли свои же фигуры.', 'מט בשורה האחרונה: המלך כלוא מאחורי הכלים שלו.', 'Mat du couloir : le roi est enfermé par ses propres pièces.'],
+  skewer: ['A skewer: {A} has to move away, and then {B} behind it is attacked.', 'Сквозной удар: уходит {As}, и под ударом оказывается {Bs} позади.', 'שיפוד: {A} חייב לזוז, ואז {B} שמאחוריו מותקף.', 'Une enfilade : {A} doit s’écarter, et {B} derrière lui est attaqué.'],
+  pinWin: ['The pin wins {A}: it cannot move away, the king is behind it.', 'Связка выигрывает {A}: уйти нельзя, позади король.', 'הריתוק מרוויח את {A}: אי אפשר לזוז, המלך מאחור.', 'Le clouage gagne {A} : impossible de bouger, le roi est derrière.'],
+  noGuard: ['The defender is taken: now {B} has no protection.', 'Защитник взят: теперь {Bs} без защиты.', 'המגן נאכל: עכשיו {B} בלי הגנה.', 'Le défenseur est pris : {B} n’a plus de protection.'],
+  deflect: ['A deflection: if {A} takes, it leaves its post and mate follows.', 'Отвлечение: если {As} возьмёт, защита уйдёт и будет мат.', 'הסחה: אם {A} יאכל, ההגנה תיעלם ויבוא מט.', 'Une déviation : si {A} prend, il quitte son poste et le mat suit.'],
   fork: ['{P} attacks {A} and {B} at once: a fork.', '{P} нападает сразу на {A} и {B}: вилка.', 'מזלג של {P}: גם על {A} וגם על {B}.', '{P} attaque à la fois {A} et {B} : une fourchette.'],
   free: ['{P} takes {A} for free: nobody protects it.', '{P} берёт {A} даром: защиты нет.', 'אכילה בחינם של {A}: אין הגנה.', '{P} prend {A} gratuitement : rien ne le protège.'],
   win: ['{P} takes {A}, which is worth more.', '{P} берёт {A}: это выгодный размен.', 'חילוף משתלם: {A} שווה יותר.', '{P} prend {A}, qui vaut plus.'],
@@ -48,6 +53,7 @@ RAYS.q = [...RAYS.b, ...RAYS.r];
 // a move given as e2e4, as SAN or as chess.js's own object
 const uciMove = (c, uci) => c.move(typeof uci === 'string' && /^[a-h][1-8][a-h][1-8][qrbn]?$/.test(uci) ? {from: uci.slice(0, 2), to: uci.slice(2, 4), promotion: uci[4] || undefined} : uci);
 const matesNext = c => c.moves().some(s => s.endsWith('#'));
+const piece0 = m => m.promotion || m.piece;
 
 // what a move does, most important first (at most `max` items)
 export function explain(fen, uci, max = 2) {
@@ -56,8 +62,20 @@ export function explain(fen, uci, max = 2) {
   // which of my pieces attacked which enemy piece before the move (to tell a discovered attack from an old one)
   const hitBefore = new Set();
   for (const row of c.board()) for (const p of row) if (p && p.color === opp) for (const a of c.attackers(p.square, me)) hitBefore.add(a + p.square);
+  // which enemy piece guarded which before the move (to notice a defender being taken)
+  const guardBefore = new Map();
+  for (const row of c.board()) for (const p of row) if (p && p.color === opp && p.type !== 'k') guardBefore.set(p.square, c.attackers(p.square, opp));
+  const mateBefore = matesNext(c);
   let m; try { m = uciMove(c, uci); } catch { return []; }
-  if (c.isCheckmate()) return [{k: 'mate'}];
+  if (c.isCheckmate()) {
+    // the back rank: a rook or queen mates along the king's own first rank, and the squares in front of him hold his own pieces
+    const k = c.board().flat().find(p => p && p.type === 'k' && p.color === opp), home = opp === 'w' ? '1' : '8', fwd = opp === 'w' ? 1 : -1;
+    if (k.square[1] === home && (piece0(m) === 'r' || piece0(m) === 'q') && m.to[1] === home) {
+      const front = [-1, 0, 1].map(df => step(k.square, df, fwd)).filter(Boolean);
+      if (front.length && front.every(sq => c.get(sq)?.color === opp)) return [{k: 'backRank'}];
+    }
+    return [{k: 'mate'}];
+  }
   const out = [], piece = m.promotion || m.piece;
   if (m.promotion) out.push({k: 'promote'});
   // a fork: the piece that moved attacks two things that matter
@@ -82,11 +100,30 @@ export function explain(fen, uci, max = 2) {
       while ((sq = step(sq, df, dr))) {
         const p = c.get(sq);
         if (!p) continue;
-        if (!first) { if (p.color !== opp || p.type === 'k') break; first = p; continue; }
-        if (p.color === opp && VALUE[p.type] > VALUE[first.type] && (p.type === 'k' || VALUE[p.type] > VALUE[piece] || !guarded(sq))) out.push({k: 'pin', A: first.type, B: p.type});
+        if (!first) { if (p.color !== opp) break; first = {type: p.type, square: sq}; continue; }
+        if (p.color !== opp) break;
+        if (first.type === 'k' || VALUE[first.type] > VALUE[p.type]) {
+          // a skewer: the more valuable piece in front must step aside, and the one behind it falls
+          if (p.type !== 'k' && (first.type === 'k' || VALUE[first.type] > VALUE[piece] || !guarded(first.square)) && (VALUE[p.type] > VALUE[piece] || !guarded(sq)) && VALUE[p.type] >= 3) out.push({k: 'skewer', A: first.type, B: p.type});
+        } else if (VALUE[p.type] > VALUE[first.type] && (p.type === 'k' || VALUE[p.type] > VALUE[piece] || !guarded(sq))) {
+          // pinned to the king and attacked by something cheaper, or not protected at all: the pin wins it
+          if (p.type === 'k' && VALUE[first.type] >= 3 && (VALUE[first.type] > VALUE[piece] || !guarded(first.square))) out.push({k: 'pinWin', A: first.type});
+          else out.push({k: 'pin', A: first.type, B: p.type});
+        }
         break;
       }
     }
+  }
+  // the defender is taken: a piece the captured one guarded is now attacked and has no other protection
+  if (m.captured) for (const [sq, guards] of guardBefore) {
+    if (sq === m.to || !guards.includes(m.to)) continue;
+    const p = c.get(sq);
+    if (p && p.color === opp && VALUE[p.type] >= 3 && c.attackers(sq, me).length && !guarded(sq)) { out.push({k: 'noGuard', B: p.type}); break; }
+  }
+  // a deflection: the piece offers itself, and whichever piece takes it lets mate in
+  if (!mateBefore && !m.captured || !mateBefore && guarded(m.to)) {
+    const takes = c.moves({verbose: true}).filter(x => x.to === m.to && x.captured);
+    if (takes.length && takes.every(x => { c.move(x); const yes = matesNext(c); c.undo(); return yes; })) out.unshift({k: 'deflect', A: takes[0].piece});
   }
   // a discovered attack: another piece of mine, standing still, now attacks something that matters
   let double = false;
@@ -107,10 +144,10 @@ export function explain(fen, uci, max = 2) {
       if (p.type === 'k' || VALUE[p.type] < 3 || theirs.get(p.square) !== 'danger' || !c.attackers(p.square, me).includes(m.to)) continue;
       const ways = c.moves({square: p.square, verbose: true});
       const safe = ways.some(w => { c.move(w); const ok = alertsFor(c, opp).get(w.to) !== 'danger'; c.undo(); return ok; });
-      if (!safe && !fork && !out.some(x => x.k === 'pin')) { out.push({k: 'trap', A: p.type}); break; }
+      if (!safe && !fork && !out.some(x => x.k === 'pin' || x.k === 'pinWin' || x.k === 'skewer')) { out.push({k: 'trap', A: p.type}); break; }
     }
   }
-  if (c.inCheck() && !double && !(fork && hit[0].type === 'k') && !out.some(x => x.k === 'discover' && x.A === 'k')) out.push({k: 'check'});
+  if (c.inCheck() && !double && !(fork && hit[0].type === 'k') && !out.some(x => x.k === 'skewer' && x.A === 'k') && !out.some(x => x.k === 'discover' && x.A === 'k')) out.push({k: 'check'});
   if (!c.inCheck()) {
     // would the same side mate if it could move again?
     try { const parts = c.fen().split(' '); parts[1] = me; parts[3] = '-'; if (matesNext(new Chess(parts.join(' ')))) out.push({k: 'mateThreat'}); } catch {}

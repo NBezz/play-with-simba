@@ -13,7 +13,7 @@ async def main():
         pg = await b.new_page(viewport={'width': 1280, 'height': 900})
         errs = []; pg.on('pageerror', lambda e: errs.append(str(e)))
         await pg.goto(BASE + '/ru-play-with-simba#play'); await pg.evaluate("localStorage.clear()"); await pg.reload(); await pg.wait_for_timeout(700)
-        check('The page runs its own language script', await pg.evaluate("[...document.scripts].some(s => /app-ru\\.js/.test(s.src))") and await pg.evaluate("window.__simba.version") == '154')
+        check('The page runs its own language script', await pg.evaluate("[...document.scripts].some(s => /app-ru\\.js/.test(s.src))") and int(await pg.evaluate("window.__simba.version")) >= 154)
         check('Slider scale names the levels', 'разрядник' in await pg.inner_text('.ladder-scale'))
         # the clock waits while the tab is hidden
         await pg.click('label.choice:has(input[name=clock][value="5+3"])'); await pg.click('label.choice:has(input[value=novice])'); await pg.click('text=Начать партию'); await pg.wait_for_timeout(1200)
@@ -41,7 +41,7 @@ async def main():
         # the group table: sorting, a stale row, the change in rating
         await pg.goto(BASE + '/ru-play-with-simba#coach'); await pg.reload(); await pg.wait_for_timeout(1000)
         await pg.evaluate("localStorage.setItem('simba-group', JSON.stringify([{name: 'Аня', x: {k: 'report', d: '2026-11-01', r: 900, rd: 100, w: {hw: 2, clean: 1}, g: {}, e: {}, rep: 0}}, {name: 'Боря', x: {k: 'report', d: new Date().toISOString().slice(0, 10), r: 1100, rd: 80, w: {hw: 9, clean: 5}, g: {}, e: {}, rep: 2}, prev: {d: '2026-11-20', r: 1050}}]))")
-        check('Coach page gathers the tools and shows the version', await pg.locator('.panel-head .coach-tools button').count() == 4 and 'Версия 154' in await pg.inner_text('.coach-all'))
+        check('Coach page gathers the tools and shows the version', await pg.locator('.panel-head .coach-tools button').count() == 4 and ('Версия ' + await pg.evaluate("window.__simba.version")) in await pg.inner_text('.coach-all'))
         await pg.click('.coach-tools button >> nth=0'); await pg.wait_for_selector('.group-table tbody tr')
         rows = await pg.evaluate("[...document.querySelectorAll('.group-table tbody tr')].map(r => r.className + '|' + r.innerText.replace(/\\s+/g, ' '))")
         check('Stale row marked, rating change shown', rows[0].startswith('stale|') and 'больше недели' in rows[0] and '▲ +50' in rows[1], rows)

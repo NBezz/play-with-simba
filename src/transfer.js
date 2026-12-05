@@ -3,7 +3,7 @@
 // sound settings stay as they are. Nothing in it names the pupil. Merging never loses anything: the better
 // result of the two devices wins, position by position.
 
-export const SYNC_KEYS = ['simba-hw', 'simba-openings', 'simba-themes', 'simba-respect', 'simba-rating', 'simba-mates', 'simba-daily', 'simba-badges', 'simba-own', 'simba-repeat', 'simba-learn', 'simba-wins', 'simba-rep'];
+export const SYNC_KEYS = ['simba-hw', 'simba-openings', 'simba-themes', 'simba-respect', 'simba-rating', 'simba-mates', 'simba-daily', 'simba-badges', 'simba-own', 'simba-repeat', 'simba-learn', 'simba-wins', 'simba-rep', 'simba-learn-log'];
 const MAX_CODE = 60000;
 const obj = x => (x && typeof x === 'object' && !Array.isArray(x) ? x : null);
 const arr = x => (Array.isArray(x) ? x.filter(v => typeof v === 'string' && v.length < 200) : null);
@@ -62,6 +62,13 @@ export function merge(a = {}, b = {}) {
   for (const src of [obj(a['simba-learn']) || {}, obj(b['simba-learn']) || {}])
     for (const [k, v] of Object.entries(src)) if (/^[a-z]{1,20}$/.test(k) && Array.isArray(v)) { const row = learn[k] || []; v.slice(0, 12).forEach((x, i) => { row[i] = Math.max(row[i] || 0, Math.min(3, num(x))); }); learn[k] = row; }
   d['simba-learn'] = learn;
+  // the course's notes: the sooner revision of the two, the larger count of slips
+  const la = obj(a['simba-learn-log']) || {}, lb = obj(b['simba-learn-log']) || {}, rev = {}, miss = {};
+  for (const src of [obj(la.rev) || {}, obj(lb.rev) || {}]) for (const [k, v] of Object.entries(src))
+    if (/^[a-z]{1,20}$/.test(k) && v && /^\d{4}-\d\d-\d\d$/.test(v.due) && (!rev[k] || v.due < rev[k].due)) rev[k] = {box: Math.max(0, Math.min(3, num(v.box))), due: v.due};
+  for (const src of [obj(la.miss) || {}, obj(lb.miss) || {}]) for (const [k, v] of Object.entries(src))
+    if (/^[a-z]{1,20}$/.test(k) && Array.isArray(v)) { const row = miss[k] || []; v.slice(0, 12).forEach((x, i) => { row[i] = Math.max(row[i] || 0, Math.min(99, num(x))); }); miss[k] = row; }
+  d['simba-learn-log'] = {rev, miss};
   // "finish the won game": own positions of both devices (newest first), the best result of each
   const wa = obj(a['simba-wins']) || {}, wb = obj(b['simba-wins']) || {}, own = new Map(), done = {};
   for (const x of [...(Array.isArray(wa.own) ? wa.own : []), ...(Array.isArray(wb.own) ? wb.own : [])])

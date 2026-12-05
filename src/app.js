@@ -62,10 +62,15 @@ import {explainText, explainBadText} from './explain.js';
 import {REPERTOIRE, repById, lineMoves, simbaLineMove} from './repertoire.js';
 import {LESSONS, TASK as LEARN_TASK, WRONG as LEARN_WRONG, goFen, taskKey as learnTaskKey, starsFor, judge as learnJudge, answers as learnAnswers, battleMove, battleResult, firstMove as learnFirstMove} from './learn.js';
 import bdWeek from './art/badge-week.webp?url';
-import {T, pick, prefix, PUZZLES, PLAYERS, STORIES, VOICE, DONATE, LANGS, OPENINGS, ARCHIVE_NAMES} from './content.js';
+import {T, pick, prefix, PUZZLES, PLAYERS, STORIES, VOICE, DONATE, LANGS, OPENINGS, ARCHIVE_NAMES, PIECE_NAMES} from './content.js';
 
 const lang = LANGS.includes(document.documentElement.lang) ? document.documentElement.lang : 'en';
-const APP_VERSION = '154';
+const APP_VERSION = '155';
+// the last few script errors are kept in memory for the "report a problem" text (nothing is sent anywhere)
+const lastErrors = [];
+addEventListener('error', e => { lastErrors.push(String(e.message || e.error || 'error').slice(0, 160) + (e.lineno ? ' @' + e.lineno : '')); if (lastErrors.length > 8) lastErrors.shift(); });
+addEventListener('unhandledrejection', e => { lastErrors.push('promise: ' + String(e.reason?.message || e.reason || '').slice(0, 160)); if (lastErrors.length > 8) lastErrors.shift(); });
+try { if (localStorage.getItem('simba-big') === '1') document.documentElement.dataset.big = '1'; } catch {}
 const t = (key, vars = {}) => pick(T[key], lang).replace(/\{(\w+)\}/g, (_, k) => vars[k] ?? '');
 const $ = (sel, root = document) => root.querySelector(sel);
 const h = (tag, attrs = {}, ...children) => {
@@ -197,8 +202,11 @@ const app = $('#simba-app');
 {
   const root = document.documentElement;
   const lite = why => { if (root.dataset.lite) return; root.dataset.lite = why; try { sessionStorage.setItem('simba-lite', why); } catch {} dispatchEvent(new Event('simba-lite')); };
-  let known = ''; try { known = sessionStorage.getItem('simba-lite') || ''; } catch {}
-  if (known) root.dataset.lite = known;
+  let known = '', pref = 'auto'; try { known = sessionStorage.getItem('simba-lite') || ''; pref = localStorage.getItem('simba-lite-pref') || 'auto'; } catch {}
+  // the player's own choice in the look menu comes first: always on, always off, or decided by the device
+  if (pref === 'on') root.dataset.lite = 'chosen';
+  else if (pref === 'off') {}
+  else if (known) root.dataset.lite = known;
   else {
     const sample = () => {
       if (root.dataset.lite) return;
@@ -225,6 +233,8 @@ const panel = $('#panel');
 const head = $('#panel-head');
 const live = $('#live');
 const announce = text => { live.textContent = ''; requestAnimationFrame(() => { live.textContent = text; }); };
+// a move in words for a screen reader: "knight g1–f3, takes pawn, check"
+const moveWords = m => { if (!m) return ''; const castle = m.san.startsWith('O-O'); return (castle ? t(m.san.startsWith('O-O-O') ? 'sayCastleLong' : 'sayCastle') : pick(PIECE_NAMES[m.piece], lang) + ' ' + m.from + '–' + m.to) + (m.captured ? ', ' + t('sayTakes', {piece: pick(PIECE_NAMES[m.captured], lang)}) : '') + (m.promotion ? ', ' + t('sayPromo', {piece: pick(PIECE_NAMES[m.promotion], lang)}) : '') + (m.san.includes('#') ? ', ' + t('sayMate') : m.san.includes('+') ? ', ' + t('sayCheck') : ''); };
 let controller = null;
 
 // Screens change with a short cross-fade and slide where the browser can do it (View Transitions).
@@ -246,6 +256,7 @@ function setMode(mode, opts = {}) {
 let modeReady = false;
 function setModeNow(mode, {push = true, puzzle, game} = {}) {
   delete app.dataset.level;
+  flatIfLite(true);
   simbaNap(false);
   bot.cancel();
   controller?.destroy?.();
@@ -1092,7 +1103,7 @@ class PlayController {
     if (move.captured === 'q' || move.captured === 'r') setTimeout(() => { if (controller === this) catPop('shock'); }, 420);
     await board.set({last: {from, to}});
     if (token !== this.token || controller !== this) return;
-    announce(t('moved', {piece: '', from, to}).trim() + (move.san.includes('+') ? ' · ' + t('check') : ''));
+    announce(moveWords(move));
     this.remark(move, true);
     this.clockPress(this.colour);
     if (this.checkOver()) return;
@@ -1145,7 +1156,7 @@ class PlayController {
     await board.set({last: {from: move.from, to: move.to}});
     if (token !== this.token) return;
     this.clockPress(this.colour === 'w' ? 'b' : 'w');
-    announce(t('simbaMoved', {move: move.san}));
+    announce(t('simbaMoved', {move: moveWords(move)}));
     if (typeof reply.score === 'number' && reply.score > 29700 && !this.mateShown && !this.chess.isGameOver()) {
       // Simba has found a forced mate and says so, like a stamp in a game
       this.mateShown = true;
@@ -1826,7 +1837,7 @@ async function syncPanel() {
     : h('a', {class: 'ctl', href: waLink(url), target: '_blank', rel: 'noopener'}, ic('external'), t('syncShare'));
   return h('div', {class: 'hw-sync'}, h('p', {class: 'fine', text: t('syncLead')}), qr,
     h('input', {type: 'text', readonly: true, dir: 'ltr', value: url, 'aria-label': t('syncTitle'), onfocus: e => e.target.select()}),
-    h('div', {class: 'hw-share'}, h('button', {type: 'button', class: 'ctl strong', onclick: e => copyText(url, e.currentTarget)}, t('coachCopy')), share));
+    h('div', {class: 'hw-share', onclick: e => { if (e.target.closest('button, a')) backupStore.saved(); }}, h('button', {type: 'button', class: 'ctl strong', onclick: e => copyText(url, e.currentTarget)}, t('coachCopy')), share));
 }
 // the coach's summary: what the pupil did, in numbers, as a link; no name, nothing sent anywhere
 function coachReportData() {
@@ -1838,7 +1849,7 @@ function coachReportData() {
   return {v: 1, k: 'report', d: today(), r: r.r, rd: Math.round(r.rd), n: r.n,
     w: week, g: {w: games.filter(g => g.res === 'w').length, d: games.filter(g => g.res === 'd').length, l: games.filter(g => g.res === 'l').length},
     e: {games: reviewed.length, hung: reviewed.reduce((a, g) => a + (g.hung || 0), 0), missed: reviewed.reduce((a, g) => a + (g.missed || 0), 0), b: reviewed.reduce((a, g) => a + (g.b || 0), 0)},
-    hw: sets, own: [own.length, ownSolved, own.reduce((a, x) => a + x.positions.length, 0)], rep: repeatStore.due().length, s: [st.streak || 0, st.best || 0], c: [learnStore.done(), LESSONS.length]};
+    hw: sets, own: [own.length, ownSolved, own.reduce((a, x) => a + x.positions.length, 0)], rep: repeatStore.due().length, s: [st.streak || 0, st.best || 0], c: [learnStore.done(), LESSONS.length], ch: learnLog.hard(3), cs: LESSONS.map(L => learnStore.stars(L.id).filter(Boolean).length)};
 }
 async function coachReportPanel() {
   const url = location.origin + location.pathname + '#report=' + await packLink(coachReportData());
@@ -1922,6 +1933,8 @@ function showReport(x) {
       row(t('reportOwn'), t('reportOwnV', {sets: num(x.own?.[0]), s: num(x.own?.[1]), n: num(x.own?.[2])})),
       row(t('reportRepeat'), String(num(x.rep))),
       Array.isArray(x.c) ? row(t('modeLearn'), t('learnProgress', {s: num(x.c[0]), n: num(x.c[1])})) : '',
+      Array.isArray(x.cs) && x.cs.some(v => num(v)) ? h('tr', {class: 'report-course'}, h('th', {scope: 'row', text: t('reportLessons')}), h('td', {}, h('span', {class: 'course-cells'}, ...LESSONS.map((L, k) => { const got = Math.min(num(x.cs[k]), L.steps.length); return h('span', {class: 'course-cell' + (got >= L.steps.length ? ' full' : got ? ' part' : ''), title: (k + 1) + '. ' + pick(L.title, lang) + ': ' + got + '/' + L.steps.length, text: String(k + 1)}); })))) : '',
+      Array.isArray(x.ch) && x.ch.length ? row(t('reportHard'), x.ch.slice(0, 3).filter(v => Array.isArray(v) && LESSONS[num(v[0]) - 1]).map(v => t('reportHardV', {title: pick(LESSONS[num(v[0]) - 1].title, lang), i: num(v[1]), n: num(v[2])})).join('; ')) : '',
       row(t('reportStreak'), t('reportStreakV', {s: num(x.s?.[0]), b: num(x.s?.[1])})))),
     sets.length ? h('h3', {text: t('hwTitle')}) : '', sets.length ? h('ul', {class: 'report-sets'}, ...sets) : '',
     h('p', {class: 'fine', text: t('reportNote')}),
@@ -2293,27 +2306,65 @@ const learnStore = {
   lessonDone(L) { const s = this.stars(L.id); return L.steps.every((_, k) => s[k] > 0); },
   done() { return LESSONS.filter(L => this.lessonDone(L)).length; }
 };
+// what the course remembers besides the stars: which steps went wrong (for the coach's summary) and when a finished
+// lesson is due for a short revision (a day later, then 3, 7 and 21 days)
+const learnLog = {
+  get() { try { const d = JSON.parse(localStorage.getItem('simba-learn-log') || '{}'); return {rev: d.rev && typeof d.rev === 'object' ? d.rev : {}, miss: d.miss && typeof d.miss === 'object' ? d.miss : {}}; } catch { return {rev: {}, miss: {}}; } },
+  save(d) { try { localStorage.setItem('simba-learn-log', JSON.stringify(d)); } catch {} },
+  miss(id, i) { const d = this.get(), row = Array.isArray(d.miss[id]) ? d.miss[id] : []; row[i] = Math.min(99, (row[i] || 0) + 1); for (let k = 0; k < row.length; k++) row[k] ||= 0; d.miss[id] = row; this.save(d); },
+  misses(id) { const r = this.get().miss[id]; return Array.isArray(r) ? r : []; },
+  plan(id) { const d = this.get(); if (!d.rev[id]) { d.rev[id] = {box: 0, due: addDays(today(), REPEAT_DAYS[0])}; this.save(d); } },
+  reviewed(id, clean) { const d = this.get(), it = d.rev[id] || {box: 0}; it.box = clean ? Math.min(REPEAT_DAYS.length - 1, (it.box || 0) + 1) : 0; it.due = addDays(today(), clean ? REPEAT_DAYS[it.box] : 1); d.rev[id] = it; this.save(d); return it; },
+  due(day = today()) { const d = this.get(); return LESSONS.filter(L => d.rev[L.id] && d.rev[L.id].due <= day && learnStore.lessonDone(L)).map(L => L.id); },
+  // the steps a pupil stumbled on most: [lesson number, step number, times], hardest first
+  hard(n = 3) { const d = this.get(), out = []; LESSONS.forEach((L, l) => (Array.isArray(d.miss[L.id]) ? d.miss[L.id] : []).forEach((m, i) => { if (m > 0 && i < L.steps.length) out.push([l + 1, i + 1, m]); })); return out.sort((a, b) => b[2] - a[2]).slice(0, n); }
+};
+// two or three steps of a lesson for a revision: the ones that went wrong first, the pawn battle last
+const reviewSteps = L => { const miss = learnLog.misses(L.id); return L.steps.map((st, i) => [i, (miss[i] || 0) + Math.random() * .9 - (st.k === 'battle' ? 5 : 0)]).sort((a, b) => b[1] - a[1]).slice(0, Math.min(3, L.steps.length)).map(x => x[0]).sort((a, b) => a - b); };
 const learnEntry = () => {
   const n = learnStore.done();
   return h('section', {class: 'hw-entry learn-entry'}, h('h3', {text: t('modeLearn')}), h('p', {text: t('modeLearnSub')}),
     h('p', {class: 'fine', text: t('learnProgress', {s: n, n: LESSONS.length})}),
-    h('button', {type: 'button', class: 'ctl strong', onclick: () => setMode('learn')}, ic('book'), t(Object.keys(learnStore.all()).length ? 'learnContinue' : 'learnStart')));
+    h('button', {type: 'button', class: 'ctl strong', onclick: () => setMode('learn')}, ic('book'), t(Object.keys(learnStore.all()).length ? 'learnContinue' : 'learnStart')),
+    learnLog.due().length ? h('button', {type: 'button', class: 'ctl learn-review-btn', onclick: () => setMode('learn', {puzzle: 'review'})}, ic('retry'), t('learnReviewBtn', {n: learnLog.due().length})) : '');
 };
 class LearnController {
   constructor(which) {
     let l = LESSONS.findIndex(L => L.id === which);
+    if (which === 'review' && this.startReview(false)) return;
     if (l < 0) { l = LESSONS.findIndex(L => !learnStore.lessonDone(L)); if (l < 0) l = 0; }
     this.open(l, null, false);
   }
+  // a short revision of a finished lesson: two or three of its steps again
+  startReview(address = true) {
+    const id = learnLog.due()[0], l = LESSONS.findIndex(L => L.id === id);
+    if (l < 0) return false;
+    this.review = {id, l, steps: reviewSteps(LESSONS[l]), pos: 0, clean: true};
+    this.open(l, this.review.steps[0], address, true);
+    return true;
+  }
+  reviewNext() {
+    const r = this.review; r.pos++;
+    if (r.pos < r.steps.length) return this.open(r.l, r.steps[r.pos], true, true);
+    const it = learnLog.reviewed(r.id, r.clean), more = learnLog.due().length;
+    this.review = null; this.reviewEnd = true;
+    respect.add(r.clean ? 8 : 3); sound.play('win');
+    this.feedback.replaceChildren(h('p', {class: 'right'}, h('strong', {text: t(r.clean ? 'learnReviewClean' : 'learnReviewAgain') + ' '}), t('learnReviewNext', {d: longDate(it.due, false)})));
+    this.actions.replaceChildren(...[more ? h('button', {type: 'button', class: 'ctl strong', onclick: () => this.startReview()}, ic('retry'), t('learnReviewBtn', {n: more})) : null,
+      h('button', {type: 'button', class: 'ctl' + (more ? '' : ' strong'), onclick: () => { const n = LESSONS.findIndex(L => !learnStore.lessonDone(L)); this.open(n < 0 ? r.l : n); }}, t('learnReviewBack'), ic('next'))].filter(Boolean));
+    panel.querySelector('.learn-menu')?.replaceWith(this.menu());
+  }
   destroy() { this.token = (this.token || 0) + 1; clearTimeout(this.timer); board.clearArrows(); board.clearMarks(); board.autoQueen = false; try { speechSynthesis.cancel(); } catch {} }
-  hash() { return '#learn-' + LESSONS[this.l].id; }
-  open(l, i = null, address = true) {
+  hash() { return this.review ? '#learn-review' : '#learn-' + LESSONS[this.l].id; }
+  open(l, i = null, address = true, inReview = false) {
     this.destroy();
+    if (!inReview) this.review = null;
+    this.reviewEnd = false;
     const L = LESSONS[l], got = learnStore.stars(L.id);
     if (i === null) { i = L.steps.findIndex((_, k) => !got[k]); if (i < 0) i = 0; }
     const step = L.steps[i];
     this.l = l; this.i = i; this.L = L; this.step = step;
-    this.moves = 0; this.mistakes = 0; this.done = false; this.busy = false; this.hinted = false;
+    this.moves = 0; this.mistakes = 0; this.done = false; this.busy = false; this.hinted = false; this.slipped = false;
     if (address && location.hash !== this.hash()) history.replaceState(null, '', this.hash());
     this.chess = step.k === 'q' ? new Chess(step.fen) : new Chess(goFen(step.fen), {skipValidation: true});
     this.left = new Set(step.stars || []);
@@ -2323,7 +2374,7 @@ class LearnController {
     for (const sq of this.left) board.mark(sq, 'star');
     this.counter = h('span', {class: 'mate-count'});
     head.replaceChildren(
-      h('p', {class: 'kicker', text: t('learnKicker', {i: l + 1, n: LESSONS.length, title: pick(L.title, lang)})}),
+      h('p', {class: 'kicker', text: this.review ? t('learnReviewKicker', {i: this.review.pos + 1, n: this.review.steps.length, title: pick(L.title, lang)}) : t('learnKicker', {i: l + 1, n: LESSONS.length, title: pick(L.title, lang)})}),
       h('h2', {class: 'question', text: pick(LEARN_TASK[learnTaskKey(L, step)], lang)}),
       h('p', {class: 'meta'}, t('learnStep', {i: i + 1, n: L.steps.length}), step.k === 'go' ? ' · ' : '', this.counter));
     const said = pick(L.rule, lang) + ' ' + pick(LEARN_TASK[learnTaskKey(L, step)], lang) + '.';
@@ -2359,8 +2410,9 @@ class LearnController {
     const last = this.i === this.L.steps.length - 1, end = last && this.l === LESSONS.length - 1;
     this.actions.replaceChildren(...[
       !this.done && this.step.k !== 'battle' ? h('button', {type: 'button', class: 'ctl', onclick: () => this.hint()}, ic('hint'), t('hint')) : null,
-      h('button', {type: 'button', class: 'ctl' + (this.lost ? ' strong' : ''), onclick: () => this.open(this.l, this.i)}, ic('retry'), t('learnAgain')),
-      this.done && !this.lost ? (end
+      h('button', {type: 'button', class: 'ctl' + (this.lost ? ' strong' : ''), onclick: () => this.open(this.l, this.i, true, !!this.review)}, ic('retry'), t('learnAgain')),
+      this.done && !this.lost && this.review ? h('button', {type: 'button', class: 'ctl strong', 'data-review-next': '', onclick: () => this.reviewNext()}, t(this.review.pos === this.review.steps.length - 1 ? 'learnReviewEnd' : 'learnNext'), ic('next'))
+      : this.done && !this.lost ? (end
         ? h('button', {type: 'button', class: 'ctl strong', onclick: () => setMode('play')}, t('learnPlay'), ic('next'))
         : h('button', {type: 'button', class: 'ctl strong', onclick: () => last ? this.open(this.l + 1, 0) : this.open(this.l, this.i + 1)}, t(last ? 'learnNextLesson' : 'learnNext'), ic('next'))) : null].filter(Boolean));
     this.lost = false;
@@ -2374,7 +2426,9 @@ class LearnController {
   }
   menu() {
     const all = learnStore.done() === LESSONS.length;
+    const due = learnLog.due().length;
     return h('section', {class: 'theme-train learn-menu'}, h('h3', {text: t('modeLearn')}), h('p', {class: 'fine', text: t('learnProgress', {s: learnStore.done(), n: LESSONS.length})}),
+      due && !this.review ? h('button', {type: 'button', class: 'ctl strong learn-review-btn', onclick: () => this.startReview()}, ic('retry'), t('learnReviewBtn', {n: due})) : '',
       h('div', {class: 'theme-grid'}, ...LESSONS.map((L, k) => {
         const got = learnStore.stars(L.id), sum = got.reduce((a, b) => a + (b || 0), 0);
         const b = h('button', {type: 'button', class: 'theme-btn' + (k === this.l ? ' current' : '') + (learnStore.lessonDone(L) ? ' done' : ''), onclick: () => this.open(k)},
@@ -2412,7 +2466,7 @@ class LearnController {
       await board.set({last: {from, to}});
       if (!live()) return;
       if (!this.left.size && !/[a-z]/.test(this.chess.fen().split(' ')[0])) return this.finish(Math.min(this.hinted ? 2 : 3, starsFor(this.moves, step.par)));
-      if (!this.chess.moves().length) { this.say('wrong', t('learnStuck')); this.lost = true; this.done = true; }
+      if (!this.chess.moves().length) { this.say('wrong', t('learnStuck')); this.lost = true; this.done = true; this.slip(); }
       return this.render();
     }
     this.busy = true; board.clearMarks();
@@ -2421,7 +2475,7 @@ class LearnController {
       if (!live()) return;
       const bad = learnJudge(step, this.chess, m);
       if (!bad) return this.finish(this.mistakes ? (this.mistakes > 1 ? 1 : 2) : 3);
-      this.mistakes++; sound.play('wrong');
+      this.mistakes++; sound.play('wrong'); this.slip();
       this.say('wrong', pick(LEARN_WRONG[bad], lang));
       this.timer = setTimeout(() => { this.chess.undo(); board.set({last: null, interactive: true}); this.busy = false; }, 1700);
       return;
@@ -2441,10 +2495,13 @@ class LearnController {
     }
     this.busy = false;
     if (res === 'w') { this.streak = (this.streak || 0) + 1; return this.finish(3, t('learnBattleWin') + ' ' + t('learnBattleUp')); }
-    if (res) { this.streak = 0; this.done = true; this.lost = true; board.set({interactive: false}); sound.play('draw'); this.say('wrong', t(res === 'b' ? 'learnBattleLose' : 'learnBattleDraw')); this.render(); }
+    if (res) { this.streak = 0; this.slip(); this.done = true; this.lost = true; board.set({interactive: false}); sound.play('draw'); this.say('wrong', t(res === 'b' ? 'learnBattleLose' : 'learnBattleDraw')); this.render(); }
   }
+  // a wrong answer, a dead end or a lost battle: counted once a try for the coach, and it makes a revision "not clean"
+  slip() { if (this.review) this.review.clean = false; if (!this.slipped) { this.slipped = true; learnLog.miss(this.L.id, this.i); } }
   finish(stars, text) {
     this.done = true; this.busy = false;
+    if (this.review && stars < 3) this.review.clean = false;
     board.set({interactive: false}); board.clearMarks();
     const was = learnStore.lessonDone(this.L), allWas = learnStore.done() === LESSONS.length, first = !learnStore.stars(this.L.id)[this.i];
     learnStore.set(this.L.id, this.i, stars);
@@ -2457,7 +2514,7 @@ class LearnController {
     panel.querySelector('.learn-menu')?.replaceWith(this.menu());
     const later = fn => setTimeout(() => { if (controller === this) fn(); }, this.chess.isCheckmate() ? 1300 : 0);
     if (!was && learnStore.lessonDone(this.L)) {
-      respect.add(20);
+      respect.add(20); learnLog.plan(this.L.id);
       if (!allWas && learnStore.done() === LESSONS.length) later(() => banner(t('learnAllDone'), t('learnAllSub'), 'passed'));
       else later(() => banner(t('learnLessonDone'), pick(this.L.title, lang), 'passed'));
     }
@@ -2491,6 +2548,17 @@ function repClean(x) {
   const name = x.n.trim().slice(0, 60) || '?', side = x.s === 'b' ? 'b' : 'w';
   let hsh = 0; for (const ch of name + side + lines.join('|')) hsh = (hsh * 31 + ch.charCodeAt(0)) | 0;
   return {id: 'c' + (hsh >>> 0).toString(36), side, custom: true, name: [name, name, name, name], idea: T.repCustomIdea, lines};
+}
+// one typed line checked move by move: how many moves it holds, where it breaks (move number, side, the move as typed)
+// and the position it reaches, for the preview
+function repCheckLine(raw) {
+  const c = new Chess(); let n = 0, bad = null;
+  for (const typed of String(raw).slice(0, 400).split(/\s+/)) {
+    const shown = typed.replace(/^\d+\.+/, ''), m = sheetToSan(typed).trim().replace(/^\d+\.+/, ''); if (!m || /^(1-0|0-1|1\/2-1\/2|\*)$/.test(m)) continue;
+    if (n >= 30) break;
+    try { c.move(m); n++; } catch { bad = {no: Math.floor(n / 2) + 1, black: n % 2 === 1, tok: shown}; break; }
+  }
+  return {n, bad, short: !bad && n < 4, fen: c.fen()};
 }
 const repFind = id => repById(id) || repStore.customs().find(r => r.id === id) || null;
 const repAll = () => [...REPERTOIRE, ...repStore.customs()];
@@ -2547,8 +2615,22 @@ class RepController {
     const ownSide = h('select', {'aria-label': t('yourColour')}, h('option', {value: 'w', text: t('sideW')}), h('option', {value: 'b', text: t('sideB')}));
     const ownLines = h('textarea', {rows: 4, dir: 'ltr', spellcheck: false, placeholder: '1. e4 e5 2. Nf3 Nc6 3. Bb5 a6\n1. e4 e5 2. Nf3 Nf6 3. Nxe5 d6', 'aria-label': t('repOwnLines')});
     const ownMsg = h('p', {class: 'fine', role: 'status'});
-    const make = () => { const r = repClean({n: ownName.value, s: ownSide.value, l: ownLines.value.split('\n').filter(x => x.trim())});
-      if (!r || !ownName.value.trim()) { ownMsg.textContent = t('repOwnBad'); return; }
+    // every row is checked as it is typed, and the row under the cursor is shown on a small board
+    const ownCheck = h('ul', {class: 'rep-check', 'aria-live': 'polite'}), ownView = h('div', {class: 'rep-preview'});
+    const check = () => {
+      const rows = ownLines.value.split('\n'), at = ownLines.value.slice(0, ownLines.selectionStart ?? 0).split('\n').length - 1;
+      const res = rows.map((x, k) => x.trim() ? {k, ...repCheckLine(x)} : null).filter(Boolean);
+      ownCheck.replaceChildren(...res.map(r => h('li', {class: r.bad || r.short ? 'bad' : 'ok', text: (r.bad ? '✗ ' : r.short ? '! ' : '✓ ') + (r.bad ? t('repRowBad', {row: r.k + 1, no: r.bad.no + (r.bad.black ? '…' : '.'), move: r.bad.tok}) : r.short ? t('repRowShort', {row: r.k + 1, n: r.n}) : t('repRowOk', {row: r.k + 1, n: r.n}))})));
+      const cur = res.find(r => r.k === at) || res[res.length - 1];
+      ownView.replaceChildren(...(cur && cur.n ? [h('p', {class: 'fine', text: t('repPreview', {row: cur.k + 1, n: cur.n})}), printBoard(cur.fen, ownSide.value === 'b')] : []));
+      return res;
+    };
+    for (const ev of ['input', 'click', 'keyup']) ownLines.addEventListener(ev, check);
+    ownSide.addEventListener('change', check);
+    const make = () => { const res = check(), broken = res.find(r => r.bad || r.short);
+      if (broken) { ownMsg.textContent = t('repOwnFix'); ownLines.focus(); return; }
+      const r = repClean({n: ownName.value, s: ownSide.value, l: ownLines.value.split('\n').filter(x => x.trim())});
+      if (!r || !ownName.value.trim()) { ownMsg.textContent = t(ownName.value.trim() ? 'repOwnBad' : 'repOwnNeedName'); return; }
       repStore.addCustom(r); this.open(r, 0); };
     return h('section', {class: 'theme-train rep-menu'}, h('h3', {text: t('repTitle')}), h('p', {class: 'fine', text: t('repLead')}),
       h('div', {class: 'theme-grid'}, ...repAll().map(r => {
@@ -2566,7 +2648,7 @@ class RepController {
         h('div', {class: 'hw-share'}, h('button', {type: 'button', class: 'ctl strong', onclick: e => copyText(urlIn.value, e.currentTarget)}, t('coachCopy')),
           h('button', {type: 'button', class: 'ctl', onclick: () => window.open(waLink(t('repShare', {name: pick(this.rep.name, lang)}) + '\n' + urlIn.value), '_blank', 'noopener')}, ic('external'), t('syncShare'))),
         h('h4', {text: t('repOwnTitle')}), h('p', {class: 'fine', text: t('repOwnLead')}),
-        h('div', {class: 'group-add'}, ownName, ownSide), ownLines,
+        h('div', {class: 'group-add'}, ownName, ownSide), ownLines, ownCheck, ownView,
         h('div', {class: 'hw-share'}, h('button', {type: 'button', class: 'ctl', onclick: make}, ic('plus'), t('repOwnMake'))), ownMsg)),
       h('button', {type: 'button', class: 'text-link back-daily', onclick: () => setMode('daily')}, t('dailyBack')));
   }
@@ -3330,7 +3412,45 @@ function styleMenu() {
   return h('div', {class: 'style-menu'},
     h('h3', {text: t('stylePieces')}), h('div', {class: 'swatches'}, swatch('pieces', 'club', t('setClub')), swatch('pieces', 'classic', t('setClassic')), swatch('pieces', 'neon', t('setNeon')), swatch('pieces', 'geo', t('setGeo'))),
     h('h3', {text: t('styleBoard')}), h('div', {class: 'swatches'}, swatch('board', 'club', t('skinClub')), swatch('board', 'wood', t('skinWood')), swatch('board', 'marble', t('skinMarble')), swatch('board', 'sand', t('skinSand'))),
-    h('h3', {text: t('styleScene')}), h('div', {class: 'swatches'}, swatch('scene', 'lights', t('sceneLights')), swatch('scene', 'day', t('sceneDay')), swatch('scene', 'hall', t('sceneHall'))));
+    h('h3', {text: t('styleScene')}), h('div', {class: 'swatches'}, swatch('scene', 'lights', t('sceneLights')), swatch('scene', 'day', t('sceneDay')), swatch('scene', 'hall', t('sceneHall'))),
+    comfortMenu());
+}
+// comfort: light mode (by the device, always, never), large text, and a text about a problem to send to the club
+function comfortMenu() {
+  const root = document.documentElement;
+  let pref = 'auto', big = false; try { pref = localStorage.getItem('simba-lite-pref') || 'auto'; big = localStorage.getItem('simba-big') === '1'; } catch {}
+  const liteBtn = (value, label) => { const b = h('button', {type: 'button', class: 'ctl small', 'data-lite-pref': value, 'aria-pressed': String(pref === value), onclick: () => {
+    pref = value; try { localStorage.setItem('simba-lite-pref', value); sessionStorage.removeItem('simba-lite'); } catch {}
+    if (value === 'on') root.dataset.lite = 'chosen'; else delete root.dataset.lite;
+    for (const x of b.parentElement.children) x.setAttribute('aria-pressed', String(x === b));
+    note.textContent = t(value === 'auto' ? 'liteAutoNote' : value === 'on' ? 'liteOnNote' : 'liteOffNote');
+  }}, label); return b; };
+  const note = h('p', {class: 'fine', text: t(pref === 'auto' ? (root.dataset.lite ? 'liteAutoOn' : 'liteAutoNote') : pref === 'on' ? 'liteOnNote' : 'liteOffNote')});
+  const bigBtn = h('button', {type: 'button', class: 'ctl small', id: 'big-text', 'aria-pressed': String(big), onclick: () => { big = !big; try { localStorage.setItem('simba-big', big ? '1' : '0'); } catch {} if (big) root.dataset.big = '1'; else delete root.dataset.big; bigBtn.setAttribute('aria-pressed', String(big)); }}, t('bigText'));
+  return h('div', {class: 'comfort'}, h('h3', {text: t('liteTitle')}), h('div', {class: 'comfort-row'}, liteBtn('auto', t('liteAuto')), liteBtn('on', t('liteOn')), liteBtn('off', t('liteOff'))), note,
+    h('div', {class: 'comfort-row'}, bigBtn, h('button', {type: 'button', class: 'ctl small', id: 'report-problem', onclick: () => { closePop(); problemDialog(); }}, t('problemBtn'))));
+}
+function problemText() {
+  const root = document.documentElement, nav = navigator;
+  let keys = 0, bytes = 0; try { for (let i = 0; i < localStorage.length; i++) { const k = localStorage.key(i); if (k.startsWith('simba-')) { keys++; bytes += (localStorage.getItem(k) || '').length; } } } catch {}
+  return [t('pageTitle') + ' ' + APP_VERSION + ' · ' + lang, location.pathname + (location.hash ? ' ' + location.hash.replace(/=.*/, '=…') : ''),
+    'mode: ' + (app.dataset.mode || '-') + (app.dataset.level ? ' / ' + app.dataset.level : ''),
+    'screen: ' + innerWidth + '×' + innerHeight + ' @' + (devicePixelRatio || 1) + (matchMedia('(display-mode: standalone)').matches || nav.standalone ? ' · app' : '') + (nav.onLine === false ? ' · offline' : ''),
+    'view: ' + (view3d ? '3d' : 'flat') + ' · theme ' + theme + ' · lite ' + (root.dataset.lite || 'no') + (root.dataset.big ? ' · big' : ''),
+    'worker: ' + ('serviceWorker' in nav ? (nav.serviceWorker.controller ? 'on' : 'no') : 'none') + ' · saved: ' + keys + ' / ' + Math.round(bytes / 1024) + ' KB',
+    nav.userAgent, 'errors: ' + (lastErrors.length ? lastErrors.join(' | ') : 'none')].join('\n');
+}
+function problemDialog() {
+  const dlg = h('dialog', {class: 'sync-dialog problem-dialog', dir: lang === 'he' ? 'rtl' : 'ltr'});
+  const close = () => { dlg.close(); dlg.remove(); };
+  const what = h('textarea', {rows: 3, 'aria-label': t('problemWhat'), placeholder: t('problemWhat')});
+  const tech = h('textarea', {rows: 7, readonly: true, dir: 'ltr', class: 'problem-tech', 'aria-label': t('problemTech')}); tech.value = problemText();
+  const all = () => (what.value.trim() ? what.value.trim() + '\n\n' : '') + tech.value;
+  dlg.append(h('h2', {text: t('problemBtn')}), h('p', {text: t('problemLead')}), what, h('p', {class: 'fine', text: t('problemTech')}), tech,
+    h('div', {class: 'hw-share'}, h('button', {type: 'button', class: 'ctl strong', onclick: e => copyText(all(), e.currentTarget)}, t('coachCopy')),
+      navigator.share ? h('button', {type: 'button', class: 'ctl', onclick: () => navigator.share({title: t('problemBtn'), text: all()}).catch(() => {})}, ic('external'), t('syncShare')) : h('a', {class: 'ctl', target: '_blank', rel: 'noopener', href: '#', onclick: e => { e.currentTarget.href = waLink(all()); }}, ic('external'), t('syncShare')),
+      h('button', {type: 'button', class: 'ctl', onclick: close}, t('reportClose'))));
+  document.body.append(dlg); try { dlg.showModal(); } catch { dlg.setAttribute('open', ''); }
 }
 styleBtn?.addEventListener('click', () => { if ($('.tool-pop .style-menu')) return closePop(); openPop(styleBtn, styleMenu(), t('styleBtn')); styleBtn.setAttribute('aria-expanded', 'true'); });
 // ---------- awards ----------
@@ -3374,8 +3494,9 @@ const paintTools = () => {
 };
 board.set3d(view3d);
 // light mode lays the board flat, unless the player has chosen a view himself
-const flatIfLite = () => { let chosen = null; try { chosen = localStorage.getItem('simba-view'); } catch {} if (document.documentElement.dataset.lite && !chosen && view3d) { view3d = false; board.set3d(false); paintTools(); } };
-addEventListener('simba-lite', flatIfLite); flatIfLite();
+// (never in the middle of a game or an exercise: the board changes shape only on the first screen or when a new one opens)
+const flatIfLite = (between = false) => { let chosen = null; try { chosen = localStorage.getItem('simba-view'); } catch {} if (!between && app.dataset.mode && app.dataset.mode !== 'home') return; if (document.documentElement.dataset.lite && !chosen && view3d) { view3d = false; board.set3d(false); paintTools(); } };
+addEventListener('simba-lite', () => flatIfLite()); flatIfLite(true);
 viewBtn.addEventListener('click', () => { view3d = !view3d; try { localStorage.setItem('simba-view', view3d ? '3d' : 'flat'); } catch {} board.set3d(view3d); paintTools(); });
 soundBtn.addEventListener('click', () => { sound.toggle(); paintTools(); });
 themeBtn.addEventListener('click', e => {
@@ -3399,6 +3520,49 @@ buildStories();
 startDemo();
 hanukkah();
 app.classList.add('ready');
+// ---------- a reminder to keep a copy of the progress: once a month, only when there is something to lose ----------
+const backupStore = {
+  get() { try { const d = JSON.parse(localStorage.getItem('simba-backup') || '{}'); return d && typeof d === 'object' ? d : {}; } catch { return {}; } },
+  set(patch) { try { localStorage.setItem('simba-backup', JSON.stringify({...this.get(), ...patch})); } catch {} },
+  saved() { this.set({at: today()}); $('.backup-bar')?.remove(); },
+  due(day = today()) {
+    const d = this.get(), some = Object.keys(snapshot()).length > 0;
+    if (!some) return false;
+    if (!d.first) { this.set({first: day}); return false; }
+    const since = d.at && d.at > d.first ? d.at : d.first;
+    return day >= addDays(since, 30) && !(d.later && day < addDays(d.later, 7));
+  }
+};
+async function backupDialog() {
+  const dlg = h('dialog', {class: 'sync-dialog', dir: lang === 'he' ? 'rtl' : 'ltr'});
+  const close = () => { dlg.close(); dlg.remove(); };
+  dlg.append(h('h2', {text: t('backupTitle')}), await syncPanel(), h('div', {class: 'hw-share'}, h('button', {type: 'button', class: 'ctl', onclick: close}, t('reportClose'))));
+  document.body.append(dlg); try { dlg.showModal(); } catch { dlg.setAttribute('open', ''); }
+}
+function backupRemind() {
+  if (!backupStore.due() || $('.backup-bar') || $('.update-bar')) return;
+  document.body.append(h('div', {class: 'update-bar backup-bar', role: 'status'}, h('span', {text: t('backupAsk')}),
+    h('button', {type: 'button', class: 'ctl strong', onclick: e => { e.target.closest('.backup-bar').remove(); backupDialog(); }}, t('backupDo')),
+    h('button', {type: 'button', class: 'text-link', onclick: e => { backupStore.set({later: today()}); e.target.closest('.backup-bar').remove(); }}, t('updateLater'))));
+}
+if (app.dataset.mode === 'home') setTimeout(backupRemind, 1500);
+// ---------- the first visit: one question instead of six buttons ----------
+// (automated browsers skip it unless a test asks for it)
+{
+  let seen = true; try { seen = !!localStorage.getItem('simba-welcome') || Object.keys(snapshot()).length > 0; } catch {}
+  const asked = (() => { try { return sessionStorage.getItem('simba-welcome-test') === '1'; } catch { return false; } })();
+  const buttons = $('.start-buttons');
+  if (!seen && buttons && app.dataset.mode === 'home' && (!navigator.webdriver || asked)) {
+    const done = () => { try { localStorage.setItem('simba-welcome', '1'); } catch {} card.remove(); buttons.hidden = false; };
+    const card = h('div', {class: 'first-run', role: 'group', 'aria-label': t('firstAsk')},
+      h('h2', {text: t('firstAsk')}),
+      h('div', {class: 'first-run-row'},
+        h('button', {type: 'button', class: 'start learn', 'data-first': 'learn', onclick: () => { done(); setMode('learn'); }}, h('span', {}, h('strong', {text: t('firstNo')}), h('small', {text: t('firstNoSub')}))),
+        h('button', {type: 'button', class: 'start play', 'data-first': 'play', onclick: () => { done(); setMode('play'); }}, h('span', {}, h('strong', {text: t('firstYes')}), h('small', {text: t('firstYesSub')})))),
+      h('button', {type: 'button', class: 'text-link', 'data-first': 'all', onclick: done}, t('firstAll')));
+    buttons.hidden = true; buttons.before(card);
+  }
+}
 // ---------- the installable app: a service worker keeps the game for instant starts and for playing offline ----------
 // (each page registers the worker for its own address only; automated browsers skip it unless a test asks for it)
 if ('serviceWorker' in navigator && (!navigator.webdriver || (() => { try { return sessionStorage.getItem('simba-sw') === '1'; } catch { return false; } })())) {
