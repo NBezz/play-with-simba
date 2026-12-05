@@ -189,6 +189,26 @@ const bot = {
 
 // ---------- page shell ----------
 const app = $('#simba-app');
+// Light mode for slow devices: when the browser cannot keep about 25 frames a second (an old phone, a machine
+// without a graphics card), the endless decorative animations stop after one run and the blurred glass turns
+// plain, so that moves, presses and timers get the frames. Measured once per visit, remembered for the tab.
+{
+  const root = document.documentElement, lite = () => { root.dataset.lite = '1'; try { sessionStorage.setItem('simba-lite', '1'); } catch {} };
+  let known = false; try { known = sessionStorage.getItem('simba-lite') === '1'; } catch {}
+  if (known) root.dataset.lite = '1';
+  else {
+    const gaps = []; let last = 0, t0 = performance.now();
+    const tick = now => {
+      if (document.hidden) { last = 0; t0 = performance.now(); return requestAnimationFrame(tick); }
+      if (last) gaps.push(now - last); last = now;
+      if (gaps.length < 24) return requestAnimationFrame(tick);
+      gaps.sort((a, b) => a - b); if (gaps[12] > 40) lite();
+    };
+    setTimeout(() => { t0 = performance.now(); requestAnimationFrame(tick); }, 1200);
+    // frames that hardly come at all
+    setTimeout(() => { if (!document.hidden && gaps.length < 24 && performance.now() - t0 > 2500) lite(); }, 4200);
+  }
+}
 const boardHost = $('#board-host');
 const board = new Board($('.board', boardHost), {lang, onMove: move => controller?.onMove(move), onSelectBlocked: () => {}});
 const panel = $('#panel');
