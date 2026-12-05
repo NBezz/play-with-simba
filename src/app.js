@@ -49,7 +49,7 @@ import thShock from './art/thumb-shock.webp?url';
 // a small portrait of Simba for each level: from sleepy novice to grandmaster
 const THUMB = {novice: thNovice, club: thClub, expert: thExpert, master: thMaster, gm: thGm};
 import {Board, miniBoard, pieceLabel} from './board.js';
-import {HOMEWORK, TOPICS, TASKS, COACH, taskOf, homeworkById, encodeSet, decodeSet, fullFen} from './homework.js';
+import {HOMEWORK, TOPICS, TASKS, COACH, isMate, matesIn1, forcesMate, keysIn2, taskOf, homeworkById, encodeSet, decodeSet, fullFen} from './homework.js';
 import {icon} from './icons.js';
 import {installPieces, pieceSVG, geoMini} from './pieces.js';
 import {sound} from './sound.js';
@@ -1325,7 +1325,7 @@ const hwStore = {
 };
 const atNoon = d => new Date(d + 'T12:00:00Z');
 const longDate = (d, year = true) => d ? new Intl.DateTimeFormat(lang, {day: 'numeric', month: 'long', ...(year ? {year: 'numeric'} : {}), timeZone: 'UTC'}).format(atNoon(d)) : '';
-const hwTitle = set => set.custom ? (set.title || t('hwFromLink')) : (set.ch ? set.ch + '. ' : '') + pick(TOPICS[set.topic], lang);
+const hwTitle = set => set.custom ? (set.title || t('hwFromLink')) : set.topic ? (set.ch ? set.ch + '. ' : '') + pick(TOPICS[set.topic], lang) : set.title || t('modeHw');
 const clock = s => { s = Math.round(s); return Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0'); };
 const legalFen = fen => { try { const c = new Chess(fullFen(fen)); return !new Chess(fullFen(fen.replace(/ ([wb])$/, (_, x) => x === 'w' ? ' b' : ' w'))).inCheck() && !c.isGameOver() ? c : null; } catch { return null; } };
 // a set carried in the coach's link, in the same shape as a built-in one
@@ -1352,6 +1352,81 @@ function hwEntry() {
     h('p', {}, t('hwLatest', {d: longDate(last.date, false), topic: hwTitle(last)})),
     h('p', {class: 'fine', text: t('hwStats', {d: longDate(HOMEWORK[0].date), sets: HOMEWORK.length, n: total}) + ' · ' + t('hwProgress', {s: done, n: total})}),
     h('button', {type: 'button', class: 'ctl strong', onclick: () => setMode('hw')}, ic('book'), t('hwOpen')));
+}
+// ---------- printing: the homework sheet (A4, with a QR code to the online set) and the diploma ----------
+function printOut(el) {
+  $('.print-sheet')?.remove();
+  el.classList.add('print-sheet');
+  document.body.append(el);
+  document.body.classList.add('printing');
+  const done = () => { document.body.classList.remove('printing'); el.remove(); window.removeEventListener('afterprint', done); };
+  window.addEventListener('afterprint', done);
+  if (window.__simbaNoPrint) return el;   // the browser tests look at the sheet instead of printing
+  try { window.print(); } catch { done(); }
+  return el;
+}
+// a diagram for paper: light and dark squares in grey, coordinates on the edges, the side to move at the bottom
+function printBoard(fen, flipped) {
+  const cells = fenCells(fen.split(' ')[0]) || [], files = 'abcdefgh', g = h('div', {class: 'pb', dir: 'ltr'});
+  for (let r = 0; r < 8; r++) {
+    const rank = flipped ? r + 1 : 8 - r;
+    g.append(h('span', {class: 'pb-l', text: String(rank)}));
+    for (let f = 0; f < 8; f++) {
+      const file = flipped ? 7 - f : f, code = cells[(8 - rank) * 8 + file];
+      const sq = h('span', {class: 'pb-sq' + ((rank + file) % 2 ? ' dark' : '')});
+      if (code) sq.innerHTML = pieceSVG(code);
+      g.append(sq);
+    }
+  }
+  g.append(h('span', {}));
+  for (let f = 0; f < 8; f++) g.append(h('span', {class: 'pb-l', text: files[flipped ? 7 - f : f]}));
+  return g;
+}
+function sheetAnswer(set, p) {
+  if (p[2]) return p[2];
+  const task = taskOf(set, p), c = new Chess(fullFen(p[0]));
+  if (task === 'm1') return matesIn1(c)[0]?.san || null;
+  if (task === 'm2') return keysIn2(c, 1)[0]?.san || null;
+  return null;
+}
+async function homeworkSheet(set, link, answers) {
+  const el = h('section', {class: 'hw-sheet', dir: lang === 'he' ? 'rtl' : 'ltr', lang});
+  const qrBox = h('div', {class: 'hw-sheet-qr'});
+  try {
+    const {default: qrcode} = await import('qrcode-generator');
+    const q = qrcode(0, link.length > 300 ? 'L' : 'M'); q.addData(link); q.make();
+    qrBox.innerHTML = q.createSvgTag({cellSize: 3, margin: 0, scalable: true});
+  } catch {}
+  qrBox.append(h('small', {text: t('hwSheetOnline')}));
+  el.append(h('header', {},
+    h('div', {}, h('p', {class: 'hw-sheet-club', text: t('club')}), h('h1', {text: hwTitle(set)}),
+      h('p', {text: [set.custom ? t('hwFromLink') : t('hwTitle'), longDate(set.date)].filter(Boolean).join(' · ')}),
+      h('p', {class: 'hw-sheet-name', text: t('hwSheetName') + ': ______________________'})),
+    qrBox));
+  el.append(h('div', {class: 'hw-sheet-grid'}, ...set.positions.map((p, k) => {
+    const side = p[0].endsWith(' b') ? 'b' : 'w';
+    return h('figure', {}, h('figcaption', {}, h('b', {text: (k + 1) + '. '}), t('task_' + taskOf(set, p)) + ' · ' + t(side === 'w' ? 'sideW' : 'sideB') + (p[1] ? ' · № ' + p[1] : '')),
+      printBoard(p[0], side === 'b'), h('p', {class: 'hw-sheet-line', text: t('hwSheetAnswer') + ': ______________'}));
+  })));
+  if (answers) el.append(h('p', {class: 'hw-sheet-answers'}, h('b', {text: t('hwAnswers') + ': '}),
+    ...set.positions.map((p, k) => h('span', {}, (k + 1) + '. ', h('bdi', {dir: 'ltr', text: sheetAnswer(set, p) || '?'})))));
+  return el;
+}
+const MILESTONES = [25, 50, 100];
+const solvedCount = () => {
+  let s = 0, c = 0;
+  for (const rec of Object.values(hwStore.all())) for (const v of Object.values(rec?.r || {})) { if (v === 's' || v === 'm') s++; if (v === 's') c++; }
+  return {s, c};
+};
+function diploma(n) {
+  return h('section', {class: 'hw-diploma', dir: lang === 'he' ? 'rtl' : 'ltr', lang},
+    h('img', {class: 'dip-cat', src: POSE('trophy'), alt: '', width: 232, height: 440}),
+    h('p', {class: 'dip-club', text: t('club')}),
+    h('h1', {text: t('dipTitle')}),
+    h('p', {text: t('dipTo')}),
+    h('p', {class: 'dip-name', 'aria-hidden': 'true', text: ' '}),
+    h('p', {class: 'dip-for', text: t('dipFor', {n})}),
+    h('div', {class: 'dip-sign'}, h('span', {text: t('dipDate') + ': ' + longDate(today())}), h('span', {text: t('dipCoach') + ' ____________'})));
 }
 class HomeworkController {
   constructor(which) {
@@ -1386,11 +1461,11 @@ class HomeworkController {
       h('h2', {class: 'question', text: hwTitle(set)}),
       h('p', {class: 'meta'}, h('strong', {text: t('task_' + this.task)}), ' · ', h('span', {class: 'side-chip ' + this.me, 'aria-hidden': 'true'}), t(this.me === 'w' ? 'sideW' : 'sideB'), ' · ',
         t('hwPos', {i: i + 1, n: set.positions.length}), p[1] ? ' · ' + t('hwNum', {id: p[1]}) : ''));
-    const tip = this.task === 'm1' ? 'hwTip_m1' : /Fork/.test(set.topic || '') ? 'hwTip_fork' : null;
+    const tip = this.task === 'm1' ? 'hwTip_m1' : this.task === 'm2' ? 'hwTip_m2' : /Fork/.test(set.topic || '') ? 'hwTip_fork' : null;
     this.feedback = h('div', {class: 'feedback', role: 'status'}, this.bad ? h('p', {class: 'wrong', text: t('hwBadLink')}) : '', tip ? h('p', {class: 'theme-what', text: t(tip)}) : '');
     this.actions = h('div', {class: 'puzzle-actions'});
     const wide = matchMedia('(min-width: 900px)').matches;
-    panel.replaceChildren(wide ? this.feedback : '', this.setCard(), this.archive());
+    panel.replaceChildren(wide ? this.feedback : '', this.setCard(), this.diary(), this.archive());
     $('#board-controls').replaceChildren(...[this.actions, wide ? null : this.feedback].filter(Boolean));
     this.renderActions();
   }
@@ -1402,6 +1477,10 @@ class HomeworkController {
       h('div', {class: 'hw-dots'}, ...set.positions.map((q, k) => h('button', {type: 'button', class: 'hw-dot ' + (st[k] || 'open') + (k === this.i ? ' current' : ''),
         'aria-label': t('hwPos', {i: k + 1, n}) + (q[1] ? ' · ' + t('hwNum', {id: q[1]}) : ''), 'aria-current': k === this.i ? 'step' : 'false', onclick: () => this.open(k)}, String(k + 1)))),
       h('p', {class: 'fine', text: t('hwProgress', {s: solved, n})}));
+    const ans = h('input', {type: 'checkbox'});
+    box.append(h('div', {class: 'hw-tools'},
+      h('button', {type: 'button', class: 'ctl', onclick: async () => printOut(await homeworkSheet(this.set, this.link(), ans.checked))}, ic('book'), t('hwPrint')),
+      h('label', {class: 'adapt'}, ans, h('span', {text: t('hwWithAnswers')}))));
     if (st.every(Boolean)) box.append(this.summary());
     return box;
   }
@@ -1419,6 +1498,38 @@ class HomeworkController {
         h('button', {type: 'button', class: 'ctl', onclick: () => { hwStore.reset(this.set.id); this.choose(this.set); }}, ic('retry'), t('hwAgain'))),
       h('p', {class: 'fine', text: t('hwSendNote')}));
   }
+  // the pupil's diary: everything solved, diplomas at 25, 50 and 100 positions, a month's report for the coach
+  diary() {
+    const all = hwStore.all(), {s, c} = solvedCount();
+    const sets = [...HOMEWORK.map(x => ({id: x.id, date: x.date, title: hwTitle(x), n: x.positions.length})),
+      ...Object.entries(all).filter(([id, r]) => id.startsWith('link-') && r?.meta).map(([id, r]) => ({id, date: r.meta.date, title: r.meta.title || t('hwFromLink'), n: r.meta.n}))]
+      .sort((a, b) => a.date < b.date ? -1 : 1);
+    const months = [...new Set(sets.map(x => x.date.slice(0, 7)))].sort().reverse();
+    const busy = m => sets.some(x => x.date.startsWith(m) && Object.keys(all[x.id]?.r || {}).length);
+    const month = months.includes(this.month) ? this.month : months.find(busy) || months[0];
+    const monthName = m => new Intl.DateTimeFormat(lang, {month: 'long', year: 'numeric', timeZone: 'UTC'}).format(atNoon(m + '-15'));
+    const report = m => {
+      let S = 0, N = 0, C = 0, T = 0;
+      const lines = sets.filter(x => x.date.startsWith(m)).map(x => {
+        const r = all[x.id]?.r || {}, v = Object.values(r), sv = v.filter(y => y === 's' || y === 'm').length;
+        S += sv; N += x.n; C += v.filter(y => y === 's').length; T += Object.values(all[x.id]?.tm || {}).reduce((a, b) => a + b, 0);
+        return t('hwMonthLine', {d: longDate(x.date, false), title: x.title, s: sv, n: x.n});
+      });
+      return '♟ ' + t('pageTitle') + '\n' + t('hwMonthReport', {m: monthName(m), lines: lines.join('\n'), s: S, n: N, c: C, time: clock(T)}) + '\n' + location.origin + location.pathname + '#hw';
+    };
+    const next = MILESTONES.find(x => s < x), earned = MILESTONES.filter(x => s >= x), text = month ? report(month) : '';
+    const bar = h('i', {class: 'hw-mile-bar'}); bar.style.setProperty('--p', Math.min(1, s / MILESTONES.at(-1)));
+    return h('section', {class: 'hw-diary'}, h('h3', {text: t('hwDiary')}), h('p', {text: t('hwDiaryTotal', {s, c})}),
+      h('div', {class: 'hw-mile', 'aria-hidden': 'true'}, bar, ...MILESTONES.map(x => h('span', {class: 'hw-mile-step' + (s >= x ? ' on' : ''), style: `--at:${x / MILESTONES.at(-1)}`}, String(x)))),
+      h('p', {class: 'fine', text: next ? t('hwDiaryNext', {n: next}) : t('hwDiaryAll')}),
+      earned.length ? h('div', {class: 'hw-share'}, ...earned.map(x => h('button', {type: 'button', class: 'ctl', onclick: () => printOut(diploma(x))}, ic('medal'), t('hwDiploma', {n: x})))) : '',
+      months.length ? h('div', {class: 'hw-month'},
+        h('select', {'aria-label': t('hwMonth'), onchange: e => { this.month = e.target.value; panel.querySelector('.hw-diary')?.replaceWith(this.diary()); }},
+          ...months.map(m => h('option', {value: m, selected: m === month}, monthName(m)))),
+        h('a', {class: 'ctl strong', href: waLink(text), target: '_blank', rel: 'noopener'}, ic('external'), t('hwSendMonth')),
+        h('button', {type: 'button', class: 'ctl', onclick: e => copyText(text, e.currentTarget)}, t('hwCopy'))) : '',
+      h('p', {class: 'fine', text: t('hwPrivacyDiary')}));
+  }
   archive() {
     const all = hwStore.all(), total = HOMEWORK.reduce((a, s) => a + s.positions.length, 0);
     const item = (s, isNew) => {
@@ -1426,7 +1537,7 @@ class HomeworkController {
       return h('li', {}, h('button', {type: 'button', class: 'hw-item' + (s.id === this.set.id ? ' current' : ''), 'aria-current': s.id === this.set.id ? 'true' : 'false', onclick: () => this.choose(s)},
         h('span', {class: 'hw-date'}, h('b', {text: new Intl.DateTimeFormat(lang, {day: 'numeric', timeZone: 'UTC'}).format(atNoon(s.date))}),
           h('small', {text: new Intl.DateTimeFormat(lang, {month: 'short', timeZone: 'UTC'}).format(atNoon(s.date))})),
-        h('span', {class: 'hw-what'}, h('strong', {text: hwTitle(s)}), h('small', {text: t('hwRange', {r: s.range}) + ' · ' + t('task_' + s.task)})),
+        h('span', {class: 'hw-what'}, h('strong', {text: hwTitle(s)}), h('small', {text: [s.range ? t('hwRange', {r: s.range}) : '', t('task_' + s.task)].filter(Boolean).join(' · ')})),
         isNew ? h('em', {class: 'hw-new', text: t('hwNew')}) : '',
         h('span', {class: 'hw-count', text: done + '/' + n}),
         h('i', {class: 'theme-bar', style: `--p:${done / n}`})));
@@ -1461,8 +1572,8 @@ class HomeworkController {
   // the coach's solution for the first move; otherwise the mate, or Simba's best
   async best() {
     if (this.phase === 1 && this.p[2]) return this.p[2];
-    if (this.task === 'm1') {
-      const m = this.chess.moves({verbose: true}).find(x => { this.chess.move(x); const k = this.chess.isCheckmate(); this.chess.undo(); return k; });
+    if (isMate(this.task)) {
+      const m = matesIn1(this.chess)[0] || (this.task === 'm2' && this.phase === 1 ? keysIn2(this.chess, 1)[0] : null);
       if (m) return m.san;
     }
     try { const r = await bot.ask(this.chess.fen(), 'hint', []); return r?.move ? uciMove(r.move) : null; } catch { return null; }
@@ -1506,7 +1617,11 @@ class HomeworkController {
     const token = this.token, live = () => controller === this && token === this.token;
     await board.set({last: {from, to}, interactive: false});
     if (this.chess.isCheckmate()) return this.finish(false);
-    if (this.task === 'm1') return this.wrong(t('hwNotMate'));
+    if (this.task === 'm1' || (this.task === 'm2' && this.phase === 2)) return this.wrong(t('hwNotMate'));
+    if (this.task === 'm2') {
+      if (!forcesMate(this.chess)) return this.wrong(t('hwNoForce'));
+      return this.answer(t('hwKeyGood'));
+    }
     // the coach's move, or one Simba counts as just as good for the task
     let ok = this.phase === 1 && this.p[2] === m.san;
     if (!ok) {
@@ -1520,10 +1635,14 @@ class HomeworkController {
     }
     if (!ok) return this.wrong(t('hwWeak'));
     if (this.phase === 2 || this.chess.isGameOver()) return this.finish(false);
-    // Simba answers; then the pupil takes what the move won
+    return this.answer(t('hwGood'));
+  }
+  // Simba answers the first move; then the pupil finishes (takes what the move won, or mates)
+  async answer(msg) {
+    const token = this.token, live = () => controller === this && token === this.token;
     this.phase = 2;
     sound.play('move');
-    this.feedback.replaceChildren(h('p', {class: 'right', text: t('hwGood')}));
+    this.feedback.replaceChildren(h('p', {class: 'right', text: msg}));
     let r; try { r = await bot.ask(this.chess.fen(), 'hint', []); } catch { return; }
     if (!live()) return;
     await pause(350);
@@ -1548,24 +1667,30 @@ class HomeworkController {
   finish(revealed) {
     this.done = true; this.busy = false;
     board.set({interactive: false}); board.clearMarks();
-    const k = this.i, prev = this.rec.r[k], wasDone = this.states().every(Boolean);
+    const k = this.i, prev = this.rec.r[k], wasDone = this.states().every(Boolean), before = solvedCount().s;
     const state = revealed ? 'r' : this.mistakes || this.hints ? 'm' : 's';
     // a later try never makes an earlier result worse
     const rank = {s: 3, m: 2, r: 1};
     if (!prev || rank[state] > rank[prev]) this.rec.r[k] = state;
     this.rec.tm = this.rec.tm || {};
     this.rec.tm[k] = Math.round((this.rec.tm[k] || 0) + Math.min(600, (Date.now() - this.t0) / 1000));
+    if (this.set.custom) this.rec.meta = {title: this.set.title || '', date: this.set.date || today(), n: this.set.positions.length};
     hwStore.save(this.set.id, this.rec);
+    const after = solvedCount().s, mile = MILESTONES.find(x => before < x && after >= x);
     if (revealed) sound.play('draw');
     else { sound.play('win'); catPop('sit'); if (!prev) respect.add(state === 's' ? 15 : 8); }
     this.feedback.replaceChildren(h('p', {class: revealed ? 'hint-text' : 'right', text: revealed ? t('hwSeen') : this.chess.isCheckmate() ? t('hwMate') : t('hwSolved')}));
     panel.querySelector('.hw-set')?.replaceWith(this.setCard());
+    panel.querySelector('.hw-diary')?.replaceWith(this.diary());
     panel.querySelector('.hw-archive')?.replaceWith(this.archive());
     const st = this.states();
+    // banners wait for the board's mate stamp to fade
+    const later = (fn) => setTimeout(() => { if (controller === this) fn(); }, this.chess.isCheckmate() ? 1300 : 0);
     if (!wasDone && st.every(Boolean)) {
-      banner(t('hwSolved'), t('hwProgress', {s: st.filter(x => x === 's' || x === 'm').length, n: st.length}), 'passed');
+      later(() => banner(t('hwSolved'), t('hwProgress', {s: st.filter(x => x === 's' || x === 'm').length, n: st.length}), 'passed'));
       if (!matchMedia('(min-width: 900px)').matches) this.feedback.append(this.summary());
     }
+    if (mile) later(() => banner(t('hwDiplomaWon', {n: mile}), t('hwDiploma', {n: mile}), 'passed'));
     this.renderActions();
   }
 }
@@ -1638,6 +1763,8 @@ class CoachController {
     this.list = h('div', {class: 'coach-list'});
     this.linkBox = h('div', {class: 'coach-link'});
     panel.replaceChildren(h('section', {class: 'coach'},
+      h('details', {class: 'hw-coach coach-how', open: !this.items.length}, h('summary', {text: t('coachHowTitle')}),
+        h('ol', {}, ...['coachHow1', 'coachHow2', 'coachHow3', 'coachHow4', 'coachHow5', 'coachHow6'].map(k => h('li', {text: t(k)})))),
       h('div', {class: 'coach-row'}, field(t('coachName'), title), field(t('coachDate'), date)),
       field(t('coachTask'), task), sides, tools, this.grid,
       h('div', {class: 'coach-row'},
@@ -1664,9 +1791,13 @@ class CoachController {
     if (!c) return this.say(t('coachIllegal'), 'wrong');
     let info;
     if (this.task === 'm1') {
-      const mates = c.moves({verbose: true}).filter(x => { c.move(x); const k = c.isCheckmate(); c.undo(); return k; }).map(x => x.san);
+      const mates = matesIn1(c).map(x => x.san);
       if (!mates.length) return this.say(t('coachNoMate'), 'wrong');
       info = t('coachMates', {m: mates.join(', ')});
+    } else if (this.task === 'm2') {
+      const keys = keysIn2(c, 4).map(x => x.san), m1 = matesIn1(c).map(x => x.san);
+      if (!keys.length) return this.say(t('coachNoMate2'), 'wrong');
+      info = t('coachKeys', {m: keys.join(', ')}) + (m1.length ? ' ' + t('coachAlsoM1', {m: m1.join(', ')}) : '');
     } else {
       this.busy = true; this.say(t('hwChecking'), 'hint-text');
       let r; try { r = await bot.ask(c.fen(), 'master', []); } catch { this.busy = false; return; } finally { this.busy = false; }

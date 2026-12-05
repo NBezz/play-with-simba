@@ -1469,3 +1469,56 @@ a.ctl{text-decoration:none}
 .hw-coach p{margin:0;line-height:1.5}
 .hw-coach-links{display:flex;flex-wrap:wrap;gap:1rem}
 .hw-coach p+p{margin-top:.65rem}
+/* v149: printing (homework sheet, diploma), the pupil's diary */
+.hw-tools{display:flex;flex-wrap:wrap;gap:.6rem;align-items:center}
+.hw-tools .ctl{flex:none;padding-inline:1rem}
+.hw-diary{margin:1rem 0;padding:.9rem 1rem;display:grid;gap:.5rem;background:rgba(20,16,40,.55);border:1px solid rgba(255,200,90,.35)}
+.hw-diary h3{margin:0;font-family:var(--display);text-transform:uppercase;letter-spacing:.04em}
+.hw-diary p{margin:0}
+.hw-mile{position:relative;height:2.2rem;margin:.3rem .9rem 0}
+.hw-mile::before,.hw-mile-bar{content:'';position:absolute;inset-inline:0;top:.95rem;height:6px;border-radius:3px;background:rgba(255,255,255,.12)}
+.hw-mile-bar{inset-inline-end:auto;width:calc(var(--p) * 100%);background:linear-gradient(90deg,#8dffc0,#ffd36a)}
+.hw-mile-step{position:absolute;top:0;inset-inline-start:calc(var(--at) * 100%);transform:translateX(-50%);width:2.2rem;height:2.2rem;display:grid;place-items:center;border-radius:50%;font:800 .8rem/1 system-ui,sans-serif;background:#2a2640;border:2px solid rgba(255,255,255,.3)}
+[dir=rtl] .hw-mile-step{transform:translateX(50%)}
+.hw-mile-step.on{background:radial-gradient(circle at 50% 35%,#fff3a6,#ffb02e 60%,#ff7a1f);color:#2a1600;border-color:#ffd36a}
+.hw-month{display:flex;flex-wrap:wrap;gap:.5rem;align-items:center}
+.hw-month select{min-height:44px;padding:.3rem .5rem;font:inherit;color:var(--text);background:rgba(20,16,40,.6);border:1px solid rgba(255,255,255,.3);border-radius:8px}
+.hw-month .ctl{flex:1 1 12rem}
+.print-sheet{display:none}
+.hw-sheet,.hw-diploma{color:#111;background:#fff;font-family:system-ui,'Segoe UI',Arial,sans-serif}
+.hw-sheet header{display:flex;justify-content:space-between;gap:6mm;align-items:flex-start;border-bottom:2px solid #111;padding-bottom:3mm;margin-bottom:4mm}
+.hw-sheet h1{margin:1mm 0;font:700 20pt/1.15 Oswald,'Arial Narrow',Arial,sans-serif}
+.hw-sheet header p{margin:.5mm 0;font-size:10.5pt}
+.hw-sheet-club{text-transform:uppercase;letter-spacing:.06em;font-size:9pt!important}
+.hw-sheet-name{margin-top:3mm!important;font-size:11pt!important}
+.hw-sheet-qr{flex:none;width:30mm;display:grid;gap:1mm;justify-items:center;text-align:center;font-size:8.5pt}
+.hw-sheet-qr svg{width:28mm;height:28mm}
+.hw-sheet-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:5mm 6mm}
+.hw-sheet figure{margin:0;break-inside:avoid;display:grid;gap:1.5mm}
+.hw-sheet figcaption{font-size:9.5pt}
+.hw-sheet-line{margin:0;font-size:10pt}
+.hw-sheet-answers{margin-top:6mm;font-size:9pt;display:flex;flex-wrap:wrap;gap:1mm 4mm;break-inside:avoid}
+.pb{display:grid;grid-template-columns:3.5mm repeat(8,1fr);border:0;font-size:7pt}
+.pb-sq{aspect-ratio:1;display:grid;place-items:center;background:#f3f3f3;outline:.2mm solid #999}
+.pb-sq.dark{background:#bdbdbd}
+.pb-sq .pc-svg{width:92%;height:92%;overflow:visible}
+.pb-l{display:grid;place-items:center;color:#444}
+.hw-diploma{position:relative;box-sizing:border-box;height:265mm;padding:22mm 18mm;text-align:center;border:3mm double #c99400;display:grid;align-content:start;gap:5mm}
+.hw-diploma h1{margin:4mm 0 0;font:700 46pt/1 Oswald,'Arial Narrow',Arial,sans-serif;letter-spacing:.08em;text-transform:uppercase;color:#a36d00}
+.hw-diploma p{margin:0;font-size:14pt}
+.dip-club{text-transform:uppercase;letter-spacing:.08em;font-size:11pt!important}
+.dip-cat{justify-self:center;width:42mm;height:auto}
+.dip-name{margin:6mm 20mm 0!important;border-bottom:.4mm solid #111;height:12mm}
+.dip-for{font-size:16pt!important;line-height:1.4}
+.dip-sign{position:absolute;inset-inline:18mm;bottom:22mm;display:flex;justify-content:space-between;font-size:11pt}
+@media print{
+  @page{size:A4;margin:12mm}
+  html,body{background:#fff!important}
+  body.printing>*:not(.print-sheet):not(svg){display:none!important}
+  body.printing .print-sheet{display:block}
+  body.printing{margin:0}
+}
+.hw-sheet h1,.hw-diploma h1{background:none;-webkit-text-fill-color:currentColor;font-style:normal;width:auto;max-width:none}
+.hw-sheet h1{color:#111}
+.hw-diploma h1{justify-self:center;text-align:center;padding:0}
+.hw-diploma .dip-name{margin-top:12mm!important}

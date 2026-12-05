@@ -13,14 +13,41 @@ export const TOPICS = {
   pawnFork: ['Pawn fork, level 2', 'Вилка пешкой, уровень 2', 'מזלג של רגלי, שלב 2', 'Fourchette de pion, niveau 2'],
   knightFork: ['Knight fork, level 2', 'Вилка конём, уровень 2', 'מזלג של פרש, שלב 2', 'Fourchette de cavalier, niveau 2']
 };
-// What each position asks: m1 mate in one; w play to win; a gain the advantage; d make a draw.
-export const TASKS = ['m1', 'w', 'a', 'd'];
+// What each position asks: m1 mate in one; m2 mate in two; w play to win; a gain the advantage; d make a draw.
+export const TASKS = ['m1', 'm2', 'w', 'a', 'd'];
+export const isMate = task => task === 'm1' || task === 'm2';
+
+// Exact mate search with chess.js (its SAN ends with # for a mate). matesIn1: the moves that mate now.
+// keysIn2: the first moves after which every reply allows a mate (a mate at once is not counted as a key).
+export const matesIn1 = c => c.moves({verbose: true}).filter(m => m.san.endsWith('#'));
+export const forcesMate = c => {
+  if (c.isGameOver()) return false;
+  for (const r of c.moves({verbose: true})) {
+    c.move(r);
+    const ok = c.moves().some(x => x.endsWith('#'));
+    c.undo();
+    if (!ok) return false;
+  }
+  return true;
+};
+export function keysIn2(c, limit = Infinity) {
+  const keys = [];
+  for (const m of c.moves({verbose: true})) {
+    if (m.san.endsWith('#')) continue;
+    c.move(m);
+    const ok = forcesMate(c);
+    c.undo();
+    if (ok) { keys.push(m); if (keys.length >= limit) break; }
+  }
+  return keys;
+}
 
 // Built-in sets, oldest first, dated by the day the coach sent them. `ch` is the chapter in the coach's book,
 // `range` the place of these positions in it. Positions: [board and side to move, number in the coach's book,
 // the book's solution (SAN), task if it differs from the set's]. Every one is checked by test/homework.mjs:
 // a legal position; for a mate, the solution mates; for a fork, the engine finds the solution and wins with it.
-export const HOMEWORK = [
+import {ADDED} from './homework-added.js';
+const BUILT = [
   {id: '2026-10-27', date: '2026-10-27', ch: '1.1', topic: 'rook', task: 'm1', range: '1–5', positions: [
     ['4k3/8/4K3/8/8/8/R7/8 w', 3, 'Ra8#'], ['6k1/5ppp/8/8/8/6P1/5PK1/R7 w', 4, 'Ra8#'], ['6k1/5p1p/7P/8/8/6P1/2R4K/8 w', 5, 'Rc8#'],
     ['4k3/R7/8/8/8/3K4/8/7R w', 6, 'Rh8#'], ['k7/1pK5/8/8/8/7R/8/8 w', 7, 'Ra3#']]},
@@ -68,6 +95,8 @@ export const HOMEWORK = [
     ['8/K1k5/P7/1q6/8/8/8/8 b', 45, 'Qb8#'], ['8/8/8/8/4p3/5k2/1q6/6K1 b', 46, 'Qg2#'], ['6Q1/8/5k2/8/8/7K/4Q3/8 w', 47, 'Qee6#'],
     ['8/8/8/8/6Q1/5K2/7k/8 w', 50, 'Qg2#'], ['7k/Q7/5K2/8/8/8/8/8 w', 58, 'Qg7#']]}
 ];
+// the built-in sets and the ones added from the coach's links, oldest first
+export const HOMEWORK = [...BUILT, ...ADDED].sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : 0));
 export const taskOf = (set, p) => p[3] || set.task;
 export const homeworkById = id => HOMEWORK.find(s => s.id === id) || null;
 
