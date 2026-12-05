@@ -51,7 +51,7 @@ ${LANGS.map(l => `<link rel="alternate" hreflang="${l}" href="${url(l)}">`).join
   </nav>
 </header>
 <main id="simba-app" data-mode="home">
-  <script>/* open straight into a deep-linked mode, without showing the start screen first */ if (/^#(play|position-\\d)$/.test(location.hash)) document.getElementById('simba-app').dataset.mode = location.hash === '#play' ? 'play' : 'puzzle'; else if (/^#(hw|coach|learn)/.test(location.hash)) document.getElementById('simba-app').dataset.mode = 'hw';</script>
+  <script>/* open straight into a deep-linked mode, without showing the start screen first */ if (/^#(play|position-\\d)$/.test(location.hash)) document.getElementById('simba-app').dataset.mode = location.hash === '#play' ? 'play' : 'puzzle'; else if (/^#(hw|coach|learn|rep)/.test(location.hash)) document.getElementById('simba-app').dataset.mode = 'hw';</script>
   <section class="hero" aria-labelledby="title">
     <span class="hero-stars" aria-hidden="true"></span>
     <div class="hero-text">

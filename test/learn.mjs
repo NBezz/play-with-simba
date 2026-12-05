@@ -42,5 +42,9 @@ for (const L of LESSONS) {
     }
   });
 }
+// the opening repertoire: every line is legal, and Simba follows the pupil's opening only from the other side
+{ const R = await import('../src/repertoire.js'); const b = R.checkLines(); if (b.length) fail('repertoire lines', b.join('; '));
+  if (R.simbaLineMove(R.repById('italian'), ['e4'], 'b', () => 0) !== 'e5' || R.simbaLineMove(R.repById('italian'), ['e4', 'c5'], 'w') !== null || R.simbaLineMove(R.repById('italian'), [], 'w') !== null) fail('simbaLineMove');
+  for (const r of R.REPERTOIRE) { four(r.name, r.id + ' name'); four(r.idea, r.id + ' idea'); } }
 console.log(bad ? `learn: ${bad} failed` : `learn: ${LESSONS.length} lessons, ${steps} steps, all good`);
 process.exit(bad ? 1 : 0);

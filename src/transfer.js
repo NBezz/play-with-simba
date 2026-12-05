@@ -3,7 +3,7 @@
 // sound settings stay as they are. Nothing in it names the pupil. Merging never loses anything: the better
 // result of the two devices wins, position by position.
 
-export const SYNC_KEYS = ['simba-hw', 'simba-openings', 'simba-themes', 'simba-respect', 'simba-rating', 'simba-mates', 'simba-daily', 'simba-badges', 'simba-own', 'simba-repeat', 'simba-learn', 'simba-wins'];
+export const SYNC_KEYS = ['simba-hw', 'simba-openings', 'simba-themes', 'simba-respect', 'simba-rating', 'simba-mates', 'simba-daily', 'simba-badges', 'simba-own', 'simba-repeat', 'simba-learn', 'simba-wins', 'simba-rep'];
 const MAX_CODE = 60000;
 const obj = x => (x && typeof x === 'object' && !Array.isArray(x) ? x : null);
 const arr = x => (Array.isArray(x) ? x.filter(v => typeof v === 'string' && v.length < 200) : null);
@@ -67,6 +67,12 @@ export function merge(a = {}, b = {}) {
   for (const x of [...(Array.isArray(wa.own) ? wa.own : []), ...(Array.isArray(wb.own) ? wb.own : [])])
     if (x && typeof x.fen === 'string' && /^[1-8pnbrqkPNBRQK/]{10,80} [wb] [KQkq-]{1,4} [a-h1-8-]{1,2} \d+ \d+$/.test(x.fen) && !own.has(x.fen)) own.set(x.fen, {fen: x.fen, colour: x.colour === 'b' ? 'b' : 'w', d: String(x.d || '').slice(0, 10)});
   for (const src of [obj(wa.done) || {}, obj(wb.done) || {}]) for (const [k, v] of Object.entries(src)) if (/^\w{1,20}$/.test(k) && num(v) > 0) done[k] = Math.min(done[k] || 999, num(v));
+  // the opening repertoire: the chosen opening of the receiving device (else the other's); for each line, the one learnt further
+  const ra2 = obj(a['simba-rep']) || {}, rb2 = obj(b['simba-rep']) || {}, rl = {};
+  for (const src of [obj(ra2.lines) || {}, obj(rb2.lines) || {}]) for (const [k, v] of Object.entries(src))
+    if (/^[a-z0-9]{1,12}:\d{1,2}$/.test(k) && v && /^\d{4}-\d\d-\d\d$/.test(v.due) && (!rl[k] || num(v.n) > rl[k].n)) rl[k] = {box: Math.max(0, Math.min(3, num(v.box))), n: num(v.n), due: v.due};
+  const chosen = [ra2.chosen, rb2.chosen].find(x => typeof x === 'string' && /^[a-z0-9]{1,12}$/.test(x)) || '';
+  d['simba-rep'] = {chosen, lines: rl};
   d['simba-wins'] = {own: [...own.values()].sort((x, y) => y.d.localeCompare(x.d)).slice(0, 12), done};
   const themes = {};
   for (const src of [obj(a['simba-themes']) || {}, obj(b['simba-themes']) || {}])

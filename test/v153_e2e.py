@@ -64,6 +64,28 @@ async def main():
         check('Review offers to play the won position again', 'Здесь ты выигрывал' in await pg.inner_text('.win-card'))
         own = await pg.evaluate("JSON.parse(localStorage.getItem('simba-wins')).own.length")
         check('Kept for the trainer', own == 1, own)
+        # the opening repertoire: a coach's link makes the opening the pupil's own; lines are played from memory
+        await pg.goto(BASE + '/ru-play-with-simba#rep=italian'); await pg.reload(); await pg.wait_for_timeout(1200)
+        check('Coach link chooses the opening', await pg.evaluate("JSON.parse(localStorage.getItem('simba-rep')).chosen") == 'italian' and 'Итальянская партия' in await pg.inner_text('.question'))
+        await sq(pg, 'd2', 'd4'); await pg.wait_for_timeout(500)
+        check('A move outside the line is turned back', 'играют другой ход' in await pg.inner_text('.feedback'))
+        await pg.wait_for_function("() => window.__simba.controller.busy === false", timeout=6000)
+        for a, c in [('e2', 'e4'), ('g1', 'f3'), ('f1', 'c4'), ('c2', 'c3'), ('d2', 'd3'), ('e1', 'g1')]:
+            await pg.wait_for_function("() => window.__simba.controller.busy === false && window.__simba.controller.chess.turn() === 'w'", timeout=6000)
+            await sq(pg, a, c)
+        await pg.wait_for_function("() => window.__simba.controller.done === true", timeout=8000)
+        rec = await pg.evaluate("JSON.parse(localStorage.getItem('simba-rep')).lines['italian:0']")
+        check('Line done with one slip: comes back tomorrow', rec['box'] == 0 and 'Завтра повтори' in await pg.inner_text('.feedback'), rec)
+        # in a real game Simba follows the pupil's opening
+        await pg.goto(BASE + '/ru-play-with-simba#play'); await pg.wait_for_timeout(500)
+        await pg.click('label.choice:has(input[value=w])'); await pg.click('label.choice:has(input[value=club])'); await pg.click('text=Начать партию'); await pg.wait_for_timeout(1000)
+        for a, c, want in [('e2', 'e4', 'e5'), ('g1', 'f3', 'Nc6')]:
+            await pg.wait_for_function("() => window.__simba.board.interactive === true", timeout=8000)
+            n = await pg.evaluate("window.__simba.controller.chess.history().length")
+            await sq(pg, a, c)
+            await pg.wait_for_function(f"() => window.__simba.controller.chess.history().length >= {n + 2}", timeout=15000)
+            last = await pg.evaluate("window.__simba.controller.chess.history().at(-1)")
+            check(f'Simba plays the line: {want}', last == want, last)
         check('No page errors', not errs, errs[:3])
         await b.close()
     print(f'{sum(res)}/{len(res)} passed')

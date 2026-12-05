@@ -59,6 +59,7 @@ import './fonts.css';
 import {rating, streak, tweakFor, levelElo, today, pickDaily} from './skill.js';
 import {alertsFor} from './alerts.js';
 import {explainText, explainBadText} from './explain.js';
+import {REPERTOIRE, repById, lineMoves, simbaLineMove} from './repertoire.js';
 import {LESSONS, TASK as LEARN_TASK, WRONG as LEARN_WRONG, goFen, taskKey as learnTaskKey, starsFor, judge as learnJudge, answers as learnAnswers, battleMove, battleResult} from './learn.js';
 import bdWeek from './art/badge-week.webp?url';
 import {T, pick, prefix, PUZZLES, PLAYERS, STORIES, VOICE, DONATE, LANGS, OPENINGS, ARCHIVE_NAMES} from './content.js';
@@ -222,7 +223,7 @@ function setModeNow(mode, {push = true, puzzle, game} = {}) {
   app.dataset.mode = mode;
   $('#next-steps').hidden = true;
   hideHud(); clearResult();
-  for (const b of document.querySelectorAll('[data-mode-tab]')) b.setAttribute('aria-current', b.dataset.modeTab === (['mate', 'hw', 'coach', 'learn'].includes(mode) ? 'daily' : mode) ? 'page' : 'false');
+  for (const b of document.querySelectorAll('[data-mode-tab]')) b.setAttribute('aria-current', b.dataset.modeTab === (['mate', 'hw', 'coach', 'learn', 'rep'].includes(mode) ? 'daily' : mode) ? 'page' : 'false');
   if (mode === 'home') {
     panel.replaceChildren(); head.replaceChildren();
     if (push) history.pushState(null, '', location.pathname + location.search);
@@ -236,7 +237,8 @@ function setModeNow(mode, {push = true, puzzle, game} = {}) {
   if (mode === 'hw') controller = new HomeworkController(puzzle);
   if (mode === 'coach') controller = new CoachController();
   if (mode === 'learn') controller = new LearnController(puzzle);
-  const hash = mode === 'hw' || mode === 'learn' ? controller.hash() : mode === 'coach' ? '#coach' : mode === 'play' ? '#play' : mode === 'daily' ? '#daily' : mode === 'mate' ? '#mate-' + (puzzle || 'q') : mode === 'games' ? (game ? '#game-' + game.id + (game.ply ? '-' + game.ply : '') : '#games') : '#position-' + ((puzzle ?? 0) + 1);
+  if (mode === 'rep') controller = new RepController(puzzle);
+  const hash = mode === 'hw' || mode === 'learn' || mode === 'rep' ? controller.hash() : mode === 'coach' ? '#coach' : mode === 'play' ? '#play' : mode === 'daily' ? '#daily' : mode === 'mate' ? '#mate-' + (puzzle || 'q') : mode === 'games' ? (game ? '#game-' + game.id + (game.ply ? '-' + game.ply : '') : '#games') : '#position-' + ((puzzle ?? 0) + 1);
   if (push && location.hash !== hash) history.pushState(null, '', hash);
   if (push) $('.mode-tabs').scrollIntoView({block: 'start', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth'});
 }
@@ -251,6 +253,10 @@ function fromHash() {
   const hl = /^#hw=([A-Za-z0-9_-]+)$/.exec(location.hash);
   if (hl) return setMode('hw', {push: false, puzzle: 'link:' + hl[1]});
   if (location.hash === '#coach') return setMode('coach', {push: false});
+  const rq = /^#rep([-=])([a-z0-9]+)$/.exec(location.hash);
+  // (a coach's link, #rep=<id>, also makes the opening the pupil's own)
+  if (rq && repById(rq[2])) { if (rq[1] === '=') repStore.choose(rq[2]); return setMode('rep', {push: false, puzzle: rq[2]}); }
+  if (location.hash === '#rep') return setMode('rep', {push: false});
   const ln = /^#learn(?:-([a-z]+))?$/.exec(location.hash);
   if (ln) return setMode('learn', {push: false, puzzle: ln[1] || null});
   const sy = /^#sync=([zj][A-Za-z0-9_-]+)$/.exec(location.hash);
@@ -995,10 +1001,18 @@ class PlayController {
     const history = this.chess.history({verbose: true}).map(m => m.before);
     // the adaptive Simba (novice and club): softer when far ahead, sharper when the player cruises or is stronger than the level
     const tweak = this.settings.adaptive !== false && !this.from ? tweakFor(this.level, rating.get().r, this.lastScore) : null;
-    const request = bot.ask(this.chess.fen(), this.level === 'gm' ? 'gm' + (this.settings.gmElo || 'max') : this.level, history, tweak);
-    this.update();
+    // the pupil's chosen opening: while the game follows one of its lines, Simba plays the line (not at Grandmaster level)
+    const lineSan = !this.from && this.level !== 'gm' ? simbaLineMove(repStore.chosen(), this.chess.history(), this.chess.turn()) : null;
     let reply;
-    try { reply = await request; } catch (e) { if (e instanceof Cancelled) return; throw e; }
+    if (lineSan) {
+      const lm = new Chess(this.chess.fen()).move(lineSan);
+      reply = {move: lm.from + lm.to + (lm.promotion || ''), book: true, score: 0};
+      this.update();
+    } else {
+      const request = bot.ask(this.chess.fen(), this.level === 'gm' ? 'gm' + (this.settings.gmElo || 'max') : this.level, history, tweak);
+      this.update();
+      try { reply = await request; } catch (e) { if (e instanceof Cancelled) return; throw e; }
+    }
     // A quick reply still gets a short pause so the move is visible as Simba's.
     const wait = 450 - (performance.now() - started);
     if (wait > 0) await new Promise(r => setTimeout(r, wait));
@@ -2182,6 +2196,121 @@ class LearnController {
   }
 }
 
+// ---------- the opening repertoire: lines learnt by heart with repetition; Simba plays the chosen opening ----------
+const repStore = {
+  get() { try { const d = JSON.parse(localStorage.getItem('simba-rep') || '{}'); return {chosen: typeof d.chosen === 'string' ? d.chosen : '', lines: d.lines && typeof d.lines === 'object' ? d.lines : {}}; } catch { return {chosen: '', lines: {}}; } },
+  save(d) { try { localStorage.setItem('simba-rep', JSON.stringify(d)); } catch {} },
+  choose(id) { const d = this.get(); d.chosen = id; this.save(d); },
+  record(id, k, clean) { const d = this.get(), key = id + ':' + k, it = d.lines[key] || {box: -1};
+    it.box = clean ? Math.min(REPEAT_DAYS.length - 1, it.box + 1) : 0; it.n = (it.n || 0) + 1; it.due = addDays(today(), clean ? REPEAT_DAYS[it.box] : 1); d.lines[key] = it; this.save(d); },
+  due() { const d = this.get(), day = today(); return Object.entries(d.lines).filter(([, it]) => it.due <= day).map(([k]) => k); },
+  chosen() { return repById(this.get().chosen); }
+};
+const repEntry = () => {
+  const ch = repStore.chosen(), due = repStore.due().length;
+  return h('section', {class: 'hw-entry rep-entry'}, h('h3', {text: t('repTitle')}),
+    h('p', {text: ch ? t('repChosen', {name: pick(ch.name, lang)}) : t('repLead')}),
+    due ? h('p', {class: 'fine', text: t('repeatToday', {n: due})}) : '',
+    h('button', {type: 'button', class: 'ctl strong', onclick: () => setMode('rep', {puzzle: due ? repStore.due()[0].split(':')[0] : ch?.id})}, ic('book'), t(due ? 'repeatGo' : 'repOpen')));
+};
+class RepController {
+  constructor(which) {
+    const rep = repById(which) || repStore.chosen() || REPERTOIRE[0];
+    const lines = repStore.get().lines, day = today();
+    let k = rep.lines.findIndex((_, i) => lines[rep.id + ':' + i]?.due <= day);
+    if (k < 0) k = rep.lines.findIndex((_, i) => !lines[rep.id + ':' + i]);
+    this.open(rep, Math.max(0, k), false);
+  }
+  destroy() { this.token = (this.token || 0) + 1; clearTimeout(this.timer); board.clearArrows(); board.clearMarks(); }
+  hash() { return '#rep-' + this.rep.id; }
+  open(rep, k, address = true) {
+    this.destroy();
+    this.rep = rep; this.k = k; this.line = lineMoves(rep.lines[k]); this.mistakes = 0; this.done = false; this.busy = false;
+    if (address && location.hash !== this.hash()) history.replaceState(null, '', this.hash());
+    this.chess = new Chess();
+    app.dataset.phase = 'puzzle';
+    board.set({chess: this.chess, orientation: rep.side, interactive: true, mover: rep.side, last: null});
+    this.progress = h('span', {class: 'mate-count'});
+    head.replaceChildren(h('p', {class: 'kicker', text: t('repKicker')}), h('h2', {class: 'question', text: pick(rep.name, lang)}),
+      h('p', {class: 'meta'}, t('repLine', {i: k + 1, n: rep.lines.length}), ' · ', h('span', {class: 'side-chip ' + rep.side, 'aria-hidden': 'true'}), t(rep.side === 'w' ? 'sideW' : 'sideB'), ' · ', this.progress));
+    this.feedback = h('div', {class: 'feedback', role: 'status'}, h('p', {class: 'theme-what', text: pick(rep.idea, lang)}), h('p', {class: 'fine', text: t('repHow')}));
+    this.actions = h('div', {class: 'puzzle-actions'});
+    const wide = matchMedia('(min-width: 900px)').matches;
+    panel.replaceChildren(wide ? this.feedback : '', this.menu());
+    $('#board-controls').replaceChildren(...[this.actions, wide ? null : this.feedback].filter(Boolean));
+    this.render();
+    if (rep.side === 'b') this.reply();
+  }
+  ply() { return this.chess.history().length; }
+  render() {
+    this.progress.textContent = t('repMoves', {n: Math.ceil(this.ply() / 2), total: Math.ceil(this.line.length / 2)});
+    const next = (this.k + 1) % this.rep.lines.length;
+    this.actions.replaceChildren(...[
+      !this.done ? h('button', {type: 'button', class: 'ctl', onclick: () => this.hint()}, ic('hint'), t('hint')) : null,
+      h('button', {type: 'button', class: 'ctl', onclick: () => this.open(this.rep, this.k)}, ic('retry'), t('learnAgain')),
+      this.done && this.rep.lines.length > 1 ? h('button', {type: 'button', class: 'ctl strong', onclick: () => this.open(this.rep, next)}, t('repNextLine'), ic('next')) : null].filter(Boolean));
+  }
+  menu() {
+    const d = repStore.get(), url = location.origin + location.pathname + '#rep=' + this.rep.id, mine = d.chosen === this.rep.id;
+    return h('section', {class: 'theme-train rep-menu'}, h('h3', {text: t('repTitle')}), h('p', {class: 'fine', text: t('repLead')}),
+      h('div', {class: 'theme-grid'}, ...REPERTOIRE.map(r => {
+        const learnt = r.lines.filter((_, i) => d.lines[r.id + ':' + i]?.box >= 0).length;
+        const b = h('button', {type: 'button', class: 'theme-btn' + (r.id === this.rep.id ? ' current' : '') + (d.chosen === r.id ? ' done' : ''), onclick: () => this.open(r, 0)},
+          h('span', {class: 'theme-pc'}), h('span', {}, h('strong', {text: pick(r.name, lang)}), h('small', {text: t('repLearnt', {s: learnt, n: r.lines.length})})),
+          h('i', {class: 'theme-bar', style: `--p:${learnt / r.lines.length}`}));
+        b.querySelector('.theme-pc').innerHTML = pieceSVG(r.side + 'p', 'mini');
+        return b;
+      })),
+      h('label', {class: 'adapt rep-mine'}, h('input', {type: 'checkbox', checked: mine, onchange: e => { repStore.choose(e.target.checked ? this.rep.id : ''); panel.querySelector('.rep-menu')?.replaceWith(this.menu()); }}),
+        h('span', {}, h('strong', {text: t('repMine')}), h('small', {text: t('repMineSub')}))),
+      h('details', {class: 'hw-sync-box'}, h('summary', {text: t('repForCoach')}), h('div', {class: 'hw-sync'}, h('p', {class: 'fine', text: t('repForCoachSub')}),
+        h('input', {type: 'text', readonly: true, dir: 'ltr', value: url, 'aria-label': t('repForCoach'), onfocus: e => e.target.select()}),
+        h('div', {class: 'hw-share'}, h('button', {type: 'button', class: 'ctl strong', onclick: e => copyText(url, e.currentTarget)}, t('coachCopy')),
+          h('a', {class: 'ctl', href: waLink(t('repShare', {name: pick(this.rep.name, lang)}) + '\n' + url), target: '_blank', rel: 'noopener'}, ic('external'), t('syncShare'))))),
+      h('button', {type: 'button', class: 'text-link back-daily', onclick: () => setMode('daily')}, t('dailyBack')));
+  }
+  hint() { if (this.done || this.busy) return; this.mistakes++; const m = new Chess(this.chess.fen()).move(this.line[this.ply()]); catPop('idea'); board.arrow(m.from, m.to); board.pulse(m.from); }
+  // the other side's move of the line
+  async reply() {
+    const token = this.token;
+    if (this.ply() >= this.line.length) return this.finish();
+    this.busy = true;
+    await pause(380);
+    if (controller !== this || token !== this.token) return;
+    const m = this.chess.move(this.line[this.ply()]);
+    await board.set({last: {from: m.from, to: m.to}, interactive: true});
+    this.busy = false; this.render();
+    if (this.ply() >= this.line.length) this.finish();
+  }
+  async onMove({from, to, promotion}) {
+    if (this.done || this.busy) return;
+    let m; try { m = this.chess.move({from, to, promotion}); } catch { return; }
+    board.clearArrows();
+    const want = this.line[this.ply() - 1];
+    if (m.san !== want) {
+      this.busy = true; this.mistakes++; sound.play('wrong');
+      await board.set({last: {from, to}, interactive: false});
+      this.feedback.replaceChildren(h('p', {class: 'wrong', text: t('repWrong')}), h('p', {class: 'fine', text: pick(this.rep.idea, lang)}));
+      this.timer = setTimeout(() => { this.chess.undo(); const l = this.chess.history({verbose: true}).at(-1); board.set({last: l ? {from: l.from, to: l.to} : null, interactive: true}); this.busy = false; }, 1200);
+      return;
+    }
+    await board.set({last: {from, to}, interactive: false});
+    this.render();
+    this.reply();
+  }
+  finish() {
+    this.done = true; this.busy = false;
+    board.set({interactive: false});
+    const clean = !this.mistakes;
+    repStore.record(this.rep.id, this.k, clean); logStore.day('rep');
+    sound.play('win'); catPop('sit'); if (clean) respect.add(10);
+    this.feedback.replaceChildren(h('p', {class: 'right', text: t(clean ? 'repDone' : 'repDoneHelp')}), h('p', {class: 'idea', text: pick(this.rep.idea, lang)}));
+    this.feedback.scrollIntoView({block: 'nearest', behavior: 'smooth'});
+    panel.querySelector('.rep-menu')?.replaceWith(this.menu());
+    this.render();
+  }
+}
+
 // the coach's editor: set up positions, check them with Simba, and make one link with the whole set
 const coachDraft = {
   get() { try { return JSON.parse(localStorage.getItem('simba-coach') || '{}'); } catch { return {}; } },
@@ -2413,7 +2542,7 @@ class DailyController {
       h('p', {class: 'fine', text: t('dailyOpponent')}));
     this.actions = h('div', {class: 'puzzle-actions'});
     const wide = matchMedia('(min-width: 900px)').matches;
-    panel.replaceChildren(wide ? this.feedback : '', this.streakCard(), hwEntry(), learnEntry(), this.themeGrid(), this.mateEntry(), winEntry());
+    panel.replaceChildren(wide ? this.feedback : '', this.streakCard(), hwEntry(), learnEntry(), repEntry(), this.themeGrid(), this.mateEntry(), winEntry());
     $('#board-controls').replaceChildren(...[this.actions, wide ? null : this.feedback].filter(Boolean));
     const doneToday = !this.practice && !replay && this.rec.state;
     this.renderActions(doneToday);
