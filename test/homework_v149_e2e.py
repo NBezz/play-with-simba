@@ -82,7 +82,9 @@ async def main():
         await pg.goto(BASE + '/ru-play-with-simba#hw-2026-10-27'); await pg.reload()
         await pg.wait_for_function('window.__simba.controller && window.__simba.controller.set', timeout=8000)
         n = await pg.evaluate("Object.values(JSON.parse(localStorage.getItem('simba-hw'))).reduce((n, r) => n + Object.values(r.r).filter(x => x === 's' || x === 'm').length, 0)")
-        await pg.evaluate("window.__simba.controller.onMove({from: 'a2', to: 'a8'})"); await pg.wait_for_timeout(2200)
+        await pg.evaluate("window.__simba.controller.onMove({from: 'a2', to: 'a8'})")
+        try: await pg.wait_for_function("(document.querySelector('.mission-banner')?.innerText || '').includes('25')", timeout=8000)
+        except Exception: pass
         bn = await pg.inner_text('.mission-banner') if await pg.locator('.mission-banner').count() else ''
         check('Diploma banner when the 25th position is solved', n == 24 and 'Грамота за 25' in bn, [n, bn])
         await pg.screenshot(path='shots/hw-diary-1440.png')

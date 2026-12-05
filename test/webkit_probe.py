@@ -32,5 +32,18 @@ async def main():
             await pg.wait_for_timeout(ms)
             fb = await pg.inner_text('.feedback')
             print('after move +', ms, 'selected', sel, json.dumps(await pg.evaluate(STATE)), '|', fb.split('\n')[0][:80])
+        # the main suite's first puzzle on a phone-sized page: wrong move, two hints, then the right move
+        pg = await b.new_page(viewport={'width': 390, 'height': 844}, device_scale_factor=2, has_touch=True)
+        B = """() => { const b = window.__simba.board, c = window.__simba.controller, r = document.querySelector('#board-host .square[data-square="c3"]').getBoundingClientRect(), el = document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2);
+          return {interactive: b.interactive, selected: b.selected, targets: (b.targets || []).length, finished: c.finished, fen: c.chess.fen().split(' ')[0], hit: el ? el.tagName + '.' + el.className.baseVal + el.className : null, running: b.running.size}; }"""
+        await pg.goto(BASE + '/ru-play-with-simba#position-1'); await pg.wait_for_timeout(400)
+        print('m start', json.dumps(await pg.evaluate(B)))
+        await pg.click('#board-host .square[data-square="c5"]'); await pg.click('#board-host .square[data-square="b5"]')
+        await pg.wait_for_timeout(900); print('m after wrong', json.dumps(await pg.evaluate(B)))
+        await pg.wait_for_timeout(1200); print('m restored?', json.dumps(await pg.evaluate(B)))
+        await pg.click('text=Подсказка'); await pg.click('text=Подсказка'); print('m hints', json.dumps(await pg.evaluate(B)))
+        await pg.click('#board-host .square[data-square="c3"]'); print('m c3 clicked', json.dumps(await pg.evaluate(B)))
+        await pg.click('#board-host .square[data-square="b5"]'); await pg.wait_for_timeout(900)
+        print('m b5 clicked', json.dumps(await pg.evaluate(B)), (await pg.inner_text('.feedback')).split(chr(10))[0][:60])
         await b.close()
 asyncio.run(main())
