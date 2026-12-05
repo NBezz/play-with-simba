@@ -24,9 +24,13 @@ on:
       jobs:
         description: Parallel jobs (each uses one runner)
         default: '8'
+      nnue_run:
+        description: Run id of a "Train neural evaluation" run whose net the engine uses (empty = hand-written evaluation)
+        default: ''
 
 permissions:
   contents: read
+  actions: read
 
 jobs:
   plan:
@@ -52,6 +56,14 @@ jobs:
           node-version: 22
           cache: npm
       - run: npm ci
+      - name: Get the neural evaluation
+        if: inputs.nnue_run != ''
+        uses: actions/download-artifact@v4
+        with:
+          name: nnue
+          run-id: ${{ inputs.nnue_run }}
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+          path: net
       # every runner has two cores: two processes per job
       - name: Play
         env:
@@ -59,6 +71,7 @@ jobs:
           EWJ: ${{ inputs.ewj }}
         run: |
           [ -z "$EWJ" ] && unset EWJ
+          if [ -f net/nnue.json ]; then export NNUE=net/nnue.json; fi
           J=${{ inputs.jobs }}; K=${{ matrix.shard }}
           node test/fast.mjs ${{ inputs.games }} ${{ inputs.scale }} ${{ inputs.ref }} $((2*K)) $((2*J)) > r-a.txt &
           node test/fast.mjs ${{ inputs.games }} ${{ inputs.scale }} ${{ inputs.ref }} $((2*K+1)) $((2*J)) > r-b.txt &
@@ -87,9 +100,9 @@ jobs:
       - name: Add up
         run: |
           node test/sum-results.mjs results/*/r-*.txt | tee summary.txt
-          echo "Options: ${{ inputs.opt }} ${{ inputs.ewj }} · ref ${{ inputs.ref }} · scale ${{ inputs.scale }}" >> "$GITHUB_STEP_SUMMARY"
+          echo "Options: ${{ inputs.opt }} ${{ inputs.ewj }} · ref ${{ inputs.ref }} · scale ${{ inputs.scale }} · net ${{ inputs.nnue_run || 'none' }}" >> "$GITHUB_STEP_SUMMARY"
           tail -n +2 summary.txt >> "$GITHUB_STEP_SUMMARY"
       - name: Write to the results ledger
         run: |
-          { echo "Options: \`${{ inputs.opt }}\` ${{ inputs.ewj }} · reference ${{ inputs.ref }} · time scale ${{ inputs.scale }} · ${{ inputs.games }} games"; echo; echo '```'; head -1 summary.txt; echo '```'; tail -n +2 summary.txt; } > ledger.md
+          { echo "Options: \`${{ inputs.opt }}\` ${{ inputs.ewj }} · reference ${{ inputs.ref }} · time scale ${{ inputs.scale }} · ${{ inputs.games }} games · net ${{ inputs.nnue_run || 'none' }}"; echo; echo '```'; head -1 summary.txt; echo '```'; tail -n +2 summary.txt; } > ledger.md
           scripts/ledger.sh "Engine match ${{ inputs.opt }}" ledger.md
