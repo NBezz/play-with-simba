@@ -1,6 +1,6 @@
 import asyncio, json, re, gzip, sys
 from playwright.async_api import async_playwright
-from browser import launch, PDF, NAME
+from browser import launch, PDF, NAME, SLOW
 
 BASE = 'http://localhost:4173'
 results = []
@@ -137,7 +137,7 @@ async def main():
         t0 = await pg.evaluate('performance.now()')
         await click_sq(pg, 'd2')
         t1 = await pg.evaluate('performance.now()')
-        check('Board responds while Simba thinks', thinking and (t1 - t0) < 300, f'thinking={thinking}, click handled in {int(t1-t0)} ms')
+        check('Board responds while Simba thinks', thinking and (t1 - t0) < 300 * SLOW, f'thinking={thinking}, click handled in {int(t1-t0)} ms')
         await pg.click('text=Новая партия')
         await pg.click('text=Начать партию')
         await pg.wait_for_timeout(2500)

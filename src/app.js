@@ -1109,7 +1109,7 @@ const LANG_I = {en: 0, ru: 1, he: 2, fr: 3}[lang] ?? 0;
 const pname = n => ARCHIVE_NAMES[n] ? pick(ARCHIVE_NAMES[n], lang) : n;
 const surname = n => { const full = pname(n); return n === 'Lê Quang Liêm' ? full : full.split(' ').slice(1).join(' ') || full; };
 let archive = null;
-const loadArchive = () => archive || (archive = import('./archive-data.js').then(m => m.GAMES));
+const loadArchive = () => archive || (archive = import('./archive-data.js').then(m => m.GAMES).catch(e => { archive = null; throw e; }));
 class GamesController {
   constructor(open) {
     this.token = 0; this.filter = 'all';
@@ -2118,7 +2118,9 @@ class DailyController {
   }
   destroy() { clearTimeout(this.timer); this.gone = true; board.clearMarks(); board.clearArrows(); }
   async init() {
-    const {DAILY} = await import('./daily-puzzles.js');
+    let DAILY;
+    // a page left while the puzzles load (or a lost connection) must not end in an error
+    try { ({DAILY} = await import('./daily-puzzles.js')); } catch { if (controller === this) panel.replaceChildren(h('p', {class: 'fine', text: t('loadFailed')}), h('button', {type: 'button', class: 'ctl', onclick: () => this.init()}, ic('retry'), t('tryAgain'))); return; }
     if (controller !== this) return;
     this.list = DAILY;
     this.day = today();
@@ -2166,7 +2168,7 @@ class DailyController {
         b.querySelector('.theme-pc').innerHTML = pieceSVG(info.piece, 'mini');
         return b;
       }));
-    });
+    }).catch(() => { if (controller === this) head.querySelector('.status')?.replaceChildren(t('loadFailed')); });
     return box;
   }
   // another puzzle near the player's rating; it moves the rating but not the streak
