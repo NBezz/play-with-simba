@@ -1,0 +1,50 @@
+# The browser checks in Safari's engine (WebKit) and in Chromium, on every push: the club's parents mostly
+# open the game on iPhones. Uses copies of the site's schedule pages from test/fixtures.
+name: Browsers
+
+on:
+  push:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  browsers:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        browser: [webkit, chromium]
+    env:
+      BROWSER: ${{ matrix.browser }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: npm ci
+      - run: pip install playwright==1.63.0
+      - run: python -m playwright install --with-deps ${{ matrix.browser }}
+      - run: npm run build
+      - name: Serve the game
+        run: |
+          nohup ./scripts/serve-test.sh > /tmp/serve.log 2>&1 &
+          for i in $(seq 1 30); do curl -sf http://localhost:4173/ru-play-with-simba > /dev/null && break; sleep 1; done
+      - run: mkdir -p shots
+      - name: Homework
+        run: python test/homework_e2e.py
+      - name: Homework v149
+        run: python test/homework_v149_e2e.py
+        if: always()
+      - name: Puzzle of the day
+        run: python test/daily_e2e.py
+        if: always()
+      - name: Game
+        run: python test/e2e.py
+        if: always()

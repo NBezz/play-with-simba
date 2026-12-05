@@ -1,14 +1,27 @@
-// Adds ?v=<content hash> to the game's script and style links in the four pages.
-import {readFileSync, writeFileSync, readdirSync} from 'node:fs';
+// Version marks: adds ?v=<content hash> to every link to a game file, so a browser never keeps an old copy
+// after an update. File names stay stable (play-with-simba/app.js …), the same way the rest of the site
+// versions its files.
+//  1. inside app.js, app.css and the worker: pictures, sounds, fonts, the engine worker, and the parts
+//     loaded on demand (import("./daily-puzzles.js") …); those parts import nothing back, so a mark cannot
+//     load a module twice;
+//  2. then in the four pages: app.js and app.css with their final hashes, and any other game file.
+import {readFileSync, writeFileSync, readdirSync, existsSync} from 'node:fs';
 import {createHash} from 'node:crypto';
 const dir = new URL('../dist/', import.meta.url);
-const hash = f => createHash('sha256').update(readFileSync(new URL(f, dir))).digest('hex').slice(0, 10);
-// the engine file is named inside app.js
-const appFile = new URL('play-with-simba/app.js', dir);
-writeFileSync(appFile, readFileSync(appFile, 'utf8').replace(/bot\.worker\.js(\?v=\w+)?/g, 'bot.worker.js?v=' + hash('play-with-simba/bot.worker.js')));
+const game = new URL('play-with-simba/', dir);
+const hash = f => createHash('sha256').update(readFileSync(new URL(f, game))).digest('hex').slice(0, 10);
+const has = f => existsSync(new URL(f, game));
+const absolute = s => s.replace(/(\/play-with-simba\/)([\w.-]+\.(?:webp|png|jpg|svg|mp3|woff2?|js|css|wasm))(?:\?v=\w+)?/g,
+  (m, base, f) => (has(f) ? `${base}${f}?v=${hash(f)}` : m));
+const lazy = s => s.replace(/import\("\.\/([\w.-]+\.js)(?:\?v=\w+)?"\)/g, (m, f) => (has(f) ? `import("./${f}?v=${hash(f)}")` : m))
+  .replace(/bot\.worker\.js(\?v=\w+)?/g, () => 'bot.worker.js?v=' + hash('bot.worker.js'));
+for (const f of ['bot.worker.js', 'app.css', 'app.js']) {
+  const u = new URL(f, game);
+  const src = readFileSync(u, 'utf8');
+  writeFileSync(u, f === 'app.js' ? lazy(absolute(src)) : absolute(src));
+}
 for (const page of readdirSync(dir).filter(f => f.endsWith('.html'))) {
-  let html = readFileSync(new URL(page, dir), 'utf8');
-  html = html.replace(/(\/play-with-simba\/(app\.(?:js|css)))(?:\?v=\w+)?/g, (_, path, file) => `${path}?v=${hash('play-with-simba/' + file)}`);
-  writeFileSync(new URL(page, dir), html);
+  const u = new URL(page, dir);
+  writeFileSync(u, absolute(readFileSync(u, 'utf8')));
 }
 console.log('stamped');

@@ -1,6 +1,7 @@
 # Browser check of the puzzle of the day, the streak medal and the rating on the setup screen.
 import asyncio, json, datetime
 from playwright.async_api import async_playwright
+from browser import launch, PDF, NAME
 BASE = 'http://localhost:4173'
 res = []
 def check(name, ok, info=''): res.append(ok); print('PASS' if ok else 'FAIL', name, '' if ok else info)
@@ -23,7 +24,7 @@ SOLVE = '''async (mistake) => {
 
 async def main():
     async with async_playwright() as p:
-        b = await p.chromium.launch()
+        b = await launch(p)
         errs = []
         for vw in [(1440, 900), (390, 844)]:
             pg = await b.new_page(viewport={'width': vw[0], 'height': vw[1]})
@@ -121,3 +122,5 @@ async def main():
         await b.close()
     print('SUMMARY', sum(res), '/', len(res))
 asyncio.run(main())
+import sys
+sys.exit(0 if all(res) else 1)

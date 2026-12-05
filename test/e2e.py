@@ -1,5 +1,6 @@
 import asyncio, json, re, gzip, sys
 from playwright.async_api import async_playwright
+from browser import launch, PDF, NAME
 
 BASE = 'http://localhost:4173'
 results = []
@@ -15,7 +16,7 @@ async def fen(pg):
 
 async def main():
     async with async_playwright() as p:
-        b = await p.chromium.launch(executable_path='/usr/bin/google-chrome')
+        b = await launch(p, system_chrome=True)
         errors = []
         def watch(pg):
             pg.on('pageerror', lambda e: errors.append(str(e)))
@@ -260,5 +261,7 @@ async def main():
         await b.close()
     print('\nSUMMARY', sum(r[1] for r in results), '/', len(results))
     json.dump(results, open('test/results.json', 'w'), ensure_ascii=False, indent=1)
+    return all(r[1] for r in results)
 
-asyncio.run(main())
+import sys
+sys.exit(0 if asyncio.run(main()) else 1)

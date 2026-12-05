@@ -2,6 +2,7 @@
 # the coach's editor and its link, a broken link, and the entry points.
 import asyncio
 from playwright.async_api import async_playwright
+from browser import launch, PDF, NAME
 BASE = 'http://localhost:4173'
 res = []
 def check(name, ok, info=''): res.append(ok); print('PASS' if ok else 'FAIL', name, '' if ok else info)
@@ -23,7 +24,7 @@ SOLVE = '''async () => {
 
 async def main():
     async with async_playwright() as p:
-        b = await p.chromium.launch()
+        b = await launch(p)
         errs = []
         pg = await b.new_page(viewport={'width': 1440, 'height': 900})
         pg.on('pageerror', lambda e: errs.append(str(e)))
@@ -62,10 +63,10 @@ async def main():
         await pg.wait_for_timeout(600)
         check('Choosing a set changes the address', pg.url.endswith('#hw-2026-10-27'), pg.url)
         o = await pg.evaluate('''async () => { const c = window.__simba.controller, w = ms => new Promise(r => setTimeout(r, ms));
-          await c.onMove({from: 'a2', to: 'a7'}); const fb = document.querySelector('.feedback').innerText; await w(1400);
+          await c.onMove({from: 'a2', to: 'a7'}); const fb = document.querySelector('.feedback').innerText; const marks = [...document.querySelectorAll('.square[data-mark=escape]')].length; await w(2700);
           const back = c.chess.fen(); await c.onMove({from: 'a2', to: 'a8'}); await w(300);
           return {fb, back, fb2: document.querySelector('.feedback').innerText, rec: JSON.parse(localStorage.getItem('simba-hw'))['2026-10-27']}; }''')
-        check('Not-mate is refused and taken back', 'не мат' in o['fb'] and o['back'].startswith('4k3/8/4K3/8/8/8/R7/8 w'), o)
+        check('Not-mate is refused, explained and taken back', 'не мат' in o['fb'] and 'даже не шах' in o['fb'] and o['back'].startswith('4k3/8/4K3/8/8/8/R7/8 w'), o)
         check('Mate is accepted, marked as solved after a mistake', 'Мат! Верно' in o['fb2'] and o['rec']['r'].get('0') == 'm', o)
         for k in range(1, 5):
             await pg.evaluate(f'window.__simba.controller.open({k})')
@@ -172,3 +173,5 @@ async def main():
         await b.close()
     print(f'{sum(res)}/{len(res)} passed')
 asyncio.run(main())
+import sys
+sys.exit(0 if all(res) else 1)

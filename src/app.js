@@ -1412,6 +1412,22 @@ async function homeworkSheet(set, link, answers) {
     ...set.positions.map((p, k) => h('span', {}, (k + 1) + '. ', h('bdi', {dir: 'ltr', text: sheetAnswer(set, p) || '?'})))));
   return el;
 }
+// every built-in position on paper, with the book's number and solution, for the coach to confirm the transcription
+function verifySheet() {
+  const total = HOMEWORK.reduce((a, x) => a + x.positions.length, 0);
+  const el = h('section', {class: 'hw-sheet hw-verify', dir: lang === 'he' ? 'rtl' : 'ltr', lang},
+    h('header', {}, h('div', {}, h('p', {class: 'hw-sheet-club', text: t('club')}), h('h1', {text: t('hwVerifyTitle')}),
+      h('p', {text: t('hwTitle') + ' · ' + t('hwStats', {d: longDate(HOMEWORK[0].date), sets: HOMEWORK.length, n: total})}),
+      h('p', {class: 'hw-sheet-name', text: t('hwVerifyNote')}))));
+  for (const set of HOMEWORK) el.append(h('section', {class: 'hw-verify-set'},
+    h('h2', {text: [longDate(set.date), hwTitle(set), set.range ? t('hwRange', {r: set.range}) : ''].filter(Boolean).join(' · ')}),
+    h('div', {class: 'hw-sheet-grid'}, ...set.positions.map((p, k) => {
+      const side = p[0].endsWith(' b') ? 'b' : 'w';
+      return h('figure', {}, h('figcaption', {}, h('b', {text: (k + 1) + '. '}), (p[1] ? '№ ' + p[1] + ' · ' : '') + t('task_' + taskOf(set, p)) + ' · ' + t(side === 'w' ? 'sideW' : 'sideB')),
+        printBoard(p[0], side === 'b'), h('p', {class: 'hw-sheet-line'}, h('bdi', {dir: 'ltr', text: sheetAnswer(set, p) || '?'}), '   ☐ ' + t('hwVerifyOk')));
+    }))));
+  return el;
+}
 const MILESTONES = [25, 50, 100];
 const solvedCount = () => {
   let s = 0, c = 0;
@@ -1553,7 +1569,8 @@ class HomeworkController {
         h('span', {class: 'hw-what'}, h('strong', {text: hwTitle(this.set)}), h('small', {text: t('hwFromLink')}))))) : '',
       h('ol', {class: 'hw-list', 'aria-label': t('hwArchive')}, ...[...HOMEWORK].reverse().map((s, k) => item(s, k === 0))),
       h('p', {class: 'fine', text: t('hwPrivacy')}),
-      h('button', {type: 'button', class: 'text-link', onclick: () => setMode('coach')}, t('hwForCoach')));
+      h('button', {type: 'button', class: 'text-link', onclick: () => setMode('coach')}, t('hwForCoach')),
+      h('button', {type: 'button', class: 'text-link', onclick: () => printOut(verifySheet())}, t('hwVerify')));
   }
   next() {
     const st = this.states(), n = st.length;
@@ -1617,9 +1634,9 @@ class HomeworkController {
     const token = this.token, live = () => controller === this && token === this.token;
     await board.set({last: {from, to}, interactive: false});
     if (this.chess.isCheckmate()) return this.finish(false);
-    if (this.task === 'm1' || (this.task === 'm2' && this.phase === 2)) return this.wrong(t('hwNotMate'));
+    if (this.task === 'm1' || (this.task === 'm2' && this.phase === 2)) return this.wrong(t('hwNotMate'), this.why());
     if (this.task === 'm2') {
-      if (!forcesMate(this.chess)) return this.wrong(t('hwNoForce'));
+      if (!forcesMate(this.chess)) return this.wrong(t('hwNoForce'), this.defence());
       return this.answer(t('hwKeyGood'));
     }
     // the coach's move, or one Simba counts as just as good for the task
@@ -1651,18 +1668,40 @@ class HomeworkController {
     this.busy = false;
     if (this.chess.isGameOver()) this.finish(false);
   }
-  wrong(msg) {
+  // why a move is not mate, shown on the board: where the king runs, what takes or blocks, or that it is no check
+  why() {
+    const c = this.chess;
+    if (c.isStalemate()) return {text: t('hwWhyStale'), marks: []};
+    if (!c.inCheck()) return {text: t('hwWhyNoCheck'), marks: []};
+    const replies = c.moves({verbose: true}), king = replies.filter(m => m.piece === 'k');
+    if (king.length) { const to = [...new Set(king.map(m => m.to))]; return {text: t('hwWhyEscape', {sq: to.join(', ')}), marks: to.map(x => [x, 'escape'])}; }
+    const r = replies.find(m => m.captured) || replies[0];
+    return r ? {text: t(r.captured ? 'hwWhyTake' : 'hwWhyBlock', {san: r.san}), marks: [[r.from, 'defend'], [r.to, 'escape']]} : null;
+  }
+  // after a first move that does not force mate in two: the reply that saves the defender
+  defence() {
+    const c = this.chess;
+    if (c.isStalemate()) return {text: t('hwWhyStale'), marks: []};
+    for (const r of c.moves({verbose: true})) {
+      c.move(r); const mate = c.moves().some(x => x.endsWith('#')); c.undo();
+      if (!mate) return {text: t('hwWhyDefence', {san: r.san}), marks: [[r.from, 'defend'], [r.to, 'escape']]};
+    }
+    return null;
+  }
+  wrong(msg, why = null) {
     this.mistakes++;
     sound.play('wrong');
-    this.feedback.replaceChildren(h('p', {class: 'wrong', text: msg}));
+    this.feedback.replaceChildren(h('p', {class: 'wrong', text: msg}), why ? h('p', {class: 'hint-text hw-why', text: why.text}) : '');
+    for (const [sq, kind] of why?.marks || []) board.mark(sq, kind);
     const token = this.token;
     this.timer = setTimeout(() => {
       if (controller !== this || token !== this.token) return;
+      board.clearMarks();
       this.chess.undo();
       const last = this.chess.history({verbose: true}).at(-1);
       board.set({last: last ? {from: last.from, to: last.to} : null, interactive: true});
       this.busy = false;
-    }, 1100);
+    }, why ? 2400 : 1100);
   }
   finish(revealed) {
     this.done = true; this.busy = false;
@@ -2295,6 +2334,37 @@ function buildStories() {
 }
 
 // ---------- title screen: a small 3D board plays a famous finish on its own ----------
+// ---------- Hanukkah: a menorah over the board and warm lights while the festival lasts ----------
+// First evening of each Hanukkah (25 Kislev), from Hebcal; the menorah shows the candles lit by tonight.
+const HANUKKAH = {2026: '2026-12-04', 2027: '2027-12-24', 2028: '2028-12-12'};
+function hanukkahNight(day = today()) {
+  for (const start of Object.values(HANUKKAH)) {
+    const n = Math.round((atNoon(day) - atNoon(start)) / 864e5) + 1;
+    if (n >= 1 && n <= 9) return Math.min(n, 8);   // the eighth day ends at nightfall on day 9
+  }
+  return 0;
+}
+function menorahSVG(n, id = 'a') {
+  // eight candles and the shammash in the middle; tonight's candles burn from the right, as they are lit
+  const xs = [14, 30, 46, 62, 102, 118, 134, 150], candle = (x, lit, top) => `<rect x="${x - 4}" y="${top}" width="8" height="${78 - top}" rx="2" fill="url(#mn-c-${id})"/>` +
+    (lit ? `<g class="mn-flame" style="transform-origin:${x}px ${top}px"><path d="M${x} ${top - 17}c5 6 7 10 4 14-2 3-6 3-8 0-3-4-1-8 4-14z" fill="#ffb02e"/><path d="M${x} ${top - 10}c2 3 3 5 2 7-1 1-3 1-4 0-1-2 0-4 2-7z" fill="#fff3a6"/></g>` : '');
+  return `<svg class="menorah-svg" viewBox="0 0 164 120" aria-hidden="true"><defs><linearGradient id="mn-g-${id}" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="#ffe08a"/><stop offset="1" stop-color="#c99400"/></linearGradient>` +
+    `<linearGradient id="mn-c-${id}" x1="0" x2="1"><stop offset="0" stop-color="#e8f1ff"/><stop offset="1" stop-color="#7fb0ff"/></linearGradient></defs>` +
+    xs.map((x, i) => candle(x, i >= 8 - n, 52)).join('') + candle(82, true, 34) +
+    `<path d="M10 80h144" stroke="url(#mn-g-${id})" stroke-width="5" stroke-linecap="round"/>` +
+    xs.map(x => `<path d="M${x} 80q0 14 ${82 - x} 14" fill="none" stroke="url(#mn-g-${id})" stroke-width="3"/>`).join('') +
+    `<path d="M82 78v30M64 114h36" stroke="url(#mn-g-${id})" stroke-width="6" stroke-linecap="round"/></svg>`;
+}
+function hanukkah() {
+  const n = hanukkahNight();
+  if (!n) return;
+  document.documentElement.dataset.holiday = 'hanukkah';
+  const label = t('hanukkahGreeting', {n});
+  const make = cls => { const el = h('div', {class: 'menorah ' + cls, role: 'img', 'aria-label': label, title: label}); el.innerHTML = menorahSVG(n, cls); return el; };
+  $('.board-col')?.append(make('on-board'));
+  $('.hero-text .kicker')?.after(h('p', {class: 'holiday-chip'}, h('span', {class: 'menorah-mini', 'aria-hidden': 'true'}), label));
+  const mini = $('.holiday-chip .menorah-mini'); if (mini) mini.innerHTML = menorahSVG(n, 'chip');
+}
 function startDemo() {
   const host = $('.hero-demo .board');
   if (!host) return;
@@ -2438,6 +2508,7 @@ board.set({chess: new Chess(PUZZLES[0].before), orientation: 'w', interactive: f
 fromHash();
 buildStories();
 startDemo();
+hanukkah();
 app.classList.add('ready');
 window.__simba = {bot, board, get controller() { return controller; }, PUZZLES, puzzleState, openReview, showResult};
 

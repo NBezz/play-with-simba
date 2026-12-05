@@ -2,6 +2,7 @@
 # and the coach editor's help and mate-in-two check.
 import asyncio, json, subprocess
 from playwright.async_api import async_playwright
+from browser import launch, PDF, NAME
 BASE = 'http://localhost:4173'
 res = []
 def check(name, ok, info=''): res.append(ok); print('PASS' if ok else 'FAIL', name, '' if ok else info)
@@ -14,7 +15,7 @@ FAKE = '''n => { const ids = ['2026-10-27','2026-10-29','2026-11-03','2026-11-05
 
 async def main():
     async with async_playwright() as p:
-        b = await p.chromium.launch()
+        b = await launch(p)
         errs = []
         pg = await b.new_page(viewport={'width': 1440, 'height': 900})
         pg.on('pageerror', lambda e: errs.append(str(e)))
@@ -25,7 +26,7 @@ async def main():
         head = (await pg.inner_text('#panel-head')).lower()
         check('Mate in two: the task is shown', 'мат в 2 хода' in head, head)
         o = await pg.evaluate('''async () => { const c = window.__simba.controller, w = ms => new Promise(r => setTimeout(r, ms));
-          await c.onMove({from: 'e3', to: 'e4'}); const fb = document.querySelector('.feedback').innerText; await w(1300);
+          await c.onMove({from: 'e3', to: 'e4'}); const fb = document.querySelector('.feedback').innerText; await w(2700);
           const back = c.chess.fen().split(' ')[0];
           await c.onMove({from: 'e3', to: 'e8'}); const fb2 = document.querySelector('.feedback').innerText;
           for (let i = 0; i < 80 && (c.busy || c.chess.turn() !== c.me); i++) await w(100);
@@ -47,9 +48,10 @@ async def main():
         check('Sheet: title, coach, date, name line', '1.1. Матует ладья' in sheet['text'] and 'Михаила Исхакова' in sheet['text'] and '27 октября 2026' in sheet['text'] and 'Имя:' in sheet['text'], sheet['text'][:300])
         await pg.emulate_media(media='print')
         await pg.screenshot(path='shots/sheet-print.png', full_page=True)
-        pdf = await pg.pdf(format='A4', print_background=True)
-        open('shots/sheet.pdf', 'wb').write(pdf)
-        check('Sheet prints to a one-page A4 PDF', pdf.count(b'/Type /Page') - pdf.count(b'/Type /Pages') == 1, len(pdf))
+        if PDF:
+            pdf = await pg.pdf(format='A4', print_background=True)
+            open('shots/sheet.pdf', 'wb').write(pdf)
+            check('Sheet prints to a one-page A4 PDF', pdf.count(b'/Type /Page') - pdf.count(b'/Type /Pages') == 1, len(pdf))
         await pg.emulate_media(media='screen')
         await pg.evaluate("window.dispatchEvent(new Event('afterprint'))")
         check('Sheet removed after printing', await pg.locator('.print-sheet').count() == 0)
@@ -68,9 +70,10 @@ async def main():
         check('Diploma: title, club, 25 positions, coach', 'грамота' in dip.lower() and '25 решённых позиций' in dip and 'Михаила Исхакова' in dip and 'Цамерет-Дюна' in dip, dip)
         await pg.emulate_media(media='print')
         await pg.screenshot(path='shots/diploma-print.png', full_page=True)
-        pdf = await pg.pdf(format='A4', print_background=True)
-        open('shots/diploma.pdf', 'wb').write(pdf)
-        check('Diploma prints on one A4 page', pdf.count(b'/Type /Page') - pdf.count(b'/Type /Pages') == 1)
+        if PDF:
+            pdf = await pg.pdf(format='A4', print_background=True)
+            open('shots/diploma.pdf', 'wb').write(pdf)
+            check('Diploma prints on one A4 page', pdf.count(b'/Type /Page') - pdf.count(b'/Type /Pages') == 1)
         await pg.emulate_media(media='screen'); await pg.evaluate("window.dispatchEvent(new Event('afterprint'))")
         # crossing 25 while solving shows the diploma banner
         await pg.evaluate(FAKE, 24); await pg.evaluate("(() => { const a = JSON.parse(localStorage.getItem('simba-hw')); delete a['2026-10-27']; localStorage.setItem('simba-hw', JSON.stringify(a)); })()")
@@ -116,3 +119,5 @@ async def main():
         await b.close()
     print(f'{sum(res)}/{len(res)} passed')
 asyncio.run(main())
+import sys
+sys.exit(0 if all(res) else 1)
