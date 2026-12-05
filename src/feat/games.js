@@ -1,7 +1,7 @@
 // Part of the game loaded on demand: games (see PARTS in app.js). It imports nothing from the page:
 // everything shared comes in through X, and what the page needs back is returned at the end.
 export default X => {
-const {$, Chess, LANG_I, STAGE_KEY, app, board, h, head, ic, loadArchive, loadEco, openingInfo, panel, pname, respect, setModeNow, site, sound, surname, t} = X;
+const {$, Chess, LANG_I, STAGE_KEY, app, board, h, head, ic, loadArchive, loadEco, openingInfo, panel, pname, respect, playNow, site, sound, surname, t} = X;
 class GamesController {
   constructor(open) {
     this.token = 0; this.filter = 'all';
@@ -134,12 +134,12 @@ class GamesController {
   stopAuto() { clearInterval(this.auto); this.auto = 0; this.paintAuto(); }
   paintAuto() { this.autoBtn?.replaceChildren(ic(this.auto ? 'pause' : 'play'), h('span', {class: 'full'}, t(this.auto ? 'reviewPause' : 'reviewPlay'))); }
   // continue this game against Simba from the current move, taking the side to move
-  playFromHere() {
+  async playFromHere() {
     const fen = this.chess.fen(), colour = this.chess.turn(), g = this.g, ply = this.ply;
     if (this.chess.isGameOver()) return;
-    const label = surname(g.w) + ' — ' + surname(g.b) + ', ' + t('afterMove', {n: Math.max(1, Math.ceil(ply / 2))});
+    const label = surname(g.w) + ' – ' + surname(g.b) + ', ' + t('afterMove', {n: Math.max(1, Math.ceil(ply / 2))});
     // switched without the cross-fade: the new game has to start right away, from this position
-    setModeNow('play', {push: true});
+    await playNow();
     X.controller.settings = {...X.controller.settings, colour};
     X.controller.start({fen, colour, label});
   }
