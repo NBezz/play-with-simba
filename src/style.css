@@ -1617,3 +1617,5 @@ html[data-holiday=hanukkah] #board-host .board{outline:2px solid rgba(255,211,10
 .rv-why{display:block;margin-top:.3rem;font-size:.95rem;line-height:1.35}
 .rv-why.bad b{color:#ff8f70}
 .rv-why.good b{color:#3dff9a}
+/* v153: finish the won game */
+.win-card{border-color:rgba(61,255,154,.5);background:linear-gradient(135deg,rgba(61,255,154,.12),rgba(61,224,255,.07))}

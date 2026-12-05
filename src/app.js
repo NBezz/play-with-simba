@@ -738,6 +738,17 @@ function openReview(game) {
             ? t('slipYou', {move: iso(no(sl.k + 1) + moves[sl.k + 1].san)})
             : best[sl.k + 1] ? t('slipBest', {move: iso(no(sl.k + 1) + sanOf(fens[sl.k + 1], best[sl.k + 1]))}) : '')})))))));
     }
+    // a game the player was winning and did not win: the last such position goes to "Finish the won game"
+    const end = new Chess(fens[N - 1]), won = end.isCheckmate() && end.turn() !== colour;
+    if (!won && !game.from?.win) {
+      let k = -1;
+      for (let j = 0; j < moves.length; j++) if (moves[j].color === colour && evals[j] !== null && forPlayer(evals[j]) >= 500 && forPlayer(evals[j]) < 20000) k = j;
+      if (k >= 0) {
+        winStore.addOwn(fens[k], colour);
+        list.after(h('section', {class: 'own-card win-card'}, h('h3', {}, ic('medal'), t('winCard')), h('p', {text: t('winCardLead', {n: moveNo(k)})}),
+          h('button', {type: 'button', class: 'ctl strong', onclick: () => { stopReview(); playWin(fens[k], colour, t('winLabel', {name: t('winOwn', {d: longDate(today(), false)})}), winKey(fens[k])); }}, ic('next'), t('winPlay'))));
+      }
+    }
     // the player's own mistakes become puzzles (a set in the diary, solved like the coach's homework)
     const own = ownPositions(moments, fens, best, evals, forPlayer);
     if (own.length) {
@@ -837,7 +848,8 @@ class PlayController {
     // from = {fen, colour, label}: a game of the tournament continued against Simba from a chosen move
     this.from = from;
     this.colour = from ? from.colour : this.settings.colour === 'random' ? (Math.random() < .5 ? 'w' : 'b') : this.settings.colour;
-    this.level = this.settings.level;
+    // a won position is played out against a Simba who defends properly
+    this.level = from?.win ? 'expert' : this.settings.level;
     this.chess = from ? new Chess(from.fen) : new Chess();
     this.over = null; this.rated = false; this.ratingChange = null; this.lastScore = undefined;
     $('#next-steps').hidden = true;
@@ -1025,7 +1037,7 @@ class PlayController {
     this.remark(move, false);
     if (this.checkOver()) return;
     // like a real player, Simba resigns a hopeless position instead of dragging it out (not as a novice)
-    this.lostStreak = typeof reply.score === 'number' && reply.score <= -900 && this.level !== 'novice' ? (this.lostStreak || 0) + 1 : 0;
+    this.lostStreak = typeof reply.score === 'number' && reply.score <= -900 && this.level !== 'novice' && !this.from?.win ? (this.lostStreak || 0) + 1 : 0;
     if (this.lostStreak >= 2) { this.resign(); return; }
     this.update();
   }
@@ -1059,7 +1071,11 @@ class PlayController {
     else if (c.isDraw()) result = t('fifty');
     if (!result) { this.update(); return false; }
     this.over = result;
-    if (c.history().length) logStore.game(gameId(c.history({verbose: true})), mood === 'youWin' ? 'w' : mood === 'draw' ? 'd' : 'l', this.level);
+    if (this.from?.win) {
+      // the won position: only mate counts
+      if (mood === 'youWin') { const n = Math.ceil(c.history().length / 2); winStore.win(this.from.win, n); logStore.day('win'); result = t('winDone', {n}); this.over = result; }
+      else { result = t(c.isStalemate() ? 'winStale' : mood === 'draw' ? 'winDraw' : 'winLost'); this.over = result; }
+    } else if (c.history().length) logStore.game(gameId(c.history({verbose: true})), mood === 'youWin' ? 'w' : mood === 'draw' ? 'd' : 'l', this.level);
     this.update();
     app.dataset.result = mood;
     announce(t('resultTitle') + '. ' + result);
@@ -1266,6 +1282,40 @@ class GamesController {
     controller.settings = {...controller.settings, colour};
     controller.start({fen, colour, label});
   }
+}
+// ---------- "Finish the won game": positions with extra material, to be played out to mate against Simba ----------
+// (children drop most of their points here: a piece up, and then a stalemate or a lost queen)
+const WINS = [
+  {id: 'queen', fen: '6k1/5pp1/7p/8/8/8/5PPP/3Q2K1 w - - 0 1', piece: 'wq', name: ['An extra queen', 'Лишний ферзь', 'מלכה עודפת', 'Une dame de plus']},
+  {id: 'rook', fen: '6k1/5pp1/7p/8/8/8/5PPP/3R2K1 w - - 0 1', piece: 'wr', name: ['An extra rook', 'Лишняя ладья', 'צריח עודף', 'Une tour de plus']},
+  {id: 'knight', fen: '3r2k1/ppp2pp1/7p/8/8/2N5/PPP2PPP/4R1K1 w - - 0 1', piece: 'wn', name: ['An extra knight', 'Лишний конь', 'פרש עודף', 'Un cavalier de plus']},
+  {id: 'rooks', fen: '3r2k1/ppp2pp1/7p/8/8/8/PPP2PPP/R3R1K1 w - - 0 1', piece: 'wr', name: ['Two rooks against one', 'Две ладьи против одной', 'שני צריחים מול אחד', 'Deux tours contre une']},
+  {id: 'passed', fen: '8/5kpp/8/8/P7/8/5KPP/8 w - - 0 1', piece: 'wp', name: ['A distant passed pawn', 'Отдалённая проходная пешка', 'רגלי חופשי מרוחק', 'Un pion passé éloigné']},
+  {id: 'pawns', fen: '8/6pp/4k3/8/8/4K3/PPP3PP/8 w - - 0 1', piece: 'wp', name: ['Three extra pawns', 'Три лишние пешки', 'שלושה רגלים עודפים', 'Trois pions de plus']}
+];
+const winStore = {
+  get() { try { const d = JSON.parse(localStorage.getItem('simba-wins') || '{}'); return {own: Array.isArray(d.own) ? d.own.filter(x => x && typeof x.fen === 'string') : [], done: d.done && typeof d.done === 'object' ? d.done : {}}; } catch { return {own: [], done: {}}; } },
+  save(d) { try { localStorage.setItem('simba-wins', JSON.stringify(d)); } catch {} },
+  addOwn(fen, colour) { const d = this.get(); if (!d.own.some(x => x.fen === fen)) d.own = [{fen, colour, d: today()}, ...d.own].slice(0, 12); this.save(d); },
+  win(key, moves) { const d = this.get(); d.done[key] = Math.min(d.done[key] || 999, moves); this.save(d); }
+};
+const winKey = fen => { let x = 0; for (const ch of fen) x = (x * 31 + ch.charCodeAt(0)) | 0; return 'o' + (x >>> 0).toString(36); };
+function playWin(fen, colour, label, key) {
+  setModeNow('play', {push: true});
+  controller.settings = {...controller.settings, colour};
+  controller.start({fen, colour, label, win: key});
+}
+function winEntry() {
+  const d = winStore.get();
+  const btn = (key, fen, colour, piece, name, small) => {
+    const b = h('button', {type: 'button', class: 'theme-btn' + (d.done[key] ? ' done' : ''), onclick: () => playWin(fen, colour, t('winLabel', {name}), key)},
+      h('span', {class: 'theme-pc'}), h('span', {}, h('strong', {text: name}), h('small', {text: d.done[key] ? t('winBest', {n: d.done[key]}) : small})));
+    b.querySelector('.theme-pc').innerHTML = pieceSVG(piece, 'mini');
+    return b;
+  };
+  return h('section', {class: 'theme-train win-train'}, h('h3', {text: t('winTitle')}), h('p', {class: 'fine', text: t('winLead')}),
+    h('div', {class: 'theme-grid'}, ...WINS.map(w => btn(w.id, w.fen, 'w', w.piece, pick(w.name, lang), t('winTodo'))),
+      ...d.own.slice(0, 6).map(o => btn(winKey(o.fen), o.fen, o.colour, o.colour + 'k', t('winOwn', {d: longDate(o.d, false)}), t('winTodo')))));
 }
 // ---------- puzzle of the day: Lichess puzzles (CC0) chosen by the player's rating; a streak of days; a medal for a week ----------
 const uciMove = u => ({from: u.slice(0, 2), to: u.slice(2, 4), promotion: u[4] || undefined});
@@ -2363,7 +2413,7 @@ class DailyController {
       h('p', {class: 'fine', text: t('dailyOpponent')}));
     this.actions = h('div', {class: 'puzzle-actions'});
     const wide = matchMedia('(min-width: 900px)').matches;
-    panel.replaceChildren(wide ? this.feedback : '', this.streakCard(), hwEntry(), learnEntry(), this.themeGrid(), this.mateEntry());
+    panel.replaceChildren(wide ? this.feedback : '', this.streakCard(), hwEntry(), learnEntry(), this.themeGrid(), this.mateEntry(), winEntry());
     $('#board-controls').replaceChildren(...[this.actions, wide ? null : this.feedback].filter(Boolean));
     const doneToday = !this.practice && !replay && this.rec.state;
     this.renderActions(doneToday);
@@ -2910,7 +2960,7 @@ buildStories();
 startDemo();
 hanukkah();
 app.classList.add('ready');
-window.__simba = {bot, board, get controller() { return controller; }, PUZZLES, puzzleState, openReview, showResult};
+window.__simba = {bot, board, get controller() { return controller; }, PUZZLES, puzzleState, openReview, showResult, WINS};
 
 // the origin comic slides in when it scrolls into view
 { const o = $('#origin'); if (o) { if ('IntersectionObserver' in window) new IntersectionObserver((es, io) => { if (es.some(e => e.isIntersecting)) { o.classList.add('seen'); io.disconnect(); } }, {threshold: .2}).observe(o); else o.classList.add('seen'); } }

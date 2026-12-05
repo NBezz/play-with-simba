@@ -3,7 +3,7 @@
 // sound settings stay as they are. Nothing in it names the pupil. Merging never loses anything: the better
 // result of the two devices wins, position by position.
 
-export const SYNC_KEYS = ['simba-hw', 'simba-openings', 'simba-themes', 'simba-respect', 'simba-rating', 'simba-mates', 'simba-daily', 'simba-badges', 'simba-own', 'simba-repeat', 'simba-learn'];
+export const SYNC_KEYS = ['simba-hw', 'simba-openings', 'simba-themes', 'simba-respect', 'simba-rating', 'simba-mates', 'simba-daily', 'simba-badges', 'simba-own', 'simba-repeat', 'simba-learn', 'simba-wins'];
 const MAX_CODE = 60000;
 const obj = x => (x && typeof x === 'object' && !Array.isArray(x) ? x : null);
 const arr = x => (Array.isArray(x) ? x.filter(v => typeof v === 'string' && v.length < 200) : null);
@@ -44,10 +44,10 @@ export function merge(a = {}, b = {}) {
   d['simba-openings'] = union(a['simba-openings'], b['simba-openings']);
   d['simba-badges'] = union(a['simba-badges'], b['simba-badges']);
   // puzzles from the player's own games: both lists, newest first, the last six (their codes make the link long)
-  const own = new Map();
+  const ownSets = new Map();
   for (const x of [...(Array.isArray(a['simba-own']) ? a['simba-own'] : []), ...(Array.isArray(b['simba-own']) ? b['simba-own'] : [])])
-    if (x && typeof x.code === 'string' && /^[A-Za-z0-9_-]{8,3000}$/.test(x.code) && !own.has(x.code)) own.set(x.code, {code: x.code, date: String(x.date || '').slice(0, 10), n: num(x.n)});
-  d['simba-own'] = [...own.values()].sort((x, y) => y.date.localeCompare(x.date)).slice(0, 6);
+    if (x && typeof x.code === 'string' && /^[A-Za-z0-9_-]{8,3000}$/.test(x.code) && !ownSets.has(x.code)) ownSets.set(x.code, {code: x.code, date: String(x.date || '').slice(0, 10), n: num(x.n)});
+  d['simba-own'] = [...ownSets.values()].sort((x, y) => y.date.localeCompare(x.date)).slice(0, 6);
   // repetition: for a position on both devices, the one that needs it sooner
   const rep = {};
   for (const src of [obj(a['simba-repeat']) || {}, obj(b['simba-repeat']) || {}])
@@ -62,6 +62,12 @@ export function merge(a = {}, b = {}) {
   for (const src of [obj(a['simba-learn']) || {}, obj(b['simba-learn']) || {}])
     for (const [k, v] of Object.entries(src)) if (/^[a-z]{1,20}$/.test(k) && Array.isArray(v)) { const row = learn[k] || []; v.slice(0, 12).forEach((x, i) => { row[i] = Math.max(row[i] || 0, Math.min(3, num(x))); }); learn[k] = row; }
   d['simba-learn'] = learn;
+  // "finish the won game": own positions of both devices (newest first), the best result of each
+  const wa = obj(a['simba-wins']) || {}, wb = obj(b['simba-wins']) || {}, own = new Map(), done = {};
+  for (const x of [...(Array.isArray(wa.own) ? wa.own : []), ...(Array.isArray(wb.own) ? wb.own : [])])
+    if (x && typeof x.fen === 'string' && /^[1-8pnbrqkPNBRQK/]{10,80} [wb] [KQkq-]{1,4} [a-h1-8-]{1,2} \d+ \d+$/.test(x.fen) && !own.has(x.fen)) own.set(x.fen, {fen: x.fen, colour: x.colour === 'b' ? 'b' : 'w', d: String(x.d || '').slice(0, 10)});
+  for (const src of [obj(wa.done) || {}, obj(wb.done) || {}]) for (const [k, v] of Object.entries(src)) if (/^\w{1,20}$/.test(k) && num(v) > 0) done[k] = Math.min(done[k] || 999, num(v));
+  d['simba-wins'] = {own: [...own.values()].sort((x, y) => y.d.localeCompare(x.d)).slice(0, 12), done};
   const themes = {};
   for (const src of [obj(a['simba-themes']) || {}, obj(b['simba-themes']) || {}])
     for (const [k, v] of Object.entries(src)) if (/^\w{1,40}$/.test(k)) themes[k] = union(themes[k], v);
