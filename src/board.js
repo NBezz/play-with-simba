@@ -171,7 +171,16 @@ export class Board {
   mark(square, kind) { if (kind) this.marks.set(square, kind); else this.marks.delete(square); this.render(); }
   clearMarks() { this.marks.clear(); this.render(); }
   animate() { return this.render(); }   // kept for callers: renders and resolves when movement ends
-  settled() { return Promise.all([...this.running].map(a => a.finished.catch(() => {}))); }
+  // waits for the moves on the board to end; never longer than the animations' own length, so a browser that
+  // pauses animations (a hidden tab, a power-saving mode) cannot hold the game up
+  settled() {
+    const wait = a => {
+      let left = 2000;
+      try { const t = a.effect.getComputedTiming(); left = Math.max(0, (t.endTime || 0) - (a.currentTime || 0)) + 250; } catch {}
+      return Promise.race([a.finished.catch(() => {}), new Promise(r => setTimeout(r, Math.min(left, 3000)))]);
+    };
+    return Promise.all([...this.running].map(wait));
+  }
 
   // ----- drawing -----
   render() {

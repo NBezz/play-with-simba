@@ -196,7 +196,11 @@ let controller = null;
 function transit(change, kind = 'mode') {
   if (!document.startViewTransition || matchMedia('(prefers-reduced-motion: reduce)').matches || document.visibilityState !== 'visible') return change();
   document.documentElement.dataset.vt = kind;
-  let vt; try { vt = document.startViewTransition(change); } catch { delete document.documentElement.dataset.vt; return change(); }
+  // the change runs once: inside the transition, or after 400 ms if the browser never starts it
+  let done = false;
+  const run = () => { if (!done) { done = true; change(); } };
+  let vt; try { vt = document.startViewTransition(run); } catch { delete document.documentElement.dataset.vt; return run(); }
+  setTimeout(() => { if (!done) { try { vt.skipTransition(); } catch {} run(); } }, 400);
   vt.finished.catch(() => {}).finally(() => { if (document.documentElement.dataset.vt === kind) delete document.documentElement.dataset.vt; });
 }
 function setMode(mode, opts = {}) {
