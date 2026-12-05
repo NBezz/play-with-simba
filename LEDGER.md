@@ -73,3 +73,10 @@ Options: `{}`  · reference ./engine_v138.js · time scale 0.02 · 1600 games ·
 ```
 ```
 
+## 2026-12-05 15:30 UTC · Puzzle benchmark (net from run 47533075759)
+
+Run: https://github.com/NBezz/play-with-simba/actions/runs/47536031760 · commit 79aa8dc
+
+- Hand-written evaluation: 854 of 1000 (85.4%) — 600–1200 100%, 1200–1600 99%, 1600–2000 93%, 2000–2400 84%, 2400–3200 52%
+- Neural evaluation: 868 of 1000 (86.8%) — 600–1200 100%, 1200–1600 100%, 1600–2000 96%, 2000–2400 84%, 2400–3200 55%
+
