@@ -101,3 +101,10 @@ written nnue.json
 
 Verdict: **not proven either way**
 
+## 2026-12-05 15:39 UTC · Puzzle benchmark (net from run 47533069663)
+
+Run: https://github.com/NBezz/play-with-simba/actions/runs/47536661502 · commit df209a2
+
+- Hand-written evaluation: 855 of 1000 (85.5%) — 600–1200 100%, 1200–1600 99%, 1600–2000 93%, 2000–2400 84%, 2400–3200 53%
+- Neural evaluation: 852 of 1000 (85.2%) — 600–1200 100%, 1200–1600 100%, 1600–2000 95%, 2000–2400 81%, 2400–3200 51%
+
