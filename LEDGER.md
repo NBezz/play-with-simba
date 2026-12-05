@@ -19,3 +19,20 @@ written nnue.json
 
 Verdict: **weaker**
 
+## 2026-12-05 00:09 UTC · Engine match {}
+
+Run: https://github.com/NBezz/play-with-simba/actions/runs/47449100778 · commit 72003a0
+
+Options: `{}` {mobMg:1.35,mobEg:3,pair:1.35,doubled:2.05,isolated:2,passMg:1.25,passEg:1.4,rookFile:1.7,shield:1.1,attack:2.15} · reference ./engine_v147.js · time scale 0.1 · 1600 games
+
+```
+{"w":305,"d":571,"l":724,"n":1600,"score":0.369,"elo":-93,"lo":-107,"hi":-79}
+```
+### Match result
+
+| wins | draws | losses | games | score | Elo | 95% interval |
+|---|---|---|---|---|---|---|
+| 305 | 571 | 724 | 1600 | 36.9% | -93 | -107 … -79 |
+
+Verdict: **weaker**
+
