@@ -45,7 +45,7 @@ export function miniBoard(fen, {flipped = false, label = ''} = {}) {
 export class Board {
   constructor(root, {lang, onMove, onSelectBlocked, silent = false, demo = false}) {
     installPieces();
-    this.root = root; this.lang = lang; this.onMove = onMove; this.onSelectBlocked = onSelectBlocked; this.silent = silent;
+    this.root = root; this.lang = lang; this.onMove = onMove; this.onSelectBlocked = onSelectBlocked; this.silent = silent; this.demo = demo;
     this.orientation = 'w'; this.chess = null; this.interactive = false; this.mover = 'w';
     this.selected = null; this.targets = []; this.last = null; this.marks = new Map();
     this.focusSquare = 'e2';
@@ -91,9 +91,11 @@ export class Board {
     this.promo.className = 'promo';
     this.promo.hidden = true;
     if (!demo) root.parentElement.append(this.promo);
-    root.addEventListener('click', e => {
+    // a press is matched to its square by the square under it, or, when the browser hands the press to the board's
+    // frame instead (a tilted board in Safari, where the frame and the squares lie in one plane), by position
+    root.parentElement.addEventListener('click', e => {
       if (this.suppressClick) { this.suppressClick = false; return; }
-      const cell = e.target.closest('.square');
+      const cell = this.cellOf(e);
       if (cell) { this.ripple(cell.dataset.square); this.activate(cell.dataset.square); }
     });
     root.addEventListener('keydown', e => this.key(e));
@@ -122,8 +124,26 @@ export class Board {
       if (p && this.interactive && p.color === this.mover && this.chess.turn() === this.mover) this.els.get(sq)?.classList.add('hover');
     });
     root.addEventListener('pointerleave', () => this.layer.querySelector('.pc.hover')?.classList.remove('hover'));
-    root.addEventListener('pointerdown', e => this.dragStart(e));
+    root.parentElement.addEventListener('pointerdown', e => this.dragStart(e));
     this.layout();
+  }
+
+  // the square a pointer event belongs to (see the click handler)
+  cellOf(e) {
+    const hit = e.target.closest?.('.square');
+    if (hit) return hit.closest('.board') === this.root ? hit : null;
+    // only a press on the frame itself or on the board's own layers, never on something drawn over the board
+    const host = this.root.parentElement;
+    if (this.demo || !(e.target === host || e.target === this.root || e.target.closest?.('.board-row, .piece-layer, .fx-layer'))) return null;
+    if (!e.clientX && !e.clientY) return null;
+    let best = null, bestD = Infinity;
+    for (const cell of this.cells.values()) {
+      const r = cell.getBoundingClientRect();
+      if (e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom) continue;
+      const d = Math.hypot(e.clientX - (r.left + r.right) / 2, e.clientY - (r.top + r.bottom) / 2);
+      if (d < bestD) { bestD = d; best = cell; }
+    }
+    return best;
   }
 
   // ----- geometry -----
@@ -670,7 +690,7 @@ export class Board {
   // ----- dragging -----
   dragStart(e) {
     if (e.button !== 0 || !this.promo.hidden) return;
-    const cell = e.target.closest('.square');
+    const cell = this.cellOf(e);
     if (!cell) return;
     const sq = cell.dataset.square;
     const piece = this.chess.get(sq);

@@ -261,7 +261,7 @@ h1{font-family:'Arial Black','Arial Bold',Arial,sans-serif;font-weight:900;font-
   background:linear-gradient(160deg,#2b1650,#160b30 60%,#241046);
   box-shadow:0 0 0 2px transparent,0 24px 60px rgba(0,0,0,.55),0 0 40px rgba(255,61,139,.18);isolation:isolate}
 .board-host::before{content:'';position:absolute;inset:0;border-radius:20px;padding:2px;background:linear-gradient(135deg,#ff3d8b,#ffa13d 40%,#8a5cff 75%,#3de0ff);
-  -webkit-mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);-webkit-mask-composite:xor;mask-composite:exclude;z-index:-1}
+  -webkit-mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);-webkit-mask-composite:xor;mask-composite:exclude;z-index:-1;pointer-events:none}
 .frame-label{position:absolute;inset-inline:0;margin:0;text-align:center;font:900 clamp(.62rem,1.8vw,.9rem)/1 'Arial Black',Arial,sans-serif;letter-spacing:.38em;text-transform:uppercase;
   background:linear-gradient(90deg,#ffd27a,#ffa13d,#ff6a9a,#ffd27a);-webkit-background-clip:text;background-clip:text;color:transparent;pointer-events:none;white-space:nowrap}
 .frame-label.top{top:clamp(.5rem,1.6%,.75rem)}
@@ -516,7 +516,7 @@ html{background-color:#0c0720}
 .board-host{transition:transform .7s cubic-bezier(.3,.8,.2,1);transform-origin:50% 100%}
 .board-host.view-3d{--tilt:24deg;transform:rotateX(var(--tilt)) translateY(-2%);transform-style:preserve-3d;isolation:auto;margin-top:-2%}
 .board-host.view-3d::before{z-index:0}
-.board-host.view-3d .board{transform-style:preserve-3d;overflow:visible;contain:none;container-type:normal}
+.board-host.view-3d .board{transform-style:preserve-3d;overflow:visible;contain:none;container-type:normal;transform:translateZ(1px)}
 .board-host.view-3d .board::after{display:none}
 .board-host.view-3d .piece-layer,.board-host.view-3d .pc,.board-host.view-3d .fx-layer{transform-style:preserve-3d}
 .board-host.view-3d .pc .pc-svg{transform:rotateX(calc(-1 * var(--tilt))) scale(1.08);transform-origin:50% 88%}
