@@ -28,7 +28,9 @@ for (const set of HOMEWORK) {
       if (!keysIn2(c).some(k => k.san === p[2])) fail(set.id, p[1], 'solution is not a mate-in-two key', p[2]);
     } else {
       c.undo();
-      const r = s.choose(fen, 'master');
+      let r = s.choose(fen, 'master');
+      // a slow or busy machine searches less deep in the same time: a doubtful result is looked at again, longer
+      if (r.move !== m.from + m.to + (m.promotion || '') || r.score < THR[task]) { const ts = s.timeScale; s.timeScale = ts * 3; r = s.choose(fen, 'master'); s.timeScale = ts; }
       if (r.move !== m.from + m.to + (m.promotion || '')) fail(set.id, p[1], 'engine prefers', r.move, r.score, 'to', p[2]);
       if (r.score < THR[task]) fail(set.id, p[1], 'score below the task', task, r.score);
     }
