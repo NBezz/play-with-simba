@@ -3,6 +3,8 @@
 // the page directly: the worker sends its move back, and the page plays it
 // through chess.js, so every move on the board is checked by the rules library.
 
+import {humanChoice, params as humanParams} from './human.js';
+
 const P = 1, N = 2, B = 3, R = 4, Q = 5, K = 6, BLACK = 8;
 const VAL = [0, 100, 320, 330, 500, 900, 0];
 const SEE_VAL = [0, 100, 320, 330, 500, 900, 20000];
@@ -826,6 +828,23 @@ export class Searcher {
   }
 
   // level: 'novice' | 'club' | 'expert'; history: FENs of earlier positions in the game
+  // Every root move's score as a player who looks k plies ahead sees it: k = 1 counts only what the move itself
+  // gains (the position right after it); k >= 2 also sees the best replies k - 1 plies deep, captures to the end.
+  rootScores(pos, moves, k) {
+    return moves.map(m => {
+      pos.make(m);
+      const s = !pos.legalMoves().length ? (pos.inCheck() ? MATE - 1 : 0) : k <= 1 ? -pos.evaluate() : -this.search(pos, k - 1, -MATE, MATE, 1);
+      pos.unmake();
+      return s;
+    });
+  }
+  // a search set up from outside choose() (the human model's tests and data tools)
+  prepare(pos, deadline = Infinity) {
+    this.history = new Set(); this.killers = []; this.nodes = 0; this.stop = false; this.nullOk = true;
+    this.hist.fill(0); this.chist.fill(0); this.excl = 0; this.counter.fill(0);
+    this.age = (this.age + 1) & 255; this.rootSide = pos.side; this.contempt = 0; this.extended = false;
+    this.deadline = deadline;
+  }
   choose(fen, level, history = [], random = Math.random, tweak = null) {
     const pos = new Position(fen);
     this.history = new Set(history.map(f => { const q = new Position(f); return q.h1 + ':' + q.h2; }));
@@ -836,8 +855,10 @@ export class Searcher {
     if (moves.length === 1 && level !== 'review') return {move: Position.uci(moves[0]), depth: 0, nodes: 0};
     if (!this.noBook && (level === 'club' || level === 'expert' || level === 'master') ) { const b = bookMove(fen, random); if (b) return {move: b, depth: 0, nodes: 0, book: true, score: 0}; }
     let settings = {
-      novice: {maxDepth: 1, time: 250, noise: 260},
-      club: {maxDepth: 3, time: 900, noise: 35},
+      // the beginner and club levels play like people of about 700 and 1200 (src/human.js); noise is the old way,
+      // kept for a won endgame against a bare king (below) and for matches against older versions (oldNoise)
+      novice: {maxDepth: 1, time: 250, noise: 260, human: 700},
+      club: {maxDepth: 3, time: 900, noise: 35, human: 1200},
       expert: {maxDepth: 64, time: 2000, noise: 0},
       master: {maxDepth: 64, time: 3500, noise: 0},
       hint: {maxDepth: 64, time: 800, noise: 0},
@@ -850,13 +871,36 @@ export class Searcher {
     if (settings.noise) {
       const [board, turn] = fen.split(' ');
       const theirs = turn === 'w' ? /[pnbrq]/ : /[PNBRQ]/, mine = turn === 'w' ? /[QR]/ : /[qr]/;
-      if (!theirs.test(board) && mine.test(board)) settings = {...settings, noise: Math.min(settings.noise, 6), maxDepth: Math.max(settings.maxDepth, 4), time: Math.max(settings.time, 500)};
+      if (!theirs.test(board) && mine.test(board)) settings = {...settings, noise: Math.min(settings.noise, 6), maxDepth: Math.max(settings.maxDepth, 4), time: Math.max(settings.time, 500), human: 0};
     }
     this.age = (this.age + 1) & 255;
     this.rootSide = pos.side; this.contempt = level === 'review' || level === 'hint' || !this.opt.contempt ? 0 : 20;
     const started = performance.now(), budget = settings.time * this.timeScale;
     this.extended = false;
     this.deadline = started + budget;
+
+    if (settings.human && !this.oldNoise) {
+      // "Living" Simba: picks a move the way a person of this rating does (src/human.js)
+      this.deadline = started + Math.max(budget, 600 * this.timeScale);
+      const p = humanParams(settings.human), seen = {};
+      const clip = x => Math.max(-2000, Math.min(2000, x));
+      const score = k => {
+        if (seen[k]) return seen[k];
+        const s = this.rootScores(pos, moves, k);
+        // out of time (a very slow device): the person thinks one move less deep
+        return (seen[k] = this.stop && k > 1 ? score(k - 1) : s.map(clip));
+      };
+      const raw1 = this.rootScores(pos, moves, 1);
+      const mates = raw1.map((v, i) => (v > MATE - 100 ? i : -1)).filter(i => i >= 0);
+      seen[1] = raw1.map(clip);
+      const caps = moves.map(m => (m >> 17) & 1);
+      const checks = moves.map(m => { pos.make(m); const c = pos.inCheck() ? 1 : 0; pos.unmake(); return c; });
+      const i = humanChoice(moves.length, score, caps, checks, mates, p, random);
+      // the evaluation Simba reports (adaptive level, evaluation bar): its best move seen two plies deep, no mate stamp
+      // unless Simba plays the mate
+      const report = mates.includes(i) ? MATE - 1 : Math.max(...score(2).filter((v, j) => !mates.includes(j) || mates.length === moves.length));
+      return {move: Position.uci(moves[i]), depth: 3, nodes: this.nodes, score: report, human: settings.human};
+    }
 
     if (settings.noise) {
       // Score every root move, then pick among the near-best with some slack.

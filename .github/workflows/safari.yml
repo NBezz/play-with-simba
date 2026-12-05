@@ -45,6 +45,9 @@ jobs:
       - name: Homework v149
         run: python test/homework_v149_e2e.py
         if: always()
+      - name: Progress transfer
+        run: python test/transfer_e2e.py
+        if: always()
       - name: Puzzle of the day
         run: python test/daily_e2e.py
         if: always()

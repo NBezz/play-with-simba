@@ -1,0 +1,98 @@
+// Moving a pupil's progress to another device without a server: everything travels inside one link
+// (#sync=…). Only progress goes (homework, badges, rating, streak, trainers); the device's own look and
+// sound settings stay as they are. Nothing in it names the pupil. Merging never loses anything: the better
+// result of the two devices wins, position by position.
+
+export const SYNC_KEYS = ['simba-hw', 'simba-openings', 'simba-themes', 'simba-respect', 'simba-rating', 'simba-mates', 'simba-daily', 'simba-badges'];
+const MAX_CODE = 60000;
+const obj = x => (x && typeof x === 'object' && !Array.isArray(x) ? x : null);
+const arr = x => (Array.isArray(x) ? x.filter(v => typeof v === 'string' && v.length < 200) : null);
+const num = x => (Number.isFinite(+x) && +x >= 0 ? +x : 0);
+const parse = raw => { try { return raw == null ? null : JSON.parse(raw); } catch { return null; } };
+
+// what this device holds now
+export function snapshot(store = globalThis.localStorage) {
+  const d = {};
+  for (const k of SYNC_KEYS) {
+    let raw = null; try { raw = store.getItem(k); } catch {}
+    if (raw == null) continue;
+    d[k] = k === 'simba-respect' ? num(raw) : parse(raw);
+  }
+  return d;
+}
+
+const RANK = {s: 3, m: 2, r: 1};
+function mergeHomework(a = {}, b = {}) {
+  const out = {};
+  for (const id of new Set([...Object.keys(obj(a) || {}), ...Object.keys(obj(b) || {})])) {
+    if (!/^[\w-]{1,40}$/.test(id)) continue;
+    const x = obj(a[id]) || {}, y = obj(b[id]) || {}, r = {}, tm = {};
+    for (const src of [x, y]) {
+      for (const [i, v] of Object.entries(obj(src.r) || {})) if (RANK[v] && (!r[i] || RANK[v] > RANK[r[i]])) r[i] = v;
+      for (const [i, v] of Object.entries(obj(src.tm) || {})) tm[i] = Math.max(tm[i] || 0, Math.min(num(v), 36000));
+    }
+    const meta = obj(x.meta) || obj(y.meta);
+    out[id] = {r, tm, ...(meta ? {meta: {title: String(meta.title || '').slice(0, 80), date: String(meta.date || '').slice(0, 10), n: Math.min(num(meta.n), 60)}} : {})};
+  }
+  return out;
+}
+const union = (a, b) => [...new Set([...(arr(a) || []), ...(arr(b) || [])])];
+// two devices' progress as one; every rule keeps the better of the two
+export function merge(a = {}, b = {}) {
+  const d = {};
+  d['simba-hw'] = mergeHomework(a['simba-hw'], b['simba-hw']);
+  d['simba-openings'] = union(a['simba-openings'], b['simba-openings']);
+  d['simba-badges'] = union(a['simba-badges'], b['simba-badges']);
+  const themes = {};
+  for (const src of [obj(a['simba-themes']) || {}, obj(b['simba-themes']) || {}])
+    for (const [k, v] of Object.entries(src)) if (/^\w{1,40}$/.test(k)) themes[k] = union(themes[k], v);
+  d['simba-themes'] = themes;
+  d['simba-respect'] = Math.max(num(a['simba-respect']), num(b['simba-respect']));
+  const mates = {};
+  for (const src of [obj(a['simba-mates']) || {}, obj(b['simba-mates']) || {}])
+    for (const [k, v] of Object.entries(src)) if (/^\w{1,10}$/.test(k)) mates[k] = Math.min(3, Math.max(mates[k] || 0, num(v)));
+  d['simba-mates'] = mates;
+  // the rating with more rated games and puzzles behind it is the better measure
+  const ra = obj(a['simba-rating']), rb = obj(b['simba-rating']);
+  const rating = [ra, rb].filter(x => x && Number.isFinite(+x.r)).sort((x, y) => num(y.n) - num(x.n))[0];
+  if (rating) d['simba-rating'] = {r: Math.max(100, Math.min(3000, +rating.r)), n: num(rating.n), games: num(rating.games), puzzles: num(rating.puzzles)};
+  // the daily streak from the device that solved last; the best streak of both
+  const da = obj(a['simba-daily']), db = obj(b['simba-daily']);
+  const daily = [da, db].filter(Boolean).sort((x, y) => String(y.lastSolved || '').localeCompare(String(x.lastSolved || '')))[0];
+  if (daily) d['simba-daily'] = {day: String(daily.day || ''), id: String(daily.id || ''), state: String(daily.state || ''), streak: num(daily.streak),
+    best: Math.max(num(da?.best), num(db?.best), num(daily.streak)), lastSolved: String(daily.lastSolved || '')};
+  return d;
+}
+export function apply(d, store = globalThis.localStorage) {
+  for (const k of SYNC_KEYS) {
+    if (!(k in d)) continue;
+    try { store.setItem(k, k === 'simba-respect' ? String(d[k]) : JSON.stringify(d[k])); } catch {}
+  }
+}
+// what a link carries, in a few numbers the pupil can recognise
+export function summary(d) {
+  let hw = 0;
+  for (const rec of Object.values(obj(d['simba-hw']) || {})) for (const v of Object.values(obj(rec?.r) || {})) if (v === 's' || v === 'm') hw++;
+  return {hw, badges: (arr(d['simba-badges']) || []).length, r: Math.round(+obj(d['simba-rating'])?.r || 800), streak: num(obj(d['simba-daily'])?.best)};
+}
+
+// the link's code: JSON, packed with deflate where the browser can, in base64url; 'z' packed, 'j' plain
+const b64 = bytes => { let s = ''; for (const b of bytes) s += String.fromCharCode(b); return btoa(s).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, ''); };
+const unb64 = code => Uint8Array.from(atob(code.replace(/-/g, '+').replace(/_/g, '/')), c => c.charCodeAt(0));
+const pipe = async (bytes, stream) => new Uint8Array(await new Response(new Blob([bytes]).stream().pipeThrough(stream)).arrayBuffer());
+export async function encode(d) {
+  const bytes = new TextEncoder().encode(JSON.stringify({v: 1, d}));
+  if (typeof CompressionStream === 'function') { try { return 'z' + b64(await pipe(bytes, new CompressionStream('deflate-raw'))); } catch {} }
+  return 'j' + b64(bytes);
+}
+export async function decode(code) {
+  try {
+    if (typeof code !== 'string' || code.length > MAX_CODE || !/^[zj][A-Za-z0-9_-]+$/.test(code)) return null;
+    let bytes = unb64(code.slice(1));
+    if (code[0] === 'z') bytes = await pipe(bytes, new DecompressionStream('deflate-raw'));
+    const p = JSON.parse(new TextDecoder().decode(bytes));
+    if (!p || p.v !== 1 || !obj(p.d)) return null;
+    // keep only known keys, cleaned by merging into nothing
+    return merge({}, p.d);
+  } catch { return null; }
+}

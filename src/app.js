@@ -49,6 +49,7 @@ import thShock from './art/thumb-shock.webp?url';
 // a small portrait of Simba for each level: from sleepy novice to grandmaster
 const THUMB = {novice: thNovice, club: thClub, expert: thExpert, master: thMaster, gm: thGm};
 import {Board, miniBoard, pieceLabel} from './board.js';
+import {snapshot, merge as mergeProgress, apply as applyProgress, summary as progressSummary, encode as encodeProgress, decode as decodeProgress} from './transfer.js';
 import {HOMEWORK, TOPICS, TASKS, COACH, isMate, matesIn1, forcesMate, keysIn2, taskOf, homeworkById, encodeSet, decodeSet, fullFen} from './homework.js';
 import {icon} from './icons.js';
 import {installPieces, pieceSVG, geoMini} from './pieces.js';
@@ -246,6 +247,8 @@ function fromHash() {
   const hl = /^#hw=([A-Za-z0-9_-]+)$/.exec(location.hash);
   if (hl) return setMode('hw', {push: false, puzzle: 'link:' + hl[1]});
   if (location.hash === '#coach') return setMode('coach', {push: false});
+  const sy = /^#sync=([zj][A-Za-z0-9_-]+)$/.exec(location.hash);
+  if (sy) { history.replaceState(null, '', location.pathname); syncDialog(sy[1]); return setMode('hw', {push: false}); }
   const mt = /^#mate-(q|r|rr|bb)$/.exec(location.hash);
   if (mt) return setMode('mate', {push: false, puzzle: mt[1]});
   const g = /^#game-([A-Za-z0-9]+)(?:-(\d+))?$/.exec(location.hash);
@@ -1433,6 +1436,35 @@ function verifySheet() {
     }))));
   return el;
 }
+// moving progress to another device: a link (and a QR code) that carries it, and the question on arrival
+async function syncPanel() {
+  const code = await encodeProgress(snapshot()), url = location.origin + location.pathname + '#sync=' + code;
+  const qr = h('div', {class: 'hw-sheet-qr sync-qr'});
+  if (code.length <= 2300) {
+    try { const {default: qrcode} = await import('qrcode-generator'); const q = qrcode(0, 'L'); q.addData(url); q.make(); qr.innerHTML = q.createSvgTag({cellSize: 3, margin: 2, scalable: true}); } catch {}
+  } else qr.append(h('small', {text: t('syncTooLong')}));
+  const share = navigator.share ? h('button', {type: 'button', class: 'ctl', onclick: () => navigator.share({title: t('pageTitle'), url}).catch(() => {})}, ic('external'), t('syncShare'))
+    : h('a', {class: 'ctl', href: waLink(url), target: '_blank', rel: 'noopener'}, ic('external'), t('syncShare'));
+  return h('div', {class: 'hw-sync'}, h('p', {class: 'fine', text: t('syncLead')}), qr,
+    h('input', {type: 'text', readonly: true, dir: 'ltr', value: url, 'aria-label': t('syncTitle'), onfocus: e => e.target.select()}),
+    h('div', {class: 'hw-share'}, h('button', {type: 'button', class: 'ctl strong', onclick: e => copyText(url, e.currentTarget)}, t('coachCopy')), share));
+}
+async function syncDialog(code) {
+  const d = await decodeProgress(code);
+  if (!d) return banner(t('syncBad'), '', 'failed');
+  const dlg = h('dialog', {class: 'sync-dialog', dir: lang === 'he' ? 'rtl' : 'ltr'});
+  const close = () => { dlg.close(); dlg.remove(); };
+  dlg.append(h('h2', {text: t('syncAsk')}), h('p', {text: t('syncWhat', progressSummary(d))}), h('p', {class: 'fine', text: t('syncMerge')}),
+    h('div', {class: 'hw-share'},
+      h('button', {type: 'button', class: 'ctl strong', onclick: () => {
+        applyProgress(mergeProgress(snapshot(), d)); close();
+        if (controller instanceof HomeworkController) controller.choose(controller.set, false);
+        banner(t('syncDone'), t('hwDiaryTotal', solvedCount()), 'passed');
+      }}, t('syncDo')),
+      h('button', {type: 'button', class: 'ctl', onclick: close}, t('syncCancel'))));
+  document.body.append(dlg);
+  try { dlg.showModal(); } catch { dlg.setAttribute('open', ''); }
+}
 const MILESTONES = [25, 50, 100];
 const solvedCount = () => {
   let s = 0, c = 0;
@@ -1549,7 +1581,9 @@ class HomeworkController {
           ...months.map(m => h('option', {value: m, selected: m === month}, monthName(m)))),
         h('a', {class: 'ctl strong', href: waLink(text), target: '_blank', rel: 'noopener'}, ic('external'), t('hwSendMonth')),
         h('button', {type: 'button', class: 'ctl', onclick: e => copyText(text, e.currentTarget)}, t('hwCopy'))) : '',
-      h('p', {class: 'fine', text: t('hwPrivacyDiary')}));
+      h('p', {class: 'fine', text: t('hwPrivacyDiary')}),
+      h('details', {class: 'hw-sync-box', ontoggle: async e => { const box = e.target; if (box.open && !box.querySelector('.hw-sync')) box.append(await syncPanel()); }},
+        h('summary', {text: t('syncTitle')})));
   }
   archive() {
     const all = hwStore.all(), total = HOMEWORK.reduce((a, s) => a + s.positions.length, 0);

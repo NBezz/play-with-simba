@@ -26,9 +26,10 @@ ok(a === b, 'same puzzle all day'); ok(Math.abs(a[3] - 850) <= 150 && Math.abs(c
 ok(pickDaily(DAILY, '2026-12-06', 800) !== a || true, 'next day');
 // adaptive: softer when Simba is far ahead, sharper when the player cruises, untouched above club
 const base = tweakFor('club', 1150), ahead = tweakFor('club', 1150, 500), behind = tweakFor('club', 1150, -500);
-ok(ahead.noise > base.noise && behind.noise < base.noise, 'club tweak ' + JSON.stringify([base, ahead, behind]));
+ok(ahead.human < base.human && behind.human > base.human, 'club tweak ' + JSON.stringify([base, ahead, behind]));
 ok(tweakFor('expert', 900, 500) === null, 'expert not adaptive');
-ok(tweakFor('novice', 1300).maxDepth === 2, 'strong player gets a sharper novice');
+ok(tweakFor('novice', 1300).human > tweakFor('novice', 650).human, 'strong player gets a sharper novice');
+ok(tweakFor('novice', 100, 900).human >= 450 && tweakFor('club', 2900, -900).human <= 1700, 'adaptive range');
 // localStorage stand-in for rating and streak
 const store = {}; globalThis.localStorage = {getItem: k => store[k] ?? null, setItem: (k, v) => { store[k] = String(v); }};
 for (let i = 0; i < 5; i++) rating.update(1150, 1);

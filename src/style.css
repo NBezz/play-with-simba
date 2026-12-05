@@ -1540,3 +1540,14 @@ html[data-holiday=hanukkah] #board-host .board{outline:2px solid rgba(255,211,10
 @keyframes flick{50%{transform:scale(1.07,.9) rotate(-4deg)}}
 @media (prefers-reduced-motion:reduce){.mn-flame{animation:none}}
 @media print{.menorah,.holiday-chip{display:none!important}}
+/* v151: moving progress to another device */
+.hw-sync-box summary{cursor:pointer;font-weight:700;color:#8dffc0}
+.hw-sync{display:grid;gap:.5rem;margin-top:.5rem}
+.hw-sync input{width:100%;box-sizing:border-box;min-height:44px;padding:.4rem .6rem;font:.8rem ui-monospace,Menlo,monospace;color:var(--text);background:rgba(20,16,40,.6);border:1px solid rgba(255,255,255,.3);border-radius:8px}
+.sync-qr{width:12rem;justify-self:center;padding:.5rem;background:#fff;color:#111;border-radius:8px}
+.sync-qr svg{width:100%;height:auto}
+.sync-dialog{max-width:28rem;padding:1.2rem 1.3rem;color:var(--text);background:#1c1636;border:2px solid #ffd36a;border-radius:14px}
+.sync-dialog::backdrop{background:rgba(8,6,20,.7)}
+.sync-dialog h2{margin:0 0 .5rem;font-family:var(--display);font-size:1.3rem}
+.sync-dialog p{margin:.3rem 0}
+.mission-banner.failed strong{color:#ffb3b3}

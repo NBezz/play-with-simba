@@ -26,21 +26,19 @@ export const rating = {
   known() { return this.get().n >= 3; }
 };
 
-// The adaptive Simba (novice and club only). Two inputs: how the player's rating compares with the level,
-// and how the game is going (Simba's last evaluation, centipawns, from Simba's side). A game that turns into a rout
-// makes Simba careless; a player well above the level, or winning easily, gets a sharper Simba.
+// The adaptive Simba (novice and club only) chooses the rating of the person Simba plays like (src/human.js):
+// 700 for the beginner level and 1200 for the club level, more when the player is stronger than the level or
+// winning easily, less when Simba is far ahead, so a lost game can turn round.
 export function tweakFor(level, playerR, simbaScore) {
   if (level !== 'novice' && level !== 'club') return null;
-  const base = level === 'novice' ? {noise: 260, maxDepth: 1} : {noise: 35, maxDepth: 3};
-  let noise = base.noise, maxDepth = base.maxDepth;
-  const gap = playerR - LEVEL_ELO[level];                         // >0: the player is stronger than the level
-  noise *= Math.max(.45, Math.min(1.7, 1 - gap / 900));
+  const gap = playerR - LEVEL_ELO[level];       // > 0: the player is stronger than the level
+  let r = (level === 'novice' ? 700 : 1200) + Math.max(-250, Math.min(400, gap * (gap < 0 ? 1 : .6)));
   if (typeof simbaScore === 'number') {
-    if (simbaScore > 300) noise *= level === 'novice' ? 1.5 : 2.6;   // Simba far ahead: let the player back in
-    else if (simbaScore < -300) { noise *= .55; if (level === 'novice') maxDepth = 2; }  // the player cruising: try harder
+    if (simbaScore > 300) r -= 250;            // Simba far ahead: let the player back in
+    else if (simbaScore < -300) r += 200;      // the player cruising: try harder
   }
-  if (level === 'novice' && gap > 250) maxDepth = 2;
-  return {noise: Math.round(noise), maxDepth};
+  const [lo, hi] = level === 'novice' ? [450, 1100] : [900, 1700];
+  return {human: Math.round(Math.max(lo, Math.min(hi, r)))};
 }
 
 // Israel calendar day, so the puzzle changes at midnight in Ashdod wherever the server is.

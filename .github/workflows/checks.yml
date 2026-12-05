@@ -22,4 +22,7 @@ jobs:
       - run: node test/perft.mjs
       - run: node test/tactics.mjs
       - run: node test/kpk.mjs 100
+      - run: node test/homework.mjs
+      - run: node test/transfer.mjs
+      - run: node test/human.mjs
       - run: npm run build
