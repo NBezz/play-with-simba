@@ -122,5 +122,6 @@ export const COACH = {
       'Retrouvez ici, par date, les devoirs que Mikhaïl donne aux élèves de l’école depuis le 27 octobre 2026.']
   ],
   fide: 'https://ratings.fide.com/profile/2807467',
+  press: 'https://www.kan-ashdod.co.il/news/173378',
   page: 'chess-iskhakov'
 };

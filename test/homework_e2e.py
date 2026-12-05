@@ -54,8 +54,8 @@ async def main():
         panel_text = await pg.inner_text('#simba-app')
         check('No long dashes in the homework screen', '—' not in (await pg.inner_text('#panel-head')) + (await pg.inner_text('#panel')), [l for l in panel_text.split('\n') if '—' in l][:5])
         check('Coach article: no unconfirmed claims', 'бывший чемпион Израиля' not in coach and 'Краков' not in coach and 'лиценз' not in coach.lower(), coach)
-        href2 = await pg.get_attribute('.hw-coach-links a', 'href')
-        check('Coach article: link to the club page', href2 == 'https://tsamerethashivyon.com/ru-chess-iskhakov', href2)
+        links = await pg.evaluate("[...document.querySelectorAll('.hw-coach-links a')].map(a => [a.textContent, a.href])")
+        check('Coach article: coach page, newspaper article, FIDE', [l[1] for l in links] == ['https://tsamerethashivyon.com/ru-chess-iskhakov', 'https://www.kan-ashdod.co.il/news/173378', 'https://ratings.fide.com/profile/2807467'] and links[0][0] == 'Страница тренера', links)
         await pg.screenshot(path='shots/hw-coach-1440.png')
         # the first set: a wrong move, then the mate
         await pg.click('.hw-list li:last-child .hw-item')
