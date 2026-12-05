@@ -1635,3 +1635,14 @@ html[data-holiday=hanukkah] #board-host .board{outline:2px solid rgba(255,211,10
 .hud-clock.run{background:#fff;color:#1a0c38;border-color:#fff}
 .hud-clock.low{color:#ff5a6e}
 .hud-clock.run.low{background:#ff3b5c;color:#fff;border-color:#ff3b5c}
+/* v153: the coach's group table */
+.group-dialog{max-width:min(980px,96vw);width:96vw}
+.group-add{display:flex;flex-wrap:wrap;gap:.5rem;margin:.6rem 0}
+.group-add input{flex:1 1 180px;min-height:44px;padding:.4rem .7rem;border-radius:10px;border:1px solid var(--glass-line);background:rgba(255,255,255,.08);color:inherit;font:inherit}
+.group-body{overflow-x:auto}
+.group-table{min-width:720px;font-size:.92rem}
+.group-table thead th{font-size:.8rem;text-transform:uppercase;letter-spacing:.04em;width:auto}
+.group-table tbody th{width:auto;color:inherit}
+.coach-tools{display:flex;flex-wrap:wrap;gap:.5rem;margin:.5rem 0 0}
+.report-add{margin-top:.8rem}
+@media print{.group-sheet{color:#000;font:11pt/1.35 system-ui,sans-serif}.group-sheet h2{font-size:15pt;margin:0 0 4mm}.group-sheet table{width:100%;border-collapse:collapse;min-width:0}.group-sheet th,.group-sheet td{border:1px solid #777;padding:1.5mm 2mm;text-align:start;color:#000}.no-print{display:none!important}}

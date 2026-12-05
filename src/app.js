@@ -1736,6 +1736,56 @@ async function coachReportPanel() {
     h('div', {class: 'hw-share'}, h('button', {type: 'button', class: 'ctl strong', onclick: e => copyText(url, e.currentTarget)}, t('coachCopy')), share,
       h('button', {type: 'button', class: 'ctl', onclick: () => showReport(coachReportData())}, t('reportPreview'))));
 }
+// ---------- the coach's group table: pupils' summaries side by side, on the coach's device only ----------
+const groupStore = {
+  all() { try { const a = JSON.parse(localStorage.getItem('simba-group') || '[]'); return Array.isArray(a) ? a.filter(p => p && typeof p.name === 'string' && p.x && typeof p.x === 'object') : []; } catch { return []; } },
+  save(a) { try { localStorage.setItem('simba-group', JSON.stringify(a.slice(0, 60))); } catch {} },
+  // a newer summary under the same name replaces the older one
+  put(name, x) { name = name.trim().slice(0, 40); if (!name) return false; const a = this.all().filter(p => p.name !== name); a.push({name, x}); a.sort((p, q) => p.name.localeCompare(q.name, lang)); this.save(a); return true; },
+  remove(name) { this.save(this.all().filter(p => p.name !== name)); }
+};
+function showGroup() {
+  $('dialog.group-dialog')?.remove();
+  const dlg = h('dialog', {class: 'sync-dialog group-dialog', dir: lang === 'he' ? 'rtl' : 'ltr'});
+  const close = () => { dlg.close(); dlg.remove(); };
+  const num = v => Math.max(0, Math.min(99999, Math.round(+v) || 0));
+  const body = h('div', {class: 'group-body'});
+  const paint = () => {
+    const all = groupStore.all();
+    const sheet = h('section', {class: 'group-sheet', dir: lang === 'he' ? 'rtl' : 'ltr', lang}, h('h2', {text: t('groupTitle') + ' · ' + longDate(today())}),
+      all.length ? h('table', {class: 'report-table group-table'},
+        h('thead', {}, h('tr', {}, ...['groupName', 'groupDate', 'reportRating', 'reportWeek', 'groupGames', 'reportErrors', 'groupCourse', 'groupRepeat'].map(k => h('th', {scope: 'col', text: t(k)})), h('th', {class: 'no-print'}))),
+        h('tbody', {}, ...all.map(({name, x}) => h('tr', {},
+          h('th', {scope: 'row', text: name}),
+          h('td', {text: /^\d{4}-\d\d-\d\d$/.test(x.d) ? longDate(x.d, false) : ''}),
+          h('td', {text: iso(num(x.r) + ' ± ' + Math.round(num(x.rd) / 10) * 10)}),
+          h('td', {text: t('groupWeekV', {s: num(x.w?.hw), c: num(x.w?.clean)})}),
+          h('td', {text: iso('+' + num(x.g?.w) + ' =' + num(x.g?.d) + ' −' + num(x.g?.l))}),
+          h('td', {text: num(x.e?.games) ? t('groupErrorsV', {hung: num(x.e.hung), missed: num(x.e.missed), n: num(x.e.games)}) : ''}),
+          h('td', {text: Array.isArray(x.c) ? num(x.c[0]) + '/' + num(x.c[1]) : ''}),
+          h('td', {text: String(num(x.rep))}),
+          h('td', {class: 'no-print'}, h('button', {type: 'button', class: 'text-link', 'aria-label': t('groupRemove') + ': ' + name, onclick: () => { groupStore.remove(name); paint(); }}, '×'))))))
+        : h('p', {class: 'fine', text: t('groupEmpty')}),
+      h('p', {class: 'fine', text: t('groupLegend')}));
+    body.replaceChildren(sheet, all.length ? h('button', {type: 'button', class: 'ctl', onclick: () => printOut(sheet.cloneNode(true))}, ic('book'), t('groupPrint')) : '');
+  };
+  // adding: a name and the pupil's link
+  const nameIn = h('input', {type: 'text', maxlength: 40, placeholder: t('groupNamePh'), 'aria-label': t('groupName')});
+  const linkIn = h('input', {type: 'text', dir: 'ltr', placeholder: '…#report=…', 'aria-label': t('groupLink')});
+  const msg = h('p', {class: 'fine', role: 'status'});
+  const add = async () => {
+    const m = /#report=([zj][A-Za-z0-9_-]+)/.exec(linkIn.value), x = m ? await unpackLink(m[1], 8000) : null;
+    if (!x || x.k !== 'report') { msg.textContent = t('groupBadLink'); return; }
+    if (!groupStore.put(nameIn.value, x)) { msg.textContent = t('groupNeedName'); nameIn.focus(); return; }
+    nameIn.value = ''; linkIn.value = ''; msg.textContent = ''; paint(); nameIn.focus();
+  };
+  dlg.append(h('h2', {text: t('groupTitle')}), h('p', {class: 'fine', text: t('groupLead')}),
+    h('div', {class: 'group-add'}, nameIn, linkIn, h('button', {type: 'button', class: 'ctl strong', onclick: add}, t('groupAdd'))), msg, body,
+    h('div', {class: 'hw-share'}, h('button', {type: 'button', class: 'ctl', onclick: close}, t('reportClose'))));
+  paint();
+  document.body.append(dlg);
+  try { dlg.showModal(); } catch { dlg.setAttribute('open', ''); }
+}
 // what the coach sees when he opens the link
 function showReport(x) {
   const num = v => Math.max(0, Math.min(99999, Math.round(+v) || 0));
@@ -1755,6 +1805,8 @@ function showReport(x) {
       row(t('reportStreak'), t('reportStreakV', {s: num(x.s?.[0]), b: num(x.s?.[1])})))),
     sets.length ? h('h3', {text: t('hwTitle')}) : '', sets.length ? h('ul', {class: 'report-sets'}, ...sets) : '',
     h('p', {class: 'fine', text: t('reportNote')}),
+    (() => { const nm = h('input', {type: 'text', maxlength: 40, placeholder: t('groupNamePh'), 'aria-label': t('groupName')});
+      return h('div', {class: 'group-add report-add'}, nm, h('button', {type: 'button', class: 'ctl', onclick: () => { if (groupStore.put(nm.value, x)) { close(); showGroup(); } else nm.focus(); }}, t('groupAddThis'))); })(),
     h('div', {class: 'hw-share'}, h('button', {type: 'button', class: 'ctl strong', onclick: close}, t('reportClose'))));
   document.body.append(dlg);
   try { dlg.showModal(); } catch { dlg.setAttribute('open', ''); }
@@ -2393,7 +2445,8 @@ class CoachController {
     this.cells = Array.isArray(d.cells) && d.cells.length === 64 ? d.cells : EMPTY_CELLS();
     this.items = Array.isArray(d.items) ? d.items.filter(x => Array.isArray(x) && legalFen(x[0])) : [];
     this.tool = 'wq';
-    head.replaceChildren(h('p', {class: 'kicker', text: t('hwTitle')}), h('h2', {class: 'question', text: t('coachTitle')}), h('p', {class: 'meta', text: t('coachLead')}));
+    head.replaceChildren(h('p', {class: 'kicker', text: t('hwTitle')}), h('h2', {class: 'question', text: t('coachTitle')}), h('p', {class: 'meta', text: t('coachLead')}),
+      h('p', {class: 'coach-tools'}, h('button', {type: 'button', class: 'ctl', onclick: showGroup}, ic('chart'), t('groupTitle')), h('button', {type: 'button', class: 'ctl', onclick: () => setMode('rep')}, ic('book'), t('repTitle'))));
     $('#board-controls').replaceChildren();
     this.msg = h('div', {class: 'feedback', role: 'status'});
     this.render();
