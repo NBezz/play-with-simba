@@ -1622,3 +1622,9 @@ html[data-holiday=hanukkah] #board-host .board{outline:2px solid rgba(255,211,10
 /* v153: the opening repertoire */
 .rep-entry{border-color:rgba(255,161,61,.5)}
 .rep-mine{margin:.7rem 0 .3rem}
+/* v153: the strength ladder */
+.ladder{grid-column:1/-1;padding:.6rem .9rem .7rem;border:1px dashed var(--glass-line);border-radius:12px;display:grid;gap:.3rem}
+.ladder label{display:grid;gap:.35rem}
+.ladder input[type=range]{width:100%;accent-color:#ff3d8b;height:28px}
+.ladder-value{font-family:var(--display);font-size:1.15rem;color:#ffb35c;margin-inline-start:.4rem}
+.ladder small{color:var(--soft)}

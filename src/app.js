@@ -56,7 +56,7 @@ import {installPieces, pieceSVG, geoMini} from './pieces.js';
 import {sound} from './sound.js';
 import {simbaSVG} from './mascot.js';
 import './fonts.css';
-import {rating, streak, tweakFor, levelElo, today, pickDaily} from './skill.js';
+import {rating, streak, tweakFor, levelElo, today, pickDaily, HUMAN_MIN, HUMAN_MAX, humanElo} from './skill.js';
 import {alertsFor} from './alerts.js';
 import {explainText, explainBadText} from './explain.js';
 import {REPERTOIRE, repById, lineMoves, simbaLineMove} from './repertoire.js';
@@ -810,10 +810,17 @@ class PlayController {
       h('input', {type: 'radio', name, value, checked: this.settings[name] === value}),
       h('span', {}, h('strong', {text: label}, name === 'level' && value === suggest ? h('em', {class: 'suggest-tag', text: t('suggested')}) : null), sub ? h('small', {text: sub}) : null),
       name === 'level' && THUMB[value] ? h('img', {class: 'lvl-face', src: THUMB[value], alt: '', width: 56, height: 56, loading: 'lazy', decoding: 'async'}) : null);
+    // the strength ladder: any rating from 500 to 1700 for the Simba who plays like a person
+    const start = this.settings.human || (this.settings.level === 'club' ? 1200 : 700);
+    const ladderOut = h('output', {class: 'ladder-value', text: String(start)});
+    const ladderIn = h('input', {type: 'range', name: 'humanRange', min: HUMAN_MIN, max: HUMAN_MAX, step: 50, value: start, 'aria-label': t('ladder'),
+      oninput: e => { const v = +e.target.value; ladderOut.textContent = String(v); form.dataset.human = String(v); form.querySelector(`input[name=level][value=${v < 1000 ? 'novice' : 'club'}]`).checked = true; }});
+    const ladder = h('div', {class: 'ladder'}, h('label', {}, h('span', {}, h('strong', {text: t('ladder')}), ' ', ladderOut), ladderIn), h('small', {text: t('ladderSub', {r: rating.known() ? rating.get().r : '?'})}));
     const form = h('form', {class: 'setup', onsubmit: e => {
       e.preventDefault();
       const data = new FormData(form);
-      this.settings = {colour: data.get('colour'), level: data.get('level'), gmElo: data.get('gmElo') || 'max', adaptive: data.get('adaptive') === 'on', threats: data.get('threats') === 'on', thoughts: data.get('thoughts') === 'on'};
+      this.settings = {colour: data.get('colour'), level: data.get('level'), gmElo: data.get('gmElo') || 'max', adaptive: data.get('adaptive') === 'on', threats: data.get('threats') === 'on', thoughts: data.get('thoughts') === 'on',
+        human: ['novice', 'club'].includes(data.get('level')) && form.dataset.human ? +form.dataset.human : null};
       try { sessionStorage.setItem('simba-settings', JSON.stringify(this.settings)); } catch {}
       this.start();
     }},
@@ -824,6 +831,7 @@ class PlayController {
         h('div', {class: 'choices'},
           choice('level', 'novice', t('novice'), t('noviceSub')),
           choice('level', 'club', t('club_'), t('clubSub')),
+          ladder,
           choice('level', 'expert', t('expert'), t('expertSub')),
           choice('level', 'master', t('master'), t('masterSub')),
           choice('level', 'gm', t('gm'), t('gmSub')),
@@ -840,7 +848,10 @@ class PlayController {
         h('label', {class: 'adapt'}, h('input', {type: 'checkbox', name: 'thoughts', checked: this.settings.thoughts !== false}),
           h('span', {}, h('strong', {text: t('thoughts')}), h('small', {text: t('thoughtsSub')})))),
       h('button', {type: 'submit', class: 'primary big', text: t('start')}));
-    form.addEventListener('change', () => {
+    if (this.settings.human) form.dataset.human = String(this.settings.human);
+    form.addEventListener('change', e => {
+      // choosing the Beginner or Club card by hand puts the slider back on that level's own rating
+      if (e.target.name === 'level') { const v = e.target.value === 'novice' ? 700 : e.target.value === 'club' ? 1200 : 0; delete form.dataset.human; if (v) { ladderIn.value = v; ladderOut.textContent = String(v); } }
       const c = new FormData(form).get('colour');
       board.set({orientation: c === 'b' ? 'b' : 'w'});
     });
@@ -869,7 +880,7 @@ class PlayController {
     bot.onLoad = p => { if (controller !== this) return; this.loadPct = p; this.status.classList.toggle('loading', p < 100); this.status.style.setProperty('--load', p + '%'); this.update(); };
     this.movesList = h('ol', {class: 'move-list', dir: 'ltr'});
     this.helped = false; this.evalHist = [0]; this.firedShown = false; this.mateShown = false; this.listCount = 0; this.lostStreak = 0; this.spark = h('div', {class: 'live-spark', 'aria-hidden': 'true'});
-    const levelName = t({novice: 'novice', club: 'club_', expert: 'expert', master: 'master', gm: 'gm'}[this.level]) + (this.level === 'gm' ? ' · ' + (['1800', '2200', '2400'].includes(this.settings.gmElo) ? this.settings.gmElo : t('gmMax')) : '');
+    const levelName = t({novice: 'novice', club: 'club_', expert: 'expert', master: 'master', gm: 'gm'}[this.level]) + (this.settings.human && ['novice', 'club'].includes(this.level) && !from ? ' · ' + this.settings.human : '') + (this.level === 'gm' ? ' · ' + (['1800', '2200', '2400'].includes(this.settings.gmElo) ? this.settings.gmElo : t('gmMax')) : '');
     app.dataset.phase = 'game'; app.dataset.level = this.level;
     this.whyEl = h('p', {class: 'hint-why', role: 'status'});
     head.replaceChildren(
@@ -1000,7 +1011,8 @@ class PlayController {
     const started = performance.now();
     const history = this.chess.history({verbose: true}).map(m => m.before);
     // the adaptive Simba (novice and club): softer when far ahead, sharper when the player cruises or is stronger than the level
-    const tweak = this.settings.adaptive !== false && !this.from ? tweakFor(this.level, rating.get().r, this.lastScore) : null;
+    const base = ['novice', 'club'].includes(this.level) && !this.from ? this.settings.human || null : null;
+    const tweak = this.settings.adaptive !== false && !this.from ? tweakFor(this.level, rating.get().r, this.lastScore, base) : base ? {human: base} : null;
     // the pupil's chosen opening: while the game follows one of its lines, Simba plays the line (not at Grandmaster level)
     const lineSan = !this.from && this.level !== 'gm' ? simbaLineMove(repStore.chosen(), this.chess.history(), this.chess.turn()) : null;
     let reply;
@@ -1060,7 +1072,7 @@ class PlayController {
     this.ratingChange = null;
     if (this.from || this.rated || this.chess.history().length < 6) return;
     this.rated = true;
-    this.ratingChange = rating.update(levelElo(this.level, this.settings.gmElo), score);
+    this.ratingChange = rating.update(this.settings.human && ['novice', 'club'].includes(this.level) ? humanElo(this.settings.human) : levelElo(this.level, this.settings.gmElo), score);
   }
   resign() {
     this.over = t('simbaResigns');

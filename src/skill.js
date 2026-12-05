@@ -61,15 +61,20 @@ export const rating = {
 // The adaptive Simba (novice and club only) chooses the rating of the person Simba plays like (src/human.js):
 // 700 for the beginner level and 1200 for the club level, more when the player is stronger than the level or
 // winning easily, less when Simba is far ahead, so a lost game can turn round.
-export function tweakFor(level, playerR, simbaScore) {
+// (base: the rating chosen on the strength slider, when the player set one)
+export const HUMAN_MIN = 500, HUMAN_MAX = 1700;
+// what a human-model rating is worth in games, by the matches against Stockfish (700 scored like 810, 1200 like 1190)
+export const humanElo = r => Math.round(810 + (r - 700) * .76);
+export function tweakFor(level, playerR, simbaScore, base = null) {
   if (level !== 'novice' && level !== 'club') return null;
-  const gap = playerR - LEVEL_ELO[level];       // > 0: the player is stronger than the level
-  let r = (level === 'novice' ? 700 : 1200) + Math.max(-250, Math.min(400, gap * (gap < 0 ? 1 : .6)));
+  const centre = base || (level === 'novice' ? 700 : 1200);
+  const gap = playerR - (base ? humanElo(base) : LEVEL_ELO[level]);       // > 0: the player is stronger than the level
+  let r = centre + Math.max(-250, Math.min(400, gap * (gap < 0 ? 1 : .6)));
   if (typeof simbaScore === 'number') {
     if (simbaScore > 300) r -= 250;            // Simba far ahead: let the player back in
     else if (simbaScore < -300) r += 200;      // the player cruising: try harder
   }
-  const [lo, hi] = level === 'novice' ? [450, 1100] : [900, 1700];
+  const [lo, hi] = base ? [Math.max(450, base - 200), Math.min(1700, base + 300)] : level === 'novice' ? [450, 1100] : [900, 1700];
   return {human: Math.round(Math.max(lo, Math.min(hi, r)))};
 }
 
