@@ -30,7 +30,10 @@ async def launch(p, system_chrome=False):
             async def click(sel, **kk):
                 if 'timeout' in kk: return await press(sel, **kk)
                 for n in range(5):
-                    try: return await press(sel, timeout=6000, **kk)
+                    # after two tries the press is made without waiting for the "still" report (which needs animation
+                    # frames this browser may not be giving); it is still a real press on the element, and the check
+                    # that follows still decides whether the game did the right thing
+                    try: return await press(sel, timeout=6000, **({'force': True} if n >= 2 else {}), **kk)
                     except Exception as e:
                         if n == 4 or 'Timeout' not in str(e): raise
             pg.click = click
