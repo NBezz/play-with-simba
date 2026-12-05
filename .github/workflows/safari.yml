@@ -60,10 +60,10 @@ jobs:
       - name: Version 154
         run: python test/v154_e2e.py
         if: always()
-      # the offline check stops its own small server; one browser is enough for it
       - name: Version 155
         run: python test/v155_e2e.py
         if: always()
+      # the offline check stops its own small server; one browser is enough for it
       # the offline check stops its own small server; one browser is enough for it
       - name: Offline
         run: python test/offline_e2e.py
