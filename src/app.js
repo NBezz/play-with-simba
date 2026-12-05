@@ -789,6 +789,56 @@ function openReview(game) {
   announce(t('reviewBtn'));
 }
 
+// ---------- the player's own games from outside: a score sheet typed in, a PGN, or recent games from Lichess ----------
+// Russian score sheets write Кр Ф Л С К for the pieces; castling may be written with zeros
+const sheetToSan = text => text.replace(/Кр/g, 'K').replace(/Ф/g, 'Q').replace(/Л/g, 'R').replace(/С/g, 'B').replace(/К/g, 'N').replace(/[хХ×]/g, 'x').replace(/0-0-0/g, 'O-O-O').replace(/0-0/g, 'O-O').replace(/[—–]/g, '-');
+function parseGame(text) {
+  const src = sheetToSan(String(text || '').slice(0, 20000)).trim();
+  if (!src) return null;
+  const c = new Chess();
+  try { c.loadPgn(src); } catch {
+    // plain moves, with or without numbers
+    c.reset();
+    for (const tok of src.replace(/\{[^}]*\}/g, ' ').split(/\s+/)) { const m = tok.replace(/^\d+\.+/, '').replace(/[?!]+$/, ''); if (!m || /^(1-0|0-1|1\/2-1\/2|\*)$/.test(m)) continue; try { c.move(m); } catch { break; } }
+  }
+  if (c.history().length < 4) return null;
+  const res = /(1-0|0-1|1\/2-1\/2)\s*$/.exec(src)?.[1] || c.header?.().Result || '';
+  return {chess: c, result: res};
+}
+async function lichessGames(nick) {
+  const r = await fetch('https://lichess.org/api/games/user/' + encodeURIComponent(nick) + '?max=8&moves=true', {headers: {Accept: 'application/x-ndjson'}});
+  if (!r.ok) throw new Error(String(r.status));
+  return (await r.text()).split('\n').filter(Boolean).map(l => { try { return JSON.parse(l); } catch { return null; } })
+    .filter(g => g && g.variant === 'standard' && typeof g.moves === 'string' && g.moves.split(' ').length >= 8);
+}
+function ownGamesBox(play) {
+  const msg = h('p', {class: 'fine', role: 'status'});
+  const area = h('textarea', {rows: 5, dir: 'ltr', spellcheck: false, placeholder: '1. e4 e5 2. Nf3 Nc6 3. Bc4 …', 'aria-label': t('ownGamePaste')});
+  const side = h('select', {'aria-label': t('yourColour')}, h('option', {value: 'w', text: t('ownGameWhite')}), h('option', {value: 'b', text: t('ownGameBlack')}));
+  const open = (g, colour, label) => { const lost = colour === 'w' ? '0-1' : '1-0'; play.importGame(g.chess, colour, label, g.result === '1/2-1/2' ? 'd' : g.result === lost ? 'l' : g.result ? 'w' : ''); };
+  const nick = h('input', {type: 'text', maxlength: 30, dir: 'ltr', autocomplete: 'off', placeholder: 'lichess', 'aria-label': t('ownGameNick')});
+  try { nick.value = sessionStorage.getItem('simba-lichess') || ''; } catch {}
+  const list = h('ul', {class: 'own-games'});
+  const load = async () => {
+    const name = nick.value.trim(); if (!/^[A-Za-z0-9_-]{2,30}$/.test(name)) { msg.textContent = t('ownGameNickBad'); return; }
+    msg.textContent = t('loading'); list.replaceChildren();
+    let games; try { games = await lichessGames(name); } catch { msg.textContent = t('ownGameNet'); return; }
+    try { sessionStorage.setItem('simba-lichess', name); } catch {}
+    msg.textContent = games.length ? '' : t('ownGameNone');
+    list.replaceChildren(...games.map(g => {
+      const white = (g.players?.white?.user?.name || '').toLowerCase() === name.toLowerCase(), colour = white ? 'w' : 'b';
+      const res = !g.winner ? '1/2-1/2' : g.winner === 'white' ? '1-0' : '0-1', mine = !g.winner ? '½' : (g.winner === 'white') === white ? '1' : '0';
+      const when = g.createdAt ? longDate(new Date(g.createdAt).toISOString().slice(0, 10), false) : '';
+      return h('li', {}, h('button', {type: 'button', class: 'hw-item', onclick: () => { const p = parseGame(g.moves + ' ' + res); if (p) open(p, colour, 'Lichess · ' + when); }},
+        h('span', {class: 'hw-what'}, h('strong', {text: t(white ? 'ownGameWhite' : 'ownGameBlack') + ' · ' + (g.speed || '')}), h('small', {text: when + ' · ' + t('ownGameMoves', {n: Math.ceil(g.moves.split(' ').length / 2)})})),
+        h('span', {class: 'hw-count', text: mine})));
+    }));
+  };
+  return h('details', {class: 'own-box'}, h('summary', {text: t('ownGameTitle')}), h('p', {class: 'fine', text: t('ownGameLead')}),
+    area, h('div', {class: 'hw-share'}, side, h('button', {type: 'button', class: 'ctl strong', onclick: () => { const g = parseGame(area.value); if (!g) { msg.textContent = t('ownGameBad'); return; } open(g, side.value, t('ownGameLabel')); }}, ic('chart'), t('ownGameReview'))),
+    h('p', {class: 'fine own-sep', text: t('ownGameOr')}),
+    h('div', {class: 'group-add'}, nick, h('button', {type: 'button', class: 'ctl', onclick: load}, t('ownGameLoad'))), h('p', {class: 'fine', text: t('ownGamePrivacy')}), list, msg);
+}
 class PlayController {
   constructor() {
     loadEco(); // opening names and ideas, for the tag over the board and the review
@@ -861,7 +911,7 @@ class PlayController {
     });
     app.dataset.phase = 'setup'; delete app.dataset.level; board.setTension(null);
     head.replaceChildren(h('h2', {class: 'panel-title', text: t('modePlay')}));
-    panel.replaceChildren(form);
+    panel.replaceChildren(form, ownGamesBox(this));
     $('#board-controls').replaceChildren();
   }
   start(from = null) {
@@ -1083,6 +1133,15 @@ class PlayController {
     if (this.from || this.rated || this.chess.history().length < 6) return;
     this.rated = true;
     this.ratingChange = rating.update(this.settings.human && ['novice', 'club'].includes(this.level) ? humanElo(this.settings.human) : levelElo(this.level, this.settings.gmElo), score);
+  }
+  // a game played elsewhere (typed in, pasted or fetched) goes straight to the review, with everything the review gives
+  importGame(chess, colour, label, res) {
+    this.token++; bot.cancel(); this.clockStop(); this.clock = null;
+    this.chess = chess; this.colour = colour; this.level = this.settings.level; this.from = {label, imported: true};
+    this.over = label; this.rated = true; this.evalHist = [];
+    if (res) logStore.game(gameId(chess.history({verbose: true})), res, 'own');
+    hideHud(); board.setAlerts(null);
+    openReview(this);
   }
   // ----- the chess clock (minutes + seconds added per move); time starts after the player's first move -----
   clockStart() {

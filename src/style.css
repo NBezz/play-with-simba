@@ -1646,3 +1646,11 @@ html[data-holiday=hanukkah] #board-host .board{outline:2px solid rgba(255,211,10
 .coach-tools{display:flex;flex-wrap:wrap;gap:.5rem;margin:.5rem 0 0}
 .report-add{margin-top:.8rem}
 @media print{.group-sheet{color:#000;font:11pt/1.35 system-ui,sans-serif}.group-sheet h2{font-size:15pt;margin:0 0 4mm}.group-sheet table{width:100%;border-collapse:collapse;min-width:0}.group-sheet th,.group-sheet td{border:1px solid #777;padding:1.5mm 2mm;text-align:start;color:#000}.no-print{display:none!important}}
+/* v153: the player's own games from outside */
+.own-box{margin-top:1.2rem;padding:.8rem 1rem;border:1px dashed var(--glass-line);border-radius:14px}
+.own-box summary{cursor:pointer;font-weight:700;color:#8dffc0}
+.own-box textarea{width:100%;margin:.5rem 0;padding:.6rem .7rem;border-radius:10px;border:1px solid var(--glass-line);background:rgba(255,255,255,.08);color:inherit;font:14px/1.4 ui-monospace,Menlo,monospace}
+.own-box select{min-height:44px;border-radius:10px;padding:0 .6rem;background:rgba(255,255,255,.08);color:inherit;border:1px solid var(--glass-line);font:inherit}
+.own-box select option{color:#111}
+.own-games{list-style:none;margin:.5rem 0;padding:0;display:grid;gap:.4rem}
+.own-sep{margin-top:.9rem}
