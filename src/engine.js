@@ -4,6 +4,19 @@
 // through chess.js, so every move on the board is checked by the rules library.
 
 import {humanChoice, params as humanParams} from './human.js';
+import {HUMAN_OPENINGS} from './human-openings.js';
+
+// the first moves as people of this rating play them (src/human-openings.js), chosen as often as they are played
+function humanOpening(pos, fen, rating, random) {
+  const row = HUMAN_OPENINGS[rating < 1000 ? 'low' : 'mid'][fen.split(' ').slice(0, 4).join(' ')];
+  if (!row) return null;
+  const legal = new Set(pos.legalMoves().map(m => Position.uci(m)));
+  const opts = row.split(' ').map(x => x.split(':')).filter(([u]) => legal.has(u)).map(([u, n]) => [u, +n]);
+  const total = opts.reduce((a, [, n]) => a + n, 0);
+  let r = random() * total;
+  for (const [u, n] of opts) if ((r -= n) < 0) return u;
+  return opts.at(-1)?.[0] || null;
+}
 
 const P = 1, N = 2, B = 3, R = 4, Q = 5, K = 6, BLACK = 8;
 const VAL = [0, 100, 320, 330, 500, 900, 0];
@@ -853,7 +866,7 @@ export class Searcher {
     const moves = pos.legalMoves();
     if (!moves.length) return null;
     if (moves.length === 1 && level !== 'review') return {move: Position.uci(moves[0]), depth: 0, nodes: 0};
-    if (!this.noBook && (level === 'club' || level === 'expert' || level === 'master') ) { const b = bookMove(fen, random); if (b) return {move: b, depth: 0, nodes: 0, book: true, score: 0}; }
+    if (!this.noBook && ((level === 'club' && this.oldNoise) || level === 'expert' || level === 'master') ) { const b = bookMove(fen, random); if (b) return {move: b, depth: 0, nodes: 0, book: true, score: 0}; }
     let settings = {
       // the beginner and club levels play like people of about 700 and 1200 (src/human.js); noise is the old way,
       // kept for a won endgame against a bare king (below) and for matches against older versions (oldNoise)
@@ -866,6 +879,8 @@ export class Searcher {
     }[level] || {maxDepth: 3, time: 900, noise: 35};
     // the adaptive Simba (novice and club only) may soften or sharpen the level for this one move
     if (tweak && (level === 'novice' || level === 'club')) settings = {...settings, ...tweak};
+    // the opening as people of this rating play it
+    if (settings.human && !this.oldNoise && !this.noBook) { const u = humanOpening(pos, fen, settings.human, random); if (u) return {move: u, depth: 0, nodes: 0, book: true, score: 0, human: settings.human}; }
     // Finishing a won game: against a bare king even a weak Simba plays the mate out cleanly instead of wandering
     // (children otherwise get endless shuffles and a draw by repetition where they should see the mate).
     if (settings.noise) {

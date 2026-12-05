@@ -1587,3 +1587,8 @@ html[data-holiday=hanukkah] #board-host .board{outline:2px solid rgba(255,211,10
 .rv-moment.slip.punished b{color:#3dff9a}
 /* v152: a draw, the kings bow and gold rings pulse under them */
 .draw-ring{position:absolute;width:12.5%;height:12.5%;border-radius:50%;pointer-events:none;box-shadow:0 0 0 .5cqw rgba(255,210,122,.9),0 0 3cqw rgba(255,176,46,.65),inset 0 0 2cqw rgba(255,210,122,.45)}
+/* v152: repetition at growing intervals */
+.repeat-entry{margin:.7rem 0 .2rem;padding:.65rem .8rem;border-radius:12px;border:1px dashed rgba(61,224,255,.55);background:rgba(61,224,255,.07);display:grid;gap:.45rem}
+.repeat-entry p{margin:0}
+.repeat-entry small{color:var(--soft)}
+.repeat-entry .ctl{justify-self:start}

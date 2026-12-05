@@ -1391,6 +1391,39 @@ const ownStore = {
   all() { try { const a = JSON.parse(localStorage.getItem('simba-own') || '[]'); return Array.isArray(a) ? a.filter(x => x && typeof x.code === 'string') : []; } catch { return []; } },
   add(entry) { const a = [entry, ...this.all().filter(x => x.code !== entry.code)].slice(0, 24); try { localStorage.setItem('simba-own', JSON.stringify(a)); } catch {} return a; }
 };
+// repetition at growing intervals: a position solved with mistakes, with hints or by showing the answer comes
+// back the next day; solved cleanly when due, it comes back after 3, 7 and 21 days, then it counts as learned
+const REPEAT_DAYS = [1, 3, 7, 21];
+const addDays = (d, n) => { const x = atNoon(d); x.setUTCDate(x.getUTCDate() + n); return x.toISOString().slice(0, 10); };
+const repeatStore = {
+  all() { try { const a = JSON.parse(localStorage.getItem('simba-repeat') || '{}'); return a && typeof a === 'object' && !Array.isArray(a) ? a : {}; } catch { return {}; } },
+  save(a) { try { localStorage.setItem('simba-repeat', JSON.stringify(a)); } catch {} },
+  record(set, k, state) {
+    const a = this.all(), key = set.id + ':' + k, it = a[key], day = today();
+    if (state === 's') {
+      if (!it || it.due > day) return;
+      it.box = (it.box || 0) + 1;
+      if (it.box >= REPEAT_DAYS.length) delete a[key]; else it.due = addDays(day, REPEAT_DAYS[it.box]);
+    } else a[key] = {id: set.id, ...(set.custom ? {code: set.code} : {}), k, box: 0, due: addDays(day, 1)};
+    this.save(a);
+  },
+  due() { const day = today(); return Object.values(this.all()).filter(it => it && it.due <= day).sort((x, y) => x.due < y.due ? -1 : 1); }
+};
+// today's repetition as one set: each position keeps where it came from
+function repeatSet() {
+  const positions = [];
+  for (const it of repeatStore.due()) {
+    const set = it.code ? linkSet(it.code) : homeworkById(it.id), p = set?.positions[it.k];
+    if (!p || positions.length >= 12) continue;
+    positions.push([p[0], p[1], p[2], taskOf(set, p), {set, k: it.k}]);
+  }
+  return positions.length ? {id: 'repeat', custom: true, repeat: true, title: t('repeatTitle'), date: today(), task: positions[0][3], positions} : null;
+}
+const repeatEntry = () => {
+  const n = repeatStore.due().length;
+  return n ? h('div', {class: 'repeat-entry'}, h('p', {}, h('strong', {text: t('repeatToday', {n})}), ' ', h('small', {text: t('repeatWhy')})),
+    h('button', {type: 'button', class: 'ctl strong', onclick: () => setMode('hw', {puzzle: 'repeat'})}, ic('retry'), t('repeatGo'))) : '';
+};
 // a moment the review flagged, as a homework position: what the best move keeps decides the task
 function ownPositions(moments, fens, best, evals, forPlayer) {
   const out = [];
@@ -1429,7 +1462,7 @@ function hwEntry() {
   return h('section', {class: 'hw-entry'}, h('h3', {text: t('hwTitle')}),
     h('p', {}, t('hwLatest', {d: longDate(last.date, false), topic: hwTitle(last)})),
     h('p', {class: 'fine', text: t('hwStats', {d: longDate(HOMEWORK[0].date), sets: HOMEWORK.length, n: total}) + ' · ' + t('hwProgress', {s: done, n: total})}),
-    h('button', {type: 'button', class: 'ctl strong', onclick: () => setMode('hw')}, ic('book'), t('hwOpen')));
+    h('button', {type: 'button', class: 'ctl strong', onclick: () => setMode('hw')}, ic('book'), t('hwOpen')), repeatEntry());
 }
 // ---------- printing: the homework sheet (A4, with a QR code to the online set) and the diploma ----------
 function printOut(el) {
@@ -1556,11 +1589,12 @@ class HomeworkController {
     app.dataset.phase = 'puzzle';
     let set = null;
     if (typeof which === 'string' && which.startsWith('link:')) { set = linkSet(which.slice(5)); this.bad = !set; }
+    else if (which === 'repeat') set = repeatSet();
     else set = homeworkById(which);
     this.choose(set || HOMEWORK.at(-1), false);
   }
   destroy() { this.token = (this.token || 0) + 1; clearTimeout(this.timer); bot.cancel(); board.clearArrows(); board.clearMarks(); }
-  hash() { return this.set.custom ? '#hw=' + this.set.code : '#hw-' + this.set.id; }
+  hash() { return this.set.repeat ? '#hw-repeat' : this.set.custom ? '#hw=' + this.set.code : '#hw-' + this.set.id; }
   link() { return location.origin + location.pathname + this.hash(); }
   states() { return this.set.positions.map((_, k) => this.rec.r[k] || ''); }
   // a set opens at its first position not yet done
@@ -1580,7 +1614,7 @@ class HomeworkController {
     this.me = this.chess.turn();
     board.set({chess: this.chess, orientation: this.me, interactive: true, mover: this.me, last: null});
     head.replaceChildren(
-      h('p', {class: 'kicker', text: set.own ? t('ownKicker', {d: longDate(set.date)}) : set.date ? t('hwKicker', {d: longDate(set.date)}) : t('hwFromLink')}),
+      h('p', {class: 'kicker', text: set.repeat ? t('repeatKicker', {d: p[4].set.own ? t('ownCard') : hwTitle(p[4].set)}) : set.own ? t('ownKicker', {d: longDate(set.date)}) : set.date ? t('hwKicker', {d: longDate(set.date)}) : t('hwFromLink')}),
       h('h2', {class: 'question', text: hwTitle(set)}),
       h('p', {class: 'meta'}, h('strong', {text: set.own && this.task !== 'm1' ? t('ownTask') : t('task_' + this.task)}), ' · ', h('span', {class: 'side-chip ' + this.me, 'aria-hidden': 'true'}), t(this.me === 'w' ? 'sideW' : 'sideB'), ' · ',
         t('hwPos', {i: i + 1, n: set.positions.length}), p[1] ? ' · ' + t('hwNum', {id: p[1]}) : ''));
@@ -1642,7 +1676,7 @@ class HomeworkController {
     };
     const next = MILESTONES.find(x => s < x), earned = MILESTONES.filter(x => s >= x), text = month ? report(month) : '';
     const bar = h('i', {class: 'hw-mile-bar'}); bar.style.setProperty('--p', Math.min(1, s / MILESTONES.at(-1)));
-    return h('section', {class: 'hw-diary'}, h('h3', {text: t('hwDiary')}), h('p', {text: t('hwDiaryTotal', {s, c})}),
+    return h('section', {class: 'hw-diary'}, h('h3', {text: t('hwDiary')}), h('p', {text: t('hwDiaryTotal', {s, c})}), this.set.repeat ? '' : repeatEntry(),
       h('div', {class: 'hw-mile', 'aria-hidden': 'true'}, bar, ...MILESTONES.map(x => h('span', {class: 'hw-mile-step' + (s >= x ? ' on' : ''), style: `--at:${x / MILESTONES.at(-1)}`}, String(x)))),
       h('p', {class: 'fine', text: next ? t('hwDiaryNext', {n: next}) : t('hwDiaryAll')}),
       earned.length ? h('div', {class: 'hw-share'}, ...earned.map(x => h('button', {type: 'button', class: 'ctl', onclick: () => printOut(diploma(x))}, ic('medal'), t('hwDiploma', {n: x})))) : '',
@@ -1831,8 +1865,18 @@ class HomeworkController {
     if (!prev || rank[state] > rank[prev]) this.rec.r[k] = state;
     this.rec.tm = this.rec.tm || {};
     this.rec.tm[k] = Math.round((this.rec.tm[k] || 0) + Math.min(600, (Date.now() - this.t0) / 1000));
-    if (this.set.custom) this.rec.meta = {title: this.set.title || '', date: this.set.date || today(), n: this.set.positions.length};
-    hwStore.save(this.set.id, this.rec);
+    if (this.set.repeat) {
+      // a repetition counts for the position's own set and moves its next date; the session itself is not kept
+      const {set: from, k: fk} = this.p[4], rec = hwStore.get(from.id);
+      if (!rec.r[fk] || rank[state] > rank[rec.r[fk]]) rec.r[fk] = state;
+      if (from.custom) rec.meta = {title: from.title || '', date: from.date || today(), n: from.positions.length};
+      hwStore.save(from.id, rec);
+      repeatStore.record(from, fk, state);
+    } else {
+      if (this.set.custom) this.rec.meta = {title: this.set.title || '', date: this.set.date || today(), n: this.set.positions.length};
+      hwStore.save(this.set.id, this.rec);
+      repeatStore.record(this.set, k, state);
+    }
     const after = solvedCount().s, mile = MILESTONES.find(x => before < x && after >= x);
     if (revealed) sound.play('draw');
     else { sound.play('win'); catPop('sit'); if (!prev) respect.add(state === 's' ? 15 : 8); }

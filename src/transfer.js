@@ -3,7 +3,7 @@
 // sound settings stay as they are. Nothing in it names the pupil. Merging never loses anything: the better
 // result of the two devices wins, position by position.
 
-export const SYNC_KEYS = ['simba-hw', 'simba-openings', 'simba-themes', 'simba-respect', 'simba-rating', 'simba-mates', 'simba-daily', 'simba-badges', 'simba-own'];
+export const SYNC_KEYS = ['simba-hw', 'simba-openings', 'simba-themes', 'simba-respect', 'simba-rating', 'simba-mates', 'simba-daily', 'simba-badges', 'simba-own', 'simba-repeat'];
 const MAX_CODE = 60000;
 const obj = x => (x && typeof x === 'object' && !Array.isArray(x) ? x : null);
 const arr = x => (Array.isArray(x) ? x.filter(v => typeof v === 'string' && v.length < 200) : null);
@@ -48,6 +48,15 @@ export function merge(a = {}, b = {}) {
   for (const x of [...(Array.isArray(a['simba-own']) ? a['simba-own'] : []), ...(Array.isArray(b['simba-own']) ? b['simba-own'] : [])])
     if (x && typeof x.code === 'string' && /^[A-Za-z0-9_-]{8,3000}$/.test(x.code) && !own.has(x.code)) own.set(x.code, {code: x.code, date: String(x.date || '').slice(0, 10), n: num(x.n)});
   d['simba-own'] = [...own.values()].sort((x, y) => y.date.localeCompare(x.date)).slice(0, 6);
+  // repetition: for a position on both devices, the one that needs it sooner
+  const rep = {};
+  for (const src of [obj(a['simba-repeat']) || {}, obj(b['simba-repeat']) || {}])
+    for (const [k, v] of Object.entries(src)) {
+      if (!/^[\w-]{1,40}:\d{1,3}$/.test(k) || !v || typeof v !== 'object' || !/^\d{4}-\d\d-\d\d$/.test(v.due)) continue;
+      const it = {id: String(v.id).slice(0, 40), k: num(v.k), box: Math.min(3, num(v.box)), due: v.due, ...(typeof v.code === 'string' && /^[A-Za-z0-9_-]{8,3000}$/.test(v.code) ? {code: v.code} : {})};
+      if (!rep[k] || it.due < rep[k].due) rep[k] = it;
+    }
+  d['simba-repeat'] = rep;
   const themes = {};
   for (const src of [obj(a['simba-themes']) || {}, obj(b['simba-themes']) || {}])
     for (const [k, v] of Object.entries(src)) if (/^\w{1,40}$/.test(k)) themes[k] = union(themes[k], v);

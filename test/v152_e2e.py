@@ -51,8 +51,8 @@ async def main():
         await pg.goto(BASE + '/ru-play-with-simba#play'); await pg.wait_for_timeout(500)
         check('Thoughts setting on by default', await pg.is_checked('input[name=thoughts]'))
         await pg.click('label.choice:has(input[value=w])'); await pg.click('label.choice:has(input[value=club])'); await pg.click('text=Начать партию'); await pg.wait_for_timeout(1000)
-        await pg.evaluate("window.__simba.controller.testPosition('r1bqkb1r/pppp1ppp/2n2n2/4p3/2B1P3/5N2/PPPP1PPP/RNBQK2R w KQkq - 4 4','w')"); await pg.wait_for_timeout(500)
-        await pg.click('#board-host .square[data-square="b1"]'); await pg.click('#board-host .square[data-square="c3"]')
+        await pg.evaluate("window.__simba.controller.testPosition('r3k2r/1pp2ppp/p1n1bn2/4p3/2B1P1q1/2NP1N2/PPP2PPP/R2QK2R w KQkq - 2 11','w')"); await pg.wait_for_timeout(500)
+        await pg.click('#board-host .square[data-square="h2"]'); await pg.click('#board-host .square[data-square="h3"]')
         seen = 0
         for _ in range(40):
             seen = max(seen, await pg.evaluate("document.querySelectorAll('.arrow-layer g.faint').length"))
@@ -66,10 +66,32 @@ async def main():
         # a draw: stalemate by the player's own move, the kings bow and ½ stamps the board
         await pg.evaluate("window.__simba.controller.testPosition('k7/8/1Q6/8/8/8/8/7K w - - 0 1','w')"); await pg.wait_for_timeout(500)
         await pg.click('#board-host .square[data-square="h1"]'); await pg.click('#board-host .square[data-square="g1"]')
-        await pg.wait_for_timeout(900)
+        try: await pg.wait_for_function("() => [...document.querySelectorAll('.stamp')].some(s => s.textContent === '½')", timeout=4000)
+        except Exception: pass
         fx = await pg.evaluate("({rings: document.querySelectorAll('.draw-ring').length, stamp: [...document.querySelectorAll('.stamp')].map(s => s.textContent).join(',')})")
         check('Stalemate: gold rings under both kings and the ½ stamp', fx['rings'] == 2 and '½' in fx['stamp'], fx)
         await pg.screenshot(path='shots/v152-draw.png')
+        # repetition: a position due today comes back; solved cleanly, it moves to three days later
+        day = await pg.evaluate("new Intl.DateTimeFormat('en-CA', {timeZone: 'Asia/Jerusalem'}).format(new Date())")
+        await pg.evaluate("d => { localStorage.setItem('simba-repeat', JSON.stringify({'2026-10-27:0': {id: '2026-10-27', k: 0, box: 0, due: d}})); }", day)
+        await pg.goto(BASE + '/ru-play-with-simba#hw-2026-10-27'); await pg.reload(); await pg.wait_for_timeout(1200)
+        d = await pg.inner_text('.hw-diary')
+        check('Diary says what to repeat today', 'Сегодня повторить: 1' in d, d[:200])
+        await pg.click('.hw-diary .repeat-entry button'); await pg.wait_for_timeout(1200)
+        k = await pg.inner_text('.question')
+        check('Repetition opens with its own heading', 'повторение' in k.lower(), k)
+        mv = await pg.evaluate("(() => { const c = window.__simba.controller; const x = new (c.chess.constructor)(c.chess.fen()); const m = x.move(c.p[2]); return [m.from, m.to]; })()")
+        await pg.click(f'#board-host .square[data-square="{mv[0]}"]'); await pg.click(f'#board-host .square[data-square="{mv[1]}"]')
+        await pg.wait_for_function("() => window.__simba.controller.done === true", timeout=20000)
+        rep = await pg.evaluate("JSON.parse(localStorage.getItem('simba-repeat'))['2026-10-27:0']")
+        hw = await pg.evaluate("JSON.parse(localStorage.getItem('simba-hw'))['2026-10-27'].r['0']")
+        check('Solved cleanly: next time in three days, counted in its own set', rep and rep['box'] == 1 and rep['due'] > day and hw == 's', [rep, hw])
+        # a position whose answer was shown comes back tomorrow
+        await pg.goto(BASE + '/ru-play-with-simba#hw-2026-10-29'); await pg.reload(); await pg.wait_for_timeout(1200)
+        await pg.click('button:has-text("Показать решение")')
+        await pg.wait_for_function("() => window.__simba.controller.done === true", timeout=20000)
+        rep = await pg.evaluate("Object.values(JSON.parse(localStorage.getItem('simba-repeat'))).filter(x => x.id === '2026-10-29')")
+        check('A shown answer comes back tomorrow', len(rep) == 1 and rep[0]['box'] == 0 and rep[0]['due'] > day, rep)
         # the threat map is off when unticked
         await pg.goto(BASE + '/ru-play-with-simba#play'); await pg.wait_for_timeout(500)
         await pg.uncheck('input[name=threats]'); await pg.click('text=Начать партию'); await pg.wait_for_timeout(1000)
