@@ -36,3 +36,10 @@ Options: `{}` {mobMg:1.35,mobEg:3,pair:1.35,doubled:2.05,isolated:2,passMg:1.25,
 
 Verdict: **weaker**
 
+## 2026-12-05 00:12 UTC · Puzzle benchmark (net from run 47446666186)
+
+Run: https://github.com/NBezz/play-with-simba/actions/runs/47449550739 · commit 72003a0
+
+- Hand-written evaluation: 875 of 1000 (87.5%) — 600–1200 100%, 1200–1600 99%, 1600–2000 95%, 2000–2400 87%, 2400–3200 57%
+- Neural evaluation: 858 of 1000 (85.8%) — 600–1200 100%, 1200–1600 100%, 1600–2000 95%, 2000–2400 82%, 2400–3200 54%
+
