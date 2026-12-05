@@ -51,7 +51,7 @@ ${LANGS.map(l => `<link rel="alternate" hreflang="${l}" href="${url(l)}">`).join
   </nav>
 </header>
 <main id="simba-app" data-mode="home">
-  <script>/* open straight into a deep-linked mode, without showing the start screen first */ if (/^#(play|position-\\d)$/.test(location.hash)) document.getElementById('simba-app').dataset.mode = location.hash === '#play' ? 'play' : 'puzzle';</script>
+  <script>/* open straight into a deep-linked mode, without showing the start screen first */ if (/^#(play|position-\\d)$/.test(location.hash)) document.getElementById('simba-app').dataset.mode = location.hash === '#play' ? 'play' : 'puzzle'; else if (/^#(hw|coach)/.test(location.hash)) document.getElementById('simba-app').dataset.mode = 'hw';</script>
   <section class="hero" aria-labelledby="title">
     <span class="hero-stars" aria-hidden="true"></span>
     <div class="hero-text">
@@ -63,6 +63,7 @@ ${LANGS.map(l => `<link rel="alternate" hreflang="${l}" href="${url(l)}">`).join
         <button type="button" class="start daily" data-start="daily"><span class="start-icon" aria-hidden="true"><svg viewBox="0 0 1000 1000"><use href="#pc-wp"/></svg></span><span><strong>${t('modeDaily')}</strong><small>${t('modeDailySub')}</small></span></button>
         <button type="button" class="start puzzle" data-start="puzzle"><span class="start-icon" aria-hidden="true"><svg viewBox="0 0 1000 1000"><use href="#pc-bq"/></svg></span><span><strong>${t('modePuzzle')}</strong><small>${t('modePuzzleSub')}</small></span></button>
         <button type="button" class="start games" data-start="games"><span class="start-icon" aria-hidden="true"><svg viewBox="0 0 1000 1000"><use href="#pc-wr"/></svg></span><span><strong>${t('modeGames')}</strong><small>${t('modeGamesSub')}</small></span></button>
+        <button type="button" class="start hw" data-start="hw"><span class="start-icon" aria-hidden="true"><svg viewBox="0 0 1000 1000"><use href="#pc-wk"/></svg></span><span><strong>${t('modeHw')}</strong><small>${t('modeHwSub')}</small></span></button>
       </div>
     </div>
     <div class="hero-side">

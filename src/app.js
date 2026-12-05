@@ -48,7 +48,8 @@ const COVERS = [cover1, cover2, cover3];
 import thShock from './art/thumb-shock.webp?url';
 // a small portrait of Simba for each level: from sleepy novice to grandmaster
 const THUMB = {novice: thNovice, club: thClub, expert: thExpert, master: thMaster, gm: thGm};
-import {Board, miniBoard} from './board.js';
+import {Board, miniBoard, pieceLabel} from './board.js';
+import {HOMEWORK, TOPICS, TASKS, COACH, taskOf, homeworkById, encodeSet, decodeSet, fullFen} from './homework.js';
 import {icon} from './icons.js';
 import {installPieces, pieceSVG, geoMini} from './pieces.js';
 import {sound} from './sound.js';
@@ -212,7 +213,7 @@ function setModeNow(mode, {push = true, puzzle, game} = {}) {
   app.dataset.mode = mode;
   $('#next-steps').hidden = true;
   hideHud(); clearResult();
-  for (const b of document.querySelectorAll('[data-mode-tab]')) b.setAttribute('aria-current', b.dataset.modeTab === (mode === 'mate' ? 'daily' : mode) ? 'page' : 'false');
+  for (const b of document.querySelectorAll('[data-mode-tab]')) b.setAttribute('aria-current', b.dataset.modeTab === (['mate', 'hw', 'coach'].includes(mode) ? 'daily' : mode) ? 'page' : 'false');
   if (mode === 'home') {
     panel.replaceChildren(); head.replaceChildren();
     if (push) history.pushState(null, '', location.pathname + location.search);
@@ -223,7 +224,9 @@ function setModeNow(mode, {push = true, puzzle, game} = {}) {
   if (mode === 'games') controller = new GamesController(game);
   if (mode === 'daily') controller = new DailyController();
   if (mode === 'mate') controller = new MateController(puzzle);
-  const hash = mode === 'play' ? '#play' : mode === 'daily' ? '#daily' : mode === 'mate' ? '#mate-' + (puzzle || 'q') : mode === 'games' ? (game ? '#game-' + game.id + (game.ply ? '-' + game.ply : '') : '#games') : '#position-' + ((puzzle ?? 0) + 1);
+  if (mode === 'hw') controller = new HomeworkController(puzzle);
+  if (mode === 'coach') controller = new CoachController();
+  const hash = mode === 'hw' ? controller.hash() : mode === 'coach' ? '#coach' : mode === 'play' ? '#play' : mode === 'daily' ? '#daily' : mode === 'mate' ? '#mate-' + (puzzle || 'q') : mode === 'games' ? (game ? '#game-' + game.id + (game.ply ? '-' + game.ply : '') : '#games') : '#position-' + ((puzzle ?? 0) + 1);
   if (push && location.hash !== hash) history.pushState(null, '', hash);
   if (push) $('.mode-tabs').scrollIntoView({block: 'start', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth'});
 }
@@ -233,6 +236,11 @@ function fromHash() {
   if (m && PUZZLES[+m[1] - 1]) return setMode('puzzle', {push: false, puzzle: +m[1] - 1});
   if (location.hash === '#play') return setMode('play', {push: false});
   if (location.hash === '#daily') return setMode('daily', {push: false});
+  const hw = /^#hw(?:-([0-9a-z-]+))?$/.exec(location.hash);
+  if (hw) return setMode('hw', {push: false, puzzle: hw[1] || null});
+  const hl = /^#hw=([A-Za-z0-9_-]+)$/.exec(location.hash);
+  if (hl) return setMode('hw', {push: false, puzzle: 'link:' + hl[1]});
+  if (location.hash === '#coach') return setMode('coach', {push: false});
   const mt = /^#mate-(q|r|rr|bb)$/.exec(location.hash);
   if (mt) return setMode('mate', {push: false, puzzle: mt[1]});
   const g = /^#game-([A-Za-z0-9]+)(?:-(\d+))?$/.exec(location.hash);
@@ -1308,6 +1316,389 @@ class MateController {
   }
 }
 
+// ---------- coach's homework: the coach's sets by date, solved here, the result sent back to the coach ----------
+const hwStore = {
+  all() { try { return JSON.parse(localStorage.getItem('simba-hw') || '{}'); } catch { return {}; } },
+  get(id) { const r = this.all()[id]; return r && r.r ? r : {r: {}, tm: {}}; },
+  save(id, rec) { const a = this.all(); a[id] = rec; try { localStorage.setItem('simba-hw', JSON.stringify(a)); } catch {} },
+  reset(id) { const a = this.all(); delete a[id]; try { localStorage.setItem('simba-hw', JSON.stringify(a)); } catch {} }
+};
+const atNoon = d => new Date(d + 'T12:00:00Z');
+const longDate = (d, year = true) => d ? new Intl.DateTimeFormat(lang, {day: 'numeric', month: 'long', ...(year ? {year: 'numeric'} : {}), timeZone: 'UTC'}).format(atNoon(d)) : '';
+const hwTitle = set => set.custom ? (set.title || t('hwFromLink')) : (set.ch ? set.ch + '. ' : '') + pick(TOPICS[set.topic], lang);
+const clock = s => { s = Math.round(s); return Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0'); };
+const legalFen = fen => { try { const c = new Chess(fullFen(fen)); return !new Chess(fullFen(fen.replace(/ ([wb])$/, (_, x) => x === 'w' ? ' b' : ' w'))).inCheck() && !c.isGameOver() ? c : null; } catch { return null; } };
+// a set carried in the coach's link, in the same shape as a built-in one
+function linkSet(code) {
+  const d = decodeSet(code);
+  if (!d) return null;
+  const positions = d.positions.filter(([fen]) => legalFen(fen)).map(([fen, task]) => [fen, 0, null, task]);
+  if (!positions.length) return null;
+  let x = 0; for (const ch of code) x = (x * 31 + ch.charCodeAt(0)) | 0;
+  return {id: 'link-' + (x >>> 0).toString(36), custom: true, code, title: d.title, date: d.date, task: positions[0][3], positions};
+}
+async function copyText(text, btn) {
+  try { await navigator.clipboard.writeText(text); }
+  catch { const ta = h('textarea', {class: 'sr-only'}); ta.value = text; document.body.append(ta); ta.select(); try { document.execCommand('copy'); } catch {} ta.remove(); }
+  if (btn) { const kids = [...btn.childNodes]; btn.replaceChildren(t('hwCopied')); setTimeout(() => btn.replaceChildren(...kids), 1600); }
+}
+const waLink = text => 'https://wa.me/?text=' + encodeURIComponent(text);
+// what a move must keep for the pupil, in centipawns by Simba's count, after the first move and after the second
+const HW_KEEP = {w: 150, a: 60, d: -80};
+function hwEntry() {
+  const last = HOMEWORK.at(-1), all = hwStore.all();
+  const done = HOMEWORK.reduce((a, s) => a + Object.keys(all[s.id]?.r || {}).length, 0), total = HOMEWORK.reduce((a, s) => a + s.positions.length, 0);
+  return h('section', {class: 'hw-entry'}, h('h3', {text: t('hwTitle')}),
+    h('p', {}, t('hwLatest', {d: longDate(last.date, false), topic: hwTitle(last)})),
+    h('p', {class: 'fine', text: t('hwStats', {d: longDate(HOMEWORK[0].date), sets: HOMEWORK.length, n: total}) + ' · ' + t('hwProgress', {s: done, n: total})}),
+    h('button', {type: 'button', class: 'ctl strong', onclick: () => setMode('hw')}, ic('book'), t('hwOpen')));
+}
+class HomeworkController {
+  constructor(which) {
+    app.dataset.phase = 'puzzle';
+    let set = null;
+    if (typeof which === 'string' && which.startsWith('link:')) { set = linkSet(which.slice(5)); this.bad = !set; }
+    else set = homeworkById(which);
+    this.choose(set || HOMEWORK.at(-1), false);
+  }
+  destroy() { this.token = (this.token || 0) + 1; clearTimeout(this.timer); bot.cancel(); board.clearArrows(); board.clearMarks(); }
+  hash() { return this.set.custom ? '#hw=' + this.set.code : '#hw-' + this.set.id; }
+  link() { return location.origin + location.pathname + this.hash(); }
+  states() { return this.set.positions.map((_, k) => this.rec.r[k] || ''); }
+  // a set opens at its first position not yet done
+  choose(set, address = true) {
+    this.set = set; this.rec = hwStore.get(set.id);
+    const first = this.states().findIndex(x => !x);
+    this.open(first < 0 ? 0 : first, address);
+    if (address) $('#board-host').scrollIntoView({block: 'nearest', behavior: 'smooth'});
+  }
+  open(i, address = true) {
+    this.destroy();
+    const set = this.set, p = set.positions[i];
+    this.i = i; this.p = p; this.task = taskOf(set, p);
+    this.mistakes = 0; this.hints = 0; this.done = false; this.phase = 1; this.busy = false; this.t0 = Date.now();
+    if (address && location.hash !== this.hash()) history.replaceState(null, '', this.hash());
+    this.chess = new Chess(fullFen(p[0]));
+    this.me = this.chess.turn();
+    board.set({chess: this.chess, orientation: this.me, interactive: true, mover: this.me, last: null});
+    head.replaceChildren(
+      h('p', {class: 'kicker', text: set.date ? t('hwKicker', {d: longDate(set.date)}) : t('hwFromLink')}),
+      h('h2', {class: 'question', text: hwTitle(set) + ' — ' + t('task_' + this.task)}),
+      h('p', {class: 'meta'}, h('span', {class: 'side-chip ' + this.me, 'aria-hidden': 'true'}), t(this.me === 'w' ? 'sideW' : 'sideB'), ' · ',
+        t('hwPos', {i: i + 1, n: set.positions.length}), p[1] ? ' · ' + t('hwNum', {id: p[1]}) : ''));
+    const tip = this.task === 'm1' ? 'hwTip_m1' : /Fork/.test(set.topic || '') ? 'hwTip_fork' : null;
+    this.feedback = h('div', {class: 'feedback', role: 'status'}, this.bad ? h('p', {class: 'wrong', text: t('hwBadLink')}) : '', tip ? h('p', {class: 'theme-what', text: t(tip)}) : '');
+    this.actions = h('div', {class: 'puzzle-actions'});
+    const wide = matchMedia('(min-width: 900px)').matches;
+    panel.replaceChildren(wide ? this.feedback : '', this.setCard(), this.archive());
+    $('#board-controls').replaceChildren(...[this.actions, wide ? null : this.feedback].filter(Boolean));
+    this.renderActions();
+  }
+  setCard() {
+    const set = this.set, n = set.positions.length, st = this.states();
+    const solved = st.filter(x => x === 's' || x === 'm').length;
+    const box = h('section', {class: 'hw-set'}, h('h3', {text: hwTitle(set)}),
+      h('p', {class: 'fine', text: [longDate(set.date), set.range ? t('hwRange', {r: set.range}) : '', set.custom ? '' : t('task_' + set.task)].filter(Boolean).join(' · ')}),
+      h('div', {class: 'hw-dots'}, ...set.positions.map((q, k) => h('button', {type: 'button', class: 'hw-dot ' + (st[k] || 'open') + (k === this.i ? ' current' : ''),
+        'aria-label': t('hwPos', {i: k + 1, n}) + (q[1] ? ' · ' + t('hwNum', {id: q[1]}) : ''), 'aria-current': k === this.i ? 'step' : 'false', onclick: () => this.open(k)}, String(k + 1)))),
+      h('p', {class: 'fine', text: t('hwProgress', {s: solved, n})}));
+    if (st.every(Boolean)) box.append(this.summary());
+    return box;
+  }
+  report() {
+    const set = this.set, st = this.states(), time = Object.values(this.rec.tm || {}).reduce((a, b) => a + b, 0);
+    const v = {d: longDate(set.date) || '—', title: hwTitle(set), s: st.filter(x => x === 's' || x === 'm').length, n: st.length, c: st.filter(x => x === 's').length, time: clock(time)};
+    return {v, text: '♟ ' + t('pageTitle') + '\n' + t('hwReport', v) + '\n' + this.link()};
+  }
+  summary() {
+    const {v, text} = this.report();
+    return h('div', {class: 'hw-summary'}, h('p', {class: 'right', text: t('hwDone', v)}),
+      h('div', {class: 'hw-share'},
+        h('a', {class: 'ctl strong', href: waLink(text), target: '_blank', rel: 'noopener'}, ic('external'), t('hwSend')),
+        h('button', {type: 'button', class: 'ctl', onclick: e => copyText(text, e.currentTarget)}, t('hwCopy')),
+        h('button', {type: 'button', class: 'ctl', onclick: () => { hwStore.reset(this.set.id); this.choose(this.set); }}, ic('retry'), t('hwAgain'))),
+      h('p', {class: 'fine', text: t('hwSendNote')}));
+  }
+  archive() {
+    const all = hwStore.all(), total = HOMEWORK.reduce((a, s) => a + s.positions.length, 0);
+    const item = (s, isNew) => {
+      const n = s.positions.length, done = Object.keys(all[s.id]?.r || {}).length;
+      return h('li', {}, h('button', {type: 'button', class: 'hw-item' + (s.id === this.set.id ? ' current' : ''), 'aria-current': s.id === this.set.id ? 'true' : 'false', onclick: () => this.choose(s)},
+        h('span', {class: 'hw-date'}, h('b', {text: new Intl.DateTimeFormat(lang, {day: 'numeric', timeZone: 'UTC'}).format(atNoon(s.date))}),
+          h('small', {text: new Intl.DateTimeFormat(lang, {month: 'short', timeZone: 'UTC'}).format(atNoon(s.date))})),
+        h('span', {class: 'hw-what'}, h('strong', {text: hwTitle(s)}), h('small', {text: t('hwRange', {r: s.range}) + ' · ' + t('task_' + s.task)})),
+        isNew ? h('em', {class: 'hw-new', text: t('hwNew')}) : '',
+        h('span', {class: 'hw-count', text: done + '/' + n}),
+        h('i', {class: 'theme-bar', style: `--p:${done / n}`})));
+    };
+    return h('section', {class: 'hw-archive'}, h('h3', {text: t('hwTitle')}), h('p', {class: 'fine', text: t('hwLead')}),
+      h('p', {class: 'hw-stats', text: t('hwStats', {d: longDate(HOMEWORK[0].date), sets: HOMEWORK.length, n: total})}),
+      h('details', {class: 'hw-coach', open: this.coachOpen || false, ontoggle: e => { this.coachOpen = e.target.open; }}, h('summary', {text: pick(COACH.title, lang)}),
+        ...COACH.paras.map(x => h('p', {text: pick(x, lang)})), h('p', {class: 'fine', text: pick(COACH.sources, lang)}),
+        h('p', {class: 'hw-coach-links'}, h('a', {href: 'https://tsamerethashivyon.com/' + prefix(lang) + COACH.page, target: '_blank', rel: 'noopener'}, t('hwCoachPage')),
+          h('a', {href: COACH.fide, target: '_blank', rel: 'noopener'}, 'FIDE'))),
+      this.set.custom ? h('ol', {class: 'hw-list'}, h('li', {}, h('button', {type: 'button', class: 'hw-item current', 'aria-current': 'true'},
+        h('span', {class: 'hw-what'}, h('strong', {text: hwTitle(this.set)}), h('small', {text: t('hwFromLink')}))))) : '',
+      h('ol', {class: 'hw-list', 'aria-label': t('hwArchive')}, ...[...HOMEWORK].reverse().map((s, k) => item(s, k === 0))),
+      h('p', {class: 'fine', text: t('hwPrivacy')}),
+      h('button', {type: 'button', class: 'text-link', onclick: () => setMode('coach')}, t('hwForCoach')));
+  }
+  next() {
+    const st = this.states(), n = st.length;
+    for (let k = 1; k <= n; k++) { const j = (this.i + k) % n; if (!st[j]) return j; }
+    return this.i + 1 < n ? this.i + 1 : null;
+  }
+  renderActions() {
+    const nx = this.done ? this.next() : null, allDone = this.states().every(Boolean);
+    this.actions.replaceChildren(...[
+      !this.done ? h('button', {type: 'button', class: 'ctl', onclick: () => this.hint()}, ic('hint'), t('hint')) : null,
+      !this.done ? h('button', {type: 'button', class: 'ctl', onclick: () => this.reveal()}, ic('reveal'), t('showSolution')) : null,
+      this.done ? h('button', {type: 'button', class: 'ctl', onclick: () => this.open(this.i)}, ic('retry'), t('hwRetry')) : null,
+      this.done && allDone ? h('a', {class: 'ctl' + (nx === null ? ' strong' : ''), href: waLink(this.report().text), target: '_blank', rel: 'noopener'}, ic('external'), t('hwSend')) : null,
+      this.done && nx !== null ? h('button', {type: 'button', class: 'ctl strong', onclick: () => this.open(nx)}, t('hwNext'), ic('next')) : null].filter(Boolean));
+  }
+  // the coach's solution for the first move; otherwise the mate, or Simba's best
+  async best() {
+    if (this.phase === 1 && this.p[2]) return this.p[2];
+    if (this.task === 'm1') {
+      const m = this.chess.moves({verbose: true}).find(x => { this.chess.move(x); const k = this.chess.isCheckmate(); this.chess.undo(); return k; });
+      if (m) return m.san;
+    }
+    try { const r = await bot.ask(this.chess.fen(), 'hint', []); return r?.move ? uciMove(r.move) : null; } catch { return null; }
+  }
+  async hint() {
+    if (this.done || this.busy) return;
+    if (!this.hints) catPop('idea');
+    this.hints++;
+    this.busy = true;
+    const token = this.token, mv = await this.best();
+    if (controller !== this || token !== this.token) return;
+    this.busy = false;
+    if (!mv) return;
+    const m = new Chess(this.chess.fen()).move(mv);
+    board.mark(m.from, 'hint');
+    if (this.hints >= 2) board.arrow(m.from, m.to);
+  }
+  async reveal() {
+    if (this.done || this.busy) return;
+    this.busy = true;
+    const token = this.token, live = () => controller === this && token === this.token;
+    board.clearMarks(); board.clearArrows();
+    const play = async mv => { const m = this.chess.move(mv); board.arrow(m.from, m.to); await board.set({last: {from: m.from, to: m.to}, interactive: false}); await pause(750); };
+    let mv = await this.best();
+    if (!live() || !mv) { if (live()) this.busy = false; return; }
+    await play(mv);
+    if (this.task !== 'm1' && this.phase === 1 && !this.chess.isGameOver()) {
+      let r; try { r = await bot.ask(this.chess.fen(), 'hint', []); } catch { return; }
+      if (!live()) return;
+      this.phase = 2;
+      await play(uciMove(r.move));
+      if (!this.chess.isGameOver()) { mv = await this.best(); if (!live()) return; if (mv) await play(mv); }
+    }
+    if (live()) this.finish(true);
+  }
+  async onMove({from, to, promotion}) {
+    if (this.done || this.busy) return;
+    let m; try { m = this.chess.move({from, to, promotion: promotion || 'q'}); } catch { return; }
+    board.clearArrows(); board.clearMarks();
+    this.busy = true;
+    const token = this.token, live = () => controller === this && token === this.token;
+    await board.set({last: {from, to}, interactive: false});
+    if (this.chess.isCheckmate()) return this.finish(false);
+    if (this.task === 'm1') return this.wrong(t('hwNotMate'));
+    // the coach's move, or one Simba counts as just as good for the task
+    let ok = this.phase === 1 && this.p[2] === m.san;
+    if (!ok) {
+      if (this.chess.isGameOver()) ok = this.task === 'd' && this.chess.isDraw();
+      else {
+        this.feedback.replaceChildren(h('p', {class: 'hint-text', text: t('hwChecking')}));
+        let r; try { r = await bot.ask(this.chess.fen(), 'hint', []); } catch { return; }
+        if (!live()) return;
+        ok = -r.score >= HW_KEEP[this.task];
+      }
+    }
+    if (!ok) return this.wrong(t('hwWeak'));
+    if (this.phase === 2 || this.chess.isGameOver()) return this.finish(false);
+    // Simba answers; then the pupil takes what the move won
+    this.phase = 2;
+    sound.play('move');
+    this.feedback.replaceChildren(h('p', {class: 'right', text: t('hwGood')}));
+    let r; try { r = await bot.ask(this.chess.fen(), 'hint', []); } catch { return; }
+    if (!live()) return;
+    await pause(350);
+    const reply = this.chess.move(uciMove(r.move));
+    await board.set({last: {from: reply.from, to: reply.to}, interactive: true});
+    this.busy = false;
+    if (this.chess.isGameOver()) this.finish(false);
+  }
+  wrong(msg) {
+    this.mistakes++;
+    sound.play('wrong');
+    this.feedback.replaceChildren(h('p', {class: 'wrong', text: msg}));
+    const token = this.token;
+    this.timer = setTimeout(() => {
+      if (controller !== this || token !== this.token) return;
+      this.chess.undo();
+      const last = this.chess.history({verbose: true}).at(-1);
+      board.set({last: last ? {from: last.from, to: last.to} : null, interactive: true});
+      this.busy = false;
+    }, 1100);
+  }
+  finish(revealed) {
+    this.done = true; this.busy = false;
+    board.set({interactive: false}); board.clearMarks();
+    const k = this.i, prev = this.rec.r[k], wasDone = this.states().every(Boolean);
+    const state = revealed ? 'r' : this.mistakes || this.hints ? 'm' : 's';
+    // a later try never makes an earlier result worse
+    const rank = {s: 3, m: 2, r: 1};
+    if (!prev || rank[state] > rank[prev]) this.rec.r[k] = state;
+    this.rec.tm = this.rec.tm || {};
+    this.rec.tm[k] = Math.round((this.rec.tm[k] || 0) + Math.min(600, (Date.now() - this.t0) / 1000));
+    hwStore.save(this.set.id, this.rec);
+    if (revealed) sound.play('draw');
+    else { sound.play('win'); catPop('sit'); if (!prev) respect.add(state === 's' ? 15 : 8); }
+    this.feedback.replaceChildren(h('p', {class: revealed ? 'hint-text' : 'right', text: revealed ? t('hwSeen') : this.chess.isCheckmate() ? t('hwMate') : t('hwSolved')}));
+    panel.querySelector('.hw-set')?.replaceWith(this.setCard());
+    panel.querySelector('.hw-archive')?.replaceWith(this.archive());
+    const st = this.states();
+    if (!wasDone && st.every(Boolean)) {
+      banner(t('hwSolved'), t('hwProgress', {s: st.filter(x => x === 's' || x === 'm').length, n: st.length}), 'passed');
+      if (!matchMedia('(min-width: 900px)').matches) this.feedback.append(this.summary());
+    }
+    this.renderActions();
+  }
+}
+
+// the coach's editor: set up positions, check them with Simba, and make one link with the whole set
+const coachDraft = {
+  get() { try { return JSON.parse(localStorage.getItem('simba-coach') || '{}'); } catch { return {}; } },
+  save(d) { try { localStorage.setItem('simba-coach', JSON.stringify(d)); } catch {} }
+};
+const EMPTY_CELLS = () => { const c = Array(64).fill(''); c[4] = 'bk'; c[60] = 'wk'; return c; };
+const cellsFen = (cells, side) => cells.reduce((rows, c, k) => { (rows[k >> 3] ||= []).push(c); return rows; }, [])
+  .map(row => row.map(c => c ? (c[0] === 'w' ? c[1].toUpperCase() : c[1]) : '1').join('').replace(/1+/g, s => s.length)).join('/') + ' ' + side;
+const fenCells = board => { const out = []; for (const ch of board) { if (ch === '/') continue; if (/\d/.test(ch)) for (let i = 0; i < +ch; i++) out.push(''); else out.push((ch === ch.toUpperCase() ? 'w' : 'b') + ch.toLowerCase()); } return out.length === 64 ? out : null; };
+class CoachController {
+  constructor() {
+    app.dataset.phase = 'puzzle';
+    const d = coachDraft.get();
+    this.title = typeof d.title === 'string' ? d.title : ''; this.date = /^\d{4}-\d\d-\d\d$/.test(d.date || '') ? d.date : today();
+    this.task = TASKS.includes(d.task) ? d.task : 'm1'; this.side = d.side === 'b' ? 'b' : 'w';
+    this.cells = Array.isArray(d.cells) && d.cells.length === 64 ? d.cells : EMPTY_CELLS();
+    this.items = Array.isArray(d.items) ? d.items.filter(x => Array.isArray(x) && legalFen(x[0])) : [];
+    this.tool = 'wq';
+    head.replaceChildren(h('p', {class: 'kicker', text: t('hwTitle')}), h('h2', {class: 'question', text: t('coachTitle')}), h('p', {class: 'meta', text: t('coachLead')}));
+    $('#board-controls').replaceChildren();
+    this.msg = h('div', {class: 'feedback', role: 'status'});
+    this.render();
+  }
+  destroy() { this.gone = true; bot.cancel(); board.clearArrows(); }
+  store() { coachDraft.save({title: this.title, date: this.date, task: this.task, side: this.side, cells: this.cells, items: this.items}); }
+  fen() { return cellsFen(this.cells, this.side); }
+  preview() {
+    board.clearArrows();
+    const c = new Chess();
+    try { c.load(fullFen(this.fen()), {skipValidation: true}); } catch { return; }
+    board.set({chess: c, orientation: this.side, interactive: false, mover: this.side, last: null});
+  }
+  say(text, kind = 'fine') { this.msg.replaceChildren(h('p', {class: kind, text})); }
+  put(k) {
+    const tool = this.tool;
+    if (tool === 'x' || this.cells[k] === tool) this.cells[k] = '';
+    else {
+      if (tool[1] === 'k') this.cells = this.cells.map(c => c === tool ? '' : c);   // one king a side: a new one moves it
+      this.cells[k] = tool;
+    }
+    this.store(); this.grid.replaceWith(this.grid = this.makeGrid()); this.grid.querySelectorAll('button')[k]?.focus(); this.preview();
+  }
+  makeGrid() {
+    return h('div', {class: 'coach-grid', dir: 'ltr', role: 'group', 'aria-label': t('boardLabel')}, ...this.cells.map((c, k) => {
+      const r = k >> 3, f = k & 7, sq = 'abcdefgh'[f] + (8 - r);
+      const b = h('button', {type: 'button', class: 'sq' + ((r + f) % 2 ? ' dark' : ''), 'aria-label': sq + (c ? ' ' + pieceLabel({type: c[1], color: c[0]}, lang) : ''), onclick: () => this.put(k)});
+      if (c) b.innerHTML = pieceSVG(c);
+      return b;
+    }));
+  }
+  render() {
+    const field = (label, input) => h('label', {class: 'coach-field'}, h('span', {text: label}), input);
+    const title = h('input', {type: 'text', maxlength: '80', value: this.title, placeholder: t('modeHw'), oninput: e => { this.title = e.target.value; this.store(); this.links(); }});
+    const date = h('input', {type: 'date', value: this.date, onchange: e => { this.date = e.target.value; this.store(); this.links(); }});
+    const task = h('select', {onchange: e => { this.task = e.target.value; this.store(); }}, ...TASKS.map(k => h('option', {value: k, selected: k === this.task}, t('task_' + k))));
+    const sides = h('div', {class: 'coach-sides', role: 'radiogroup', 'aria-label': t('coachTask')}, ...['w', 'b'].map(s => h('button', {type: 'button', role: 'radio', class: 'chip', 'aria-checked': String(this.side === s),
+      onclick: () => { this.side = s; this.store(); this.render(); }}, h('span', {class: 'side-chip ' + s, 'aria-hidden': 'true'}), t(s === 'w' ? 'sideW' : 'sideB'))));
+    const tools = h('div', {class: 'coach-tools', role: 'radiogroup', 'aria-label': t('coachTool')}, ...['wk', 'wq', 'wr', 'wb', 'wn', 'wp', 'bk', 'bq', 'br', 'bb', 'bn', 'bp', 'x'].map(c => {
+      const b = h('button', {type: 'button', role: 'radio', class: 'coach-tool', 'aria-checked': String(this.tool === c), 'aria-label': c === 'x' ? t('coachErase') : pieceLabel({type: c[1], color: c[0]}, lang),
+        onclick: () => { this.tool = c; for (const x of tools.children) x.setAttribute('aria-checked', String(x === b)); }});
+      if (c === 'x') b.textContent = '✕'; else b.innerHTML = pieceSVG(c);
+      return b;
+    }));
+    const fenIn = h('input', {type: 'text', dir: 'ltr', placeholder: 'FEN', 'aria-label': t('coachFen')});
+    this.grid = this.makeGrid();
+    this.list = h('div', {class: 'coach-list'});
+    this.linkBox = h('div', {class: 'coach-link'});
+    panel.replaceChildren(h('section', {class: 'coach'},
+      h('div', {class: 'coach-row'}, field(t('coachName'), title), field(t('coachDate'), date)),
+      field(t('coachTask'), task), sides, tools, this.grid,
+      h('div', {class: 'coach-row'},
+        h('button', {type: 'button', class: 'ctl', onclick: () => { this.cells = EMPTY_CELLS(); this.store(); this.grid.replaceWith(this.grid = this.makeGrid()); this.preview(); }}, t('coachClear')),
+        h('label', {class: 'coach-fen'}, h('span', {class: 'fine', text: t('coachFen')}), fenIn),
+        h('button', {type: 'button', class: 'ctl', onclick: () => this.loadFen(fenIn.value)}, t('coachLoad'))),
+      h('button', {type: 'button', class: 'ctl strong', onclick: () => this.add()}, ic('plus'), t('coachAdd')),
+      this.msg, this.list, this.linkBox,
+      h('button', {type: 'button', class: 'text-link', onclick: () => setMode('hw')}, t('hwArchive'))));
+    this.renderList(); this.links(); this.preview();
+  }
+  loadFen(text) {
+    const [b, s] = String(text).trim().split(/\s+/);
+    const cells = b && fenCells(b);
+    if (!cells) return this.say(t('coachIllegal'), 'wrong');
+    this.cells = cells; if (s === 'w' || s === 'b') this.side = s;
+    this.store(); this.render();
+  }
+  async add() {
+    if (this.busy) return;
+    const fen = this.fen();
+    if (this.cells.filter(c => c === 'wk').length !== 1 || this.cells.filter(c => c === 'bk').length !== 1) return this.say(t('coachKings'), 'wrong');
+    const c = legalFen(fen);
+    if (!c) return this.say(t('coachIllegal'), 'wrong');
+    let info;
+    if (this.task === 'm1') {
+      const mates = c.moves({verbose: true}).filter(x => { c.move(x); const k = c.isCheckmate(); c.undo(); return k; }).map(x => x.san);
+      if (!mates.length) return this.say(t('coachNoMate'), 'wrong');
+      info = t('coachMates', {m: mates.join(', ')});
+    } else {
+      this.busy = true; this.say(t('hwChecking'), 'hint-text');
+      let r; try { r = await bot.ask(c.fen(), 'master', []); } catch { this.busy = false; return; } finally { this.busy = false; }
+      if (controller !== this || !r?.move) return;
+      const s = r.score, score = Math.abs(s) > 20000 ? (s > 0 ? '+#' : '−#') : (s > 0 ? '+' : s < 0 ? '−' : '') + (Math.abs(s) / 100).toFixed(1);
+      info = t('coachBest', {m: sanOf(c.fen(), r.move), s: score});
+      board.arrow(r.move.slice(0, 2), r.move.slice(2, 4));
+    }
+    this.items.push([fen, this.task]); this.store();
+    this.say(t('coachAdded') + ' ' + info, 'right');
+    this.renderList(); this.links();
+  }
+  renderList() {
+    this.list.replaceChildren(h('h3', {text: t('coachList', {n: this.items.length})}),
+      this.items.length ? h('ol', {class: 'coach-items'}, ...this.items.map(([fen, task], k) => h('li', {},
+        miniBoard(fen, {flipped: fen.endsWith(' b'), label: t('hwPos', {i: k + 1, n: this.items.length})}),
+        h('span', {}, h('strong', {text: (k + 1) + '. ' + t('task_' + task)}), h('small', {text: t(fen.endsWith(' w') ? 'sideW' : 'sideB')})),
+        h('button', {type: 'button', class: 'text-link', onclick: () => { this.items.splice(k, 1); this.store(); this.renderList(); this.links(); }}, t('coachRemove'))))) : h('p', {class: 'fine', text: t('coachEmpty')}));
+  }
+  links() {
+    if (!this.items.length) return this.linkBox.replaceChildren();
+    const code = encodeSet({title: this.title.trim(), date: this.date, positions: this.items});
+    const url = location.origin + location.pathname + '#hw=' + code;
+    const text = t('coachInvite', {title: this.title.trim() || t('modeHw')}) + '\n' + url;
+    this.linkBox.replaceChildren(h('h3', {text: t('coachLink')}),
+      h('input', {type: 'text', readonly: true, dir: 'ltr', value: url, 'aria-label': t('coachLink'), onfocus: e => e.target.select()}),
+      h('div', {class: 'hw-share'},
+        h('button', {type: 'button', class: 'ctl strong', onclick: e => copyText(url, e.currentTarget)}, t('coachCopy')),
+        h('a', {class: 'ctl', href: waLink(text), target: '_blank', rel: 'noopener'}, ic('external'), t('coachWa')),
+        h('button', {type: 'button', class: 'ctl', onclick: () => setMode('hw', {puzzle: 'link:' + code})}, t('coachTry'))));
+  }
+}
+
 // training by theme: puzzle sets per tactic (Lichess, CC0) and what each tactic means; progress kept in this browser
 let THEME_DATA = null;
 const loadThemes = () => THEME_DATA ? Promise.resolve(THEME_DATA) : Promise.all([import('./theme-puzzles.js'), import('./themes-know.js')])
@@ -1401,7 +1792,7 @@ class DailyController {
       h('p', {class: 'fine', text: t('dailyOpponent')}));
     this.actions = h('div', {class: 'puzzle-actions'});
     const wide = matchMedia('(min-width: 900px)').matches;
-    panel.replaceChildren(wide ? this.feedback : '', this.streakCard(), this.themeGrid(), this.mateEntry());
+    panel.replaceChildren(wide ? this.feedback : '', this.streakCard(), hwEntry(), this.themeGrid(), this.mateEntry());
     $('#board-controls').replaceChildren(...[this.actions, wide ? null : this.feedback].filter(Boolean));
     const doneToday = !this.practice && !replay && this.rec.state;
     this.renderActions(doneToday);
