@@ -48,6 +48,9 @@ jobs:
       - name: Progress transfer
         run: python test/transfer_e2e.py
         if: always()
+      - name: Version 152
+        run: python test/v152_e2e.py
+        if: always()
       - name: Puzzle of the day
         run: python test/daily_e2e.py
         if: always()

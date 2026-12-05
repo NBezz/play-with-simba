@@ -57,6 +57,7 @@ import {sound} from './sound.js';
 import {simbaSVG} from './mascot.js';
 import './fonts.css';
 import {rating, streak, tweakFor, levelElo, today, pickDaily} from './skill.js';
+import {alertsFor} from './alerts.js';
 import bdWeek from './art/badge-week.webp?url';
 import {T, pick, prefix, PUZZLES, PLAYERS, STORIES, VOICE, DONATE, LANGS, OPENINGS, ARCHIVE_NAMES} from './content.js';
 
@@ -695,6 +696,14 @@ function openReview(game) {
       h('small', {text: t('reviewLoss', {p: (Math.min(m.loss, 900) / 100).toFixed(1)})})))));
     if (!top.length) list.previousElementSibling.hidden = true;
     progress.replaceChildren();
+    // the player's own mistakes become puzzles (a set in the diary, solved like the coach's homework)
+    const own = ownPositions(moments, fens, best, evals, forPlayer);
+    if (own.length) {
+      const code = encodeSet({title: t('ownTitle', {d: longDate(today(), false)}), date: today(), positions: own});
+      ownStore.add({code, date: today(), n: own.length});
+      list.after(h('section', {class: 'own-card'}, h('h3', {}, ic('hint'), t('ownCard')), h('p', {text: t('ownLead', {n: own.length})}),
+        h('button', {type: 'button', class: 'ctl strong', onclick: () => { stopReview(); setMode('hw', {puzzle: 'link:' + code}); }}, ic('next'), t('ownSolve'))));
+    }
     show(top.length ? top[0].k : N - 1, top[0] || null);
   }
   const todo = fens.map((f, i) => i).filter(i => evals[i] === null);
@@ -730,9 +739,9 @@ class PlayController {
     bot.ensure(); // start downloading the engine while the player chooses
     this.showSetup();
   }
-  destroy() { this.token++; bot.cancel(); stopReview(); simbaPeek(false); }
+  destroy() { this.token++; bot.cancel(); stopReview(); simbaPeek(false); board.setAlerts(null); }
   showSetup() {
-    this.token++; bot.cancel(); stopReview();
+    this.token++; bot.cancel(); stopReview(); board.setAlerts(null);
     hideHud(); clearResult();
     this.chess = new Chess();
     board.set({chess: this.chess, orientation: this.settings.colour === 'b' ? 'b' : 'w', interactive: false, mover: 'w', last: null});
@@ -745,7 +754,7 @@ class PlayController {
     const form = h('form', {class: 'setup', onsubmit: e => {
       e.preventDefault();
       const data = new FormData(form);
-      this.settings = {colour: data.get('colour'), level: data.get('level'), gmElo: data.get('gmElo') || 'max', adaptive: data.get('adaptive') === 'on'};
+      this.settings = {colour: data.get('colour'), level: data.get('level'), gmElo: data.get('gmElo') || 'max', adaptive: data.get('adaptive') === 'on', threats: data.get('threats') === 'on'};
       try { sessionStorage.setItem('simba-settings', JSON.stringify(this.settings)); } catch {}
       this.start();
     }},
@@ -766,7 +775,9 @@ class PlayController {
       h('div', {class: 'my-rating'},
         h('p', {}, h('strong', {text: rating.known() ? t('yourRating', {r: me.r}) : t('ratingNew')}), h('small', {text: t('ratingLocal')})),
         h('label', {class: 'adapt'}, h('input', {type: 'checkbox', name: 'adaptive', checked: this.settings.adaptive !== false}),
-          h('span', {}, h('strong', {text: t('adaptive')}), h('small', {text: t('adaptiveSub')})))),
+          h('span', {}, h('strong', {text: t('adaptive')}), h('small', {text: t('adaptiveSub')}))),
+        h('label', {class: 'adapt threat-opt'}, h('input', {type: 'checkbox', name: 'threats', checked: this.settings.threats !== false}),
+          h('span', {}, h('strong', {}, h('i', {class: 'alert-key danger', 'aria-hidden': 'true'}), h('i', {class: 'alert-key free', 'aria-hidden': 'true'}), t('threatMap')), h('small', {text: t('threatMapSub')})))),
       h('button', {type: 'submit', class: 'primary big', text: t('start')}));
     form.addEventListener('change', () => {
       const c = new FormData(form).get('colour');
@@ -827,6 +838,8 @@ class PlayController {
     else this.status.append(t('yourMove') + (this.chess.inCheck() ? ' · ' + t('check') : ''));
     app.toggleAttribute('data-thinking', thinking);
     board.set({interactive: !this.over && !thinking && this.chess.turn() === this.colour, last: this.lastMove() });
+    // the threat map, on the player's turn only (src/alerts.js)
+    board.setAlerts(this.settings.threats !== false && !this.over && !thinking && this.chess.turn() === this.colour ? alertsFor(this.chess, this.colour) : null);
     renderHud(this.chess, this.colour, t({novice: 'novice', club: 'club_', expert: 'expert', master: 'master', gm: 'gm'}[this.level]), thinking);
     simbaPeek(thinking);
     this.napWatch(!this.over && !thinking && this.chess.turn() === this.colour);
@@ -1336,6 +1349,25 @@ const longDate = (d, year = true) => d ? new Intl.DateTimeFormat(lang, {day: 'nu
 const hwTitle = set => set.custom ? (set.title || t('hwFromLink')) : set.topic ? (set.ch ? set.ch + '. ' : '') + pick(TOPICS[set.topic], lang) : set.title || t('modeHw');
 const clock = s => { s = Math.round(s); return Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0'); };
 const legalFen = fen => { try { const c = new Chess(fullFen(fen)); return !new Chess(fullFen(fen.replace(/ ([wb])$/, (_, x) => x === 'w' ? ' b' : ' w'))).inCheck() && !c.isGameOver() ? c : null; } catch { return null; } };
+// puzzles from the player's own games: the review turns real mistakes into a set (shape of a coach's link set)
+const ownStore = {
+  all() { try { const a = JSON.parse(localStorage.getItem('simba-own') || '[]'); return Array.isArray(a) ? a.filter(x => x && typeof x.code === 'string') : []; } catch { return []; } },
+  add(entry) { const a = [entry, ...this.all().filter(x => x.code !== entry.code)].slice(0, 24); try { localStorage.setItem('simba-own', JSON.stringify(a)); } catch {} return a; }
+};
+// a moment the review flagged, as a homework position: what the best move keeps decides the task
+function ownPositions(moments, fens, best, evals, forPlayer) {
+  const out = [];
+  for (const m of moments.filter(x => x.kind !== 'inaccuracy').sort((a, b) => b.loss - a.loss).slice(0, 5).sort((a, b) => a.k - b.k)) {
+    const fen = fens[m.k], uci = best[m.k];
+    if (!uci) continue;
+    const san = sanOf(fen, uci);
+    if (/^O-O/.test(san)) continue;                 // the set keeps no castling rights
+    const keep = forPlayer(evals[m.k]);
+    const task = san.endsWith('#') ? 'm1' : keep >= 150 ? 'w' : keep >= 60 ? 'a' : 'd';
+    out.push([fen.split(' ').slice(0, 2).join(' '), task]);
+  }
+  return out;
+}
 // a set carried in the coach's link, in the same shape as a built-in one
 function linkSet(code) {
   const d = decodeSet(code);
@@ -1343,7 +1375,8 @@ function linkSet(code) {
   const positions = d.positions.filter(([fen]) => legalFen(fen)).map(([fen, task]) => [fen, 0, null, task]);
   if (!positions.length) return null;
   let x = 0; for (const ch of code) x = (x * 31 + ch.charCodeAt(0)) | 0;
-  return {id: 'link-' + (x >>> 0).toString(36), custom: true, code, title: d.title, date: d.date, task: positions[0][3], positions};
+  const own = ownStore.all().some(o => o.code === code);
+  return {id: 'link-' + (x >>> 0).toString(36), custom: true, own, code, title: d.title, date: d.date, task: positions[0][3], positions};
 }
 async function copyText(text, btn) {
   try { await navigator.clipboard.writeText(text); }
@@ -1510,9 +1543,9 @@ class HomeworkController {
     this.me = this.chess.turn();
     board.set({chess: this.chess, orientation: this.me, interactive: true, mover: this.me, last: null});
     head.replaceChildren(
-      h('p', {class: 'kicker', text: set.date ? t('hwKicker', {d: longDate(set.date)}) : t('hwFromLink')}),
+      h('p', {class: 'kicker', text: set.own ? t('ownKicker', {d: longDate(set.date)}) : set.date ? t('hwKicker', {d: longDate(set.date)}) : t('hwFromLink')}),
       h('h2', {class: 'question', text: hwTitle(set)}),
-      h('p', {class: 'meta'}, h('strong', {text: t('task_' + this.task)}), ' · ', h('span', {class: 'side-chip ' + this.me, 'aria-hidden': 'true'}), t(this.me === 'w' ? 'sideW' : 'sideB'), ' · ',
+      h('p', {class: 'meta'}, h('strong', {text: set.own && this.task !== 'm1' ? t('ownTask') : t('task_' + this.task)}), ' · ', h('span', {class: 'side-chip ' + this.me, 'aria-hidden': 'true'}), t(this.me === 'w' ? 'sideW' : 'sideB'), ' · ',
         t('hwPos', {i: i + 1, n: set.positions.length}), p[1] ? ' · ' + t('hwNum', {id: p[1]}) : ''));
     const tip = this.task === 'm1' ? 'hwTip_m1' : this.task === 'm2' ? 'hwTip_m2' : /Fork/.test(set.topic || '') ? 'hwTip_fork' : null;
     this.feedback = h('div', {class: 'feedback', role: 'status'}, this.bad ? h('p', {class: 'wrong', text: t('hwBadLink')}) : '', tip ? h('p', {class: 'theme-what', text: t(tip)}) : '');
@@ -1604,13 +1637,22 @@ class HomeworkController {
         h('p', {class: 'hw-coach-links'}, h('a', {href: 'https://tsamerethashivyon.com/' + prefix(lang) + COACH.page, target: '_blank', rel: 'noopener'}, t('hwCoachPage')),
           h('a', {href: COACH.press, target: '_blank', rel: 'noopener', hreflang: 'he'}, t('hwCoachPress')),
           h('a', {href: COACH.fide, target: '_blank', rel: 'noopener'}, t('hwCoachFide')))),
-      this.set.custom ? h('ol', {class: 'hw-list'}, h('li', {}, h('button', {type: 'button', class: 'hw-item current', 'aria-current': 'true'},
+      this.set.custom && !this.ownList().some(x => x.id === this.set.id) ? h('ol', {class: 'hw-list'}, h('li', {}, h('button', {type: 'button', class: 'hw-item current', 'aria-current': 'true'},
         h('span', {class: 'hw-what'}, h('strong', {text: hwTitle(this.set)}), h('small', {text: t('hwFromLink')}))))) : '',
+      this.ownList().length ? h('div', {class: 'own-list'}, h('h4', {text: t('ownArchive')}), h('ol', {class: 'hw-list'}, ...this.ownList().map(s => {
+        const done = Object.keys(all[s.id]?.r || {}).length, n = s.positions.length;
+        return h('li', {}, h('button', {type: 'button', class: 'hw-item own' + (s.id === this.set.id ? ' current' : ''), 'aria-current': s.id === this.set.id ? 'true' : 'false', onclick: () => this.choose(s)},
+          h('span', {class: 'hw-date'}, h('b', {text: new Intl.DateTimeFormat(lang, {day: 'numeric', timeZone: 'UTC'}).format(atNoon(s.date))}),
+            h('small', {text: new Intl.DateTimeFormat(lang, {month: 'short', timeZone: 'UTC'}).format(atNoon(s.date))})),
+          h('span', {class: 'hw-what'}, h('strong', {text: t('ownCard')}), h('small', {text: t('ownCount', {n})})),
+          h('span', {class: 'hw-count', text: done + '/' + n}), h('i', {class: 'theme-bar', style: `--p:${done / n}`})));
+      }))) : '',
       h('ol', {class: 'hw-list', 'aria-label': t('hwArchive')}, ...[...HOMEWORK].reverse().map((s, k) => item(s, k === 0))),
       h('p', {class: 'fine', text: t('hwPrivacy')}),
       h('button', {type: 'button', class: 'text-link', onclick: () => setMode('coach')}, t('hwForCoach')),
       h('button', {type: 'button', class: 'text-link', onclick: () => printOut(verifySheet())}, t('hwVerify')));
   }
+  ownList() { return this._own ||= ownStore.all().slice(0, 8).map(x => linkSet(x.code)).filter(Boolean); }
   next() {
     const st = this.states(), n = st.length;
     for (let k = 1; k <= n; k++) { const j = (this.i + k) % n; if (!st[j]) return j; }

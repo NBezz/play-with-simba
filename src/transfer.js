@@ -3,7 +3,7 @@
 // sound settings stay as they are. Nothing in it names the pupil. Merging never loses anything: the better
 // result of the two devices wins, position by position.
 
-export const SYNC_KEYS = ['simba-hw', 'simba-openings', 'simba-themes', 'simba-respect', 'simba-rating', 'simba-mates', 'simba-daily', 'simba-badges'];
+export const SYNC_KEYS = ['simba-hw', 'simba-openings', 'simba-themes', 'simba-respect', 'simba-rating', 'simba-mates', 'simba-daily', 'simba-badges', 'simba-own'];
 const MAX_CODE = 60000;
 const obj = x => (x && typeof x === 'object' && !Array.isArray(x) ? x : null);
 const arr = x => (Array.isArray(x) ? x.filter(v => typeof v === 'string' && v.length < 200) : null);
@@ -43,6 +43,11 @@ export function merge(a = {}, b = {}) {
   d['simba-hw'] = mergeHomework(a['simba-hw'], b['simba-hw']);
   d['simba-openings'] = union(a['simba-openings'], b['simba-openings']);
   d['simba-badges'] = union(a['simba-badges'], b['simba-badges']);
+  // puzzles from the player's own games: both lists, newest first, the last six (their codes make the link long)
+  const own = new Map();
+  for (const x of [...(Array.isArray(a['simba-own']) ? a['simba-own'] : []), ...(Array.isArray(b['simba-own']) ? b['simba-own'] : [])])
+    if (x && typeof x.code === 'string' && /^[A-Za-z0-9_-]{8,3000}$/.test(x.code) && !own.has(x.code)) own.set(x.code, {code: x.code, date: String(x.date || '').slice(0, 10), n: num(x.n)});
+  d['simba-own'] = [...own.values()].sort((x, y) => y.date.localeCompare(x.date)).slice(0, 6);
   const themes = {};
   for (const src of [obj(a['simba-themes']) || {}, obj(b['simba-themes']) || {}])
     for (const [k, v] of Object.entries(src)) if (/^\w{1,40}$/.test(k)) themes[k] = union(themes[k], v);

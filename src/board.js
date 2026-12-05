@@ -47,7 +47,7 @@ export class Board {
     installPieces();
     this.root = root; this.lang = lang; this.onMove = onMove; this.onSelectBlocked = onSelectBlocked; this.silent = silent; this.demo = demo;
     this.orientation = 'w'; this.chess = null; this.interactive = false; this.mover = 'w';
-    this.selected = null; this.targets = []; this.last = null; this.marks = new Map();
+    this.selected = null; this.targets = []; this.last = null; this.marks = new Map(); this.alerts = new Map();
     this.focusSquare = 'e2';
     this.els = new Map();          // square -> piece element on the layer
     this.running = new Set();       // animations in progress
@@ -68,7 +68,7 @@ export class Board {
         cell.setAttribute('role', 'gridcell');
         cell.className = 'square';
         cell.tabIndex = -1;
-        cell.innerHTML = '<small class="coord rank" aria-hidden="true"></small><small class="coord file" aria-hidden="true"></small>';
+        cell.innerHTML = '<small class="coord rank" aria-hidden="true"></small><small class="coord file" aria-hidden="true"></small><i class="sq-alert" aria-hidden="true"></i>';
         row.append(cell);
       }
       root.append(row);
@@ -188,6 +188,12 @@ export class Board {
     else { this.selected = null; this.targets = []; }
     return this.render();
   }
+  // the threat map (src/alerts.js): square -> 'danger' | 'free'; null clears it
+  setAlerts(map) {
+    const next = map || new Map();
+    if (next.size === this.alerts.size && [...next].every(([k, v]) => this.alerts.get(k) === v)) return;
+    this.alerts = next; this.render();
+  }
   mark(square, kind) { if (kind) this.marks.set(square, kind); else this.marks.delete(square); this.render(); }
   clearMarks() { this.marks.clear(); this.render(); }
   animate() { return this.render(); }   // kept for callers: renders and resolves when movement ends
@@ -225,11 +231,14 @@ export class Board {
       cell.toggleAttribute('data-capture', isTarget && !!piece);
       cell.toggleAttribute('data-check', !!(inCheck && piece && piece.type === 'k' && piece.color === turn));
       cell.dataset.mark = this.marks.get(sq) || '';
+      const alert = this.alerts.get(sq) || '';
+      if ((cell.dataset.alert || '') !== alert) { if (alert) cell.dataset.alert = alert; else delete cell.dataset.alert; }
       cell.tabIndex = sq === this.focusSquare ? 0 : -1;
       const parts = [sq, pieceLabel(piece, this.lang)];
       if (this.selected === sq) parts.push(pick(T.selected, this.lang));
       if (isTarget) parts.push(pick(T.canGo, this.lang));
       if (isLast) parts.push(pick(T.lastMove, this.lang));
+      if (alert) parts.push(pick(alert === 'danger' ? T.alertDanger : T.alertFree, this.lang));
       const label = parts.join(', ');
       if (cell.getAttribute('aria-label') !== label) cell.setAttribute('aria-label', label);
     }

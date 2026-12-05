@@ -25,4 +25,5 @@ jobs:
       - run: node test/homework.mjs
       - run: node test/transfer.mjs
       - run: node test/human.mjs
+      - run: node test/alerts.mjs
       - run: npm run build

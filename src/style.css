@@ -1551,3 +1551,28 @@ html[data-holiday=hanukkah] #board-host .board{outline:2px solid rgba(255,211,10
 .sync-dialog h2{margin:0 0 .5rem;font-family:var(--display);font-size:1.3rem}
 .sync-dialog p{margin:.3rem 0}
 .mission-banner.failed strong{color:#ffb3b3}
+/* v152: the threat map. Red: my piece is attacked and not protected enough; green: a piece I can take for free */
+.sq-alert{position:absolute;top:3%;inset-inline-end:3%;width:28%;aspect-ratio:1;border-radius:50%;display:none;place-items:center;z-index:4;pointer-events:none;
+  font:800 clamp(9px,2.6cqw,16px)/1 var(--display,system-ui);color:#fff;box-shadow:0 0 0 2px rgba(20,6,40,.55),0 0 10px currentColor}
+.square[data-alert] .sq-alert{display:grid}
+.square[data-alert=danger] .sq-alert{background:#ff3b5c;color:#ff3b5c}
+.square[data-alert=danger] .sq-alert::after{content:'!';color:#fff}
+.square[data-alert=free] .sq-alert{background:#2fd17c;color:#2fd17c}
+.square[data-alert=free] .sq-alert::after{content:'+';color:#fff;font-size:1.25em}
+.square[data-alert=danger]{box-shadow:inset 0 0 0 .45cqw rgba(255,59,92,.9),inset 0 0 2.6cqw rgba(255,59,92,.5)}
+.square[data-alert=free]{box-shadow:inset 0 0 0 .45cqw rgba(47,209,124,.9),inset 0 0 2.6cqw rgba(47,209,124,.45)}
+.square[data-alert][data-selected]{box-shadow:inset 0 0 0 .55cqw var(--pink),inset 0 0 2.4cqw rgba(255,61,139,.55)}
+@media (prefers-reduced-motion:no-preference){.square[data-alert=danger] .sq-alert{animation:alertbeat 1.4s ease-in-out infinite}.square[data-alert] .sq-alert{transform-origin:50% 50%}}
+@keyframes alertbeat{0%,100%{transform:scale(1)}50%{transform:scale(1.18)}}
+.board-host.view-3d .sq-alert{transform:translateZ(3px)}
+.alert-key{display:inline-block;width:.8em;height:.8em;border-radius:50%;margin-inline-end:.25em;vertical-align:-.05em}
+.alert-key.danger{background:#ff3b5c;box-shadow:0 0 6px #ff3b5c}
+.alert-key.free{background:#2fd17c;box-shadow:0 0 6px #2fd17c;margin-inline-end:.45em}
+@media print{.sq-alert{display:none!important}}
+/* v152: puzzles from the player's own mistakes */
+.own-card{margin:1rem 0;padding:.9rem 1rem;border-radius:14px;border:1px solid rgba(255,161,61,.55);background:linear-gradient(135deg,rgba(255,161,61,.14),rgba(255,61,139,.08));display:grid;gap:.55rem}
+.own-card h3{display:flex;align-items:center;gap:.45rem;margin:0;font-size:1.05rem}
+.own-card p{margin:0;color:var(--soft)}
+.own-card .ctl{justify-self:start}
+.own-list h4{margin:.9rem 0 .35rem;font-family:var(--display);text-transform:uppercase;letter-spacing:.05em;font-size:.9rem;color:#ffb35c}
+.hw-item.own .hw-date b{color:#ffb35c}
