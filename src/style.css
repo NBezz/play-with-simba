@@ -1669,3 +1669,5 @@ html[data-lite] .thinking::after{animation-iteration-count:infinite!important}
 .stale-note{color:#ffb35c}
 .group-table small.up{color:#3dff9a}.group-table small.down{color:#ff8f70}
 @media print{.th-sort{color:#000}.stale-note,.group-table small.up,.group-table small.down{color:#000}}
+/* v154: "a new version is ready" */
+.update-bar{position:fixed;inset-inline:12px;bottom:12px;z-index:60;display:flex;flex-wrap:wrap;gap:.6rem;align-items:center;justify-content:center;padding:.7rem 1rem;border-radius:14px;background:#22113f;border:1px solid #3de0ff;box-shadow:0 10px 30px rgba(0,0,0,.5)}

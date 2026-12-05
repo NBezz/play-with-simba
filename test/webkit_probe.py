@@ -46,6 +46,7 @@ async def main():
           wait();''')
         EV = "() => { const e = window.__ev.splice(0); return e.filter(x => x[0] !== 'scroll').concat(e.filter(x => x[0] === 'scroll').slice(-2)); }"
         await pg.goto(BASE + '/ru-play-with-simba#position-1'); await pg.wait_for_timeout(400)
+        await pg.wait_for_timeout(4000); print('lite mode:', await pg.evaluate("document.documentElement.dataset.lite || 'off'"), 'view3d:', await pg.evaluate("document.querySelector('#board-host').classList.contains('view-3d')"))
         print('m start', json.dumps(await pg.evaluate(B)), json.dumps(await pg.evaluate(EV)))
         await pg.click('#board-host .square[data-square="c5"]'); await pg.click('#board-host .square[data-square="b5"]')
         await pg.wait_for_timeout(900); print('m after wrong', json.dumps(await pg.evaluate(B)))

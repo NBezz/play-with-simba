@@ -65,6 +65,7 @@ import bdWeek from './art/badge-week.webp?url';
 import {T, pick, prefix, PUZZLES, PLAYERS, STORIES, VOICE, DONATE, LANGS, OPENINGS, ARCHIVE_NAMES} from './content.js';
 
 const lang = LANGS.includes(document.documentElement.lang) ? document.documentElement.lang : 'en';
+const APP_VERSION = '154';
 const t = (key, vars = {}) => pick(T[key], lang).replace(/\{(\w+)\}/g, (_, k) => vars[k] ?? '');
 const $ = (sel, root = document) => root.querySelector(sel);
 const h = (tag, attrs = {}, ...children) => {
@@ -189,24 +190,33 @@ const bot = {
 
 // ---------- page shell ----------
 const app = $('#simba-app');
-// Light mode for slow devices: when the browser cannot keep about 25 frames a second (an old phone, a machine
-// without a graphics card), the endless decorative animations stop after one run and the blurred glass turns
-// plain, so that moves, presses and timers get the frames. Measured once per visit, remembered for the tab.
+// Light mode for slow devices: when the browser cannot keep about 25 frames a second (an old phone, a browser
+// without graphics acceleration), the endless decorative animations stop after one run, the blurred glass turns
+// plain and the board lies flat unless the player chose the tilted view, so that moves, presses and timers get
+// the frames. Checked at the start and again every few seconds; once on, it stays on for the tab.
 {
-  const root = document.documentElement, lite = () => { root.dataset.lite = '1'; try { sessionStorage.setItem('simba-lite', '1'); } catch {} };
-  let known = false; try { known = sessionStorage.getItem('simba-lite') === '1'; } catch {}
-  if (known) root.dataset.lite = '1';
+  const root = document.documentElement;
+  const lite = why => { if (root.dataset.lite) return; root.dataset.lite = why; try { sessionStorage.setItem('simba-lite', why); } catch {} dispatchEvent(new Event('simba-lite')); };
+  let known = ''; try { known = sessionStorage.getItem('simba-lite') || ''; } catch {}
+  if (known) root.dataset.lite = known;
   else {
-    const gaps = []; let last = 0, t0 = performance.now();
-    const tick = now => {
-      if (document.hidden) { last = 0; t0 = performance.now(); return requestAnimationFrame(tick); }
-      if (last) gaps.push(now - last); last = now;
-      if (gaps.length < 24) return requestAnimationFrame(tick);
-      gaps.sort((a, b) => a - b); if (gaps[12] > 40) lite();
+    const sample = () => {
+      if (root.dataset.lite) return;
+      const gaps = []; let last = 0; const t0 = performance.now();
+      const tick = now => {
+        if (document.hidden || root.dataset.lite) return;
+        if (last) gaps.push(now - last); last = now;
+        if (gaps.length < 16) return requestAnimationFrame(tick);
+        gaps.sort((a, b) => a - b); if (gaps[8] > 40) lite('frames'); else setTimeout(sample, 6000);
+      };
+      requestAnimationFrame(tick);
+      // frames that hardly come at all
+      setTimeout(() => { if (!document.hidden && gaps.length < 16 && !root.dataset.lite) lite('stall'); }, 2500);
     };
-    setTimeout(() => { t0 = performance.now(); requestAnimationFrame(tick); }, 1200);
-    // frames that hardly come at all
-    setTimeout(() => { if (!document.hidden && gaps.length < 24 && performance.now() - t0 > 2500) lite(); }, 4200);
+    setTimeout(sample, 300);
+    // and timers that fire late again and again: the page is too busy drawing
+    let late = 0, due = performance.now() + 500;
+    const beat = setInterval(() => { const now = performance.now(); if (root.dataset.lite) return clearInterval(beat); if (!document.hidden && now - due > 300) { if (++late >= 3) lite('timers'); } due = now + 500; }, 500);
   }
 }
 const boardHost = $('#board-host');
@@ -2622,7 +2632,7 @@ class CoachController {
     this.tool = 'wq';
     head.replaceChildren(h('p', {class: 'kicker', text: t('hwTitle')}), h('h2', {class: 'question', text: t('coachTitle')}), h('p', {class: 'meta', text: t('coachLead')}),
       // everything a coach uses, in one place
-      h('p', {class: 'fine coach-all', text: t('coachAll')}),
+      h('p', {class: 'fine coach-all', text: t('coachAll') + ' ' + t('appVersion', {v: APP_VERSION})}),
       h('p', {class: 'coach-tools'}, h('button', {type: 'button', class: 'ctl', onclick: showGroup}, ic('chart'), t('groupTitle')), h('button', {type: 'button', class: 'ctl', onclick: () => setMode('rep')}, ic('book'), t('repTitle')),
         h('button', {type: 'button', class: 'ctl', onclick: async () => printOut(await verifySheet())}, ic('medal'), t('hwVerify')), h('button', {type: 'button', class: 'ctl', onclick: () => setMode('hw')}, ic('calendar'), t('hwArchive'))));
     $('#board-controls').replaceChildren();
@@ -3363,6 +3373,9 @@ const paintTools = () => {
   soundBtn.setAttribute('aria-label', t(sound.on ? 'soundOn' : 'soundOff')); soundBtn.title = t(sound.on ? 'soundOn' : 'soundOff');
 };
 board.set3d(view3d);
+// light mode lays the board flat, unless the player has chosen a view himself
+const flatIfLite = () => { let chosen = null; try { chosen = localStorage.getItem('simba-view'); } catch {} if (document.documentElement.dataset.lite && !chosen && view3d) { view3d = false; board.set3d(false); paintTools(); } };
+addEventListener('simba-lite', flatIfLite); flatIfLite();
 viewBtn.addEventListener('click', () => { view3d = !view3d; try { localStorage.setItem('simba-view', view3d ? '3d' : 'flat'); } catch {} board.set3d(view3d); paintTools(); });
 soundBtn.addEventListener('click', () => { sound.toggle(); paintTools(); });
 themeBtn.addEventListener('click', e => {
@@ -3388,8 +3401,16 @@ hanukkah();
 app.classList.add('ready');
 // ---------- the installable app: a service worker keeps the game for instant starts and for playing offline ----------
 // (each page registers the worker for its own address only; automated browsers skip it unless a test asks for it)
-if ('serviceWorker' in navigator && (!navigator.webdriver || (() => { try { return sessionStorage.getItem('simba-sw') === '1'; } catch { return false; } })()))
+if ('serviceWorker' in navigator && (!navigator.webdriver || (() => { try { return sessionStorage.getItem('simba-sw') === '1'; } catch { return false; } })())) {
+  // a new version took over while the game is open: say so and offer to reload (never in the middle of a move by itself)
+  const had = !!navigator.serviceWorker.controller;
+  navigator.serviceWorker.addEventListener('controllerchange', () => {
+    if (!had || $('.update-bar')) return;
+    document.body.append(h('div', {class: 'update-bar', role: 'status'}, h('span', {text: t('updateReady')}),
+      h('button', {type: 'button', class: 'ctl strong', onclick: () => location.reload()}, t('updateNow')), h('button', {type: 'button', class: 'text-link', onclick: e => e.target.closest('.update-bar').remove()}, t('updateLater'))));
+  });
   navigator.serviceWorker.register('/simba-sw.js', {scope: location.pathname.replace(/\.html$/, '')}).catch(() => {});
+}
 {
   const standalone = matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
   const ios = /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
@@ -3397,7 +3418,7 @@ if ('serviceWorker' in navigator && (!navigator.webdriver || (() => { try { retu
   const btn = h('button', {type: 'button', id: 'install-toggle', class: 'tool', hidden: true, 'aria-label': t('installApp'), title: t('installApp'), onclick: () => {
     const dlg = h('dialog', {class: 'sync-dialog', dir: lang === 'he' ? 'rtl' : 'ltr'});
     const close = () => { dlg.close(); dlg.remove(); };
-    dlg.append(h('h2', {text: t('installApp')}), h('p', {text: t('installLead')}), offer ? '' : h('p', {class: 'fine', text: t('installIos')}),
+    dlg.append(h('h2', {text: t('installApp')}), h('p', {text: t('installLead')}), offer ? '' : h('p', {class: 'fine', text: t('installIos')}), h('p', {class: 'fine', text: t('appVersion', {v: APP_VERSION})}),
       h('div', {class: 'hw-share'}, offer ? h('button', {type: 'button', class: 'ctl strong', onclick: async () => { const o = offer; offer = null; close(); try { o.prompt(); const r = await o.userChoice; if (r?.outcome === 'accepted') { btn.hidden = true; banner(t('installDone'), '', 'passed'); } } catch {} }}, t('installDo')) : '',
         h('button', {type: 'button', class: 'ctl', onclick: close}, t('reportClose'))));
     document.body.append(dlg); try { dlg.showModal(); } catch { dlg.setAttribute('open', ''); }
@@ -3408,7 +3429,7 @@ if ('serviceWorker' in navigator && (!navigator.webdriver || (() => { try { retu
   if (ios && !standalone) btn.hidden = false;
   addEventListener('offline', () => banner(t('offlineNote'), '', 'seen'));
 }
-window.__simba = {bot, board, get controller() { return controller; }, PUZZLES, puzzleState, openReview, showResult, WINS};
+window.__simba = {version: APP_VERSION, bot, board, get controller() { return controller; }, PUZZLES, puzzleState, openReview, showResult, WINS};
 
 // the origin comic slides in when it scrolls into view
 { const o = $('#origin'); if (o) { if ('IntersectionObserver' in window) new IntersectionObserver((es, io) => { if (es.some(e => e.isIntersecting)) { o.classList.add('seen'); io.disconnect(); } }, {threshold: .2}).observe(o); else o.classList.add('seen'); } }
