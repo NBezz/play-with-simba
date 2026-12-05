@@ -108,3 +108,20 @@ Run: https://github.com/NBezz/play-with-simba/actions/runs/47536661502 · commit
 - Hand-written evaluation: 855 of 1000 (85.5%) — 600–1200 100%, 1200–1600 99%, 1600–2000 93%, 2000–2400 84%, 2400–3200 53%
 - Neural evaluation: 852 of 1000 (85.2%) — 600–1200 100%, 1200–1600 100%, 1600–2000 95%, 2000–2400 81%, 2400–3200 51%
 
+## 2026-12-05 15:41 UTC · Engine match {}
+
+Run: https://github.com/NBezz/play-with-simba/actions/runs/47536555624 · commit df209a2
+
+Options: `{}`  · reference ./engine_v147.js · time scale 0.02 · 1600 games · net 47533075759
+
+```
+{"w":471,"d":577,"l":552,"n":1600,"score":0.475,"elo":-18,"lo":-31,"hi":-4}
+```
+### Match result
+
+| wins | draws | losses | games | score | Elo | 95% interval |
+|---|---|---|---|---|---|---|
+| 471 | 577 | 552 | 1600 | 47.5% | -18 | -31 … -4 |
+
+Verdict: **weaker**
+
