@@ -3265,6 +3265,28 @@ buildStories();
 startDemo();
 hanukkah();
 app.classList.add('ready');
+// ---------- the installable app: a service worker keeps the game for instant starts and for playing offline ----------
+// (each page registers the worker for its own address only; automated browsers skip it unless a test asks for it)
+if ('serviceWorker' in navigator && (!navigator.webdriver || (() => { try { return sessionStorage.getItem('simba-sw') === '1'; } catch { return false; } })()))
+  navigator.serviceWorker.register('/simba-sw.js', {scope: location.pathname.replace(/\.html$/, '')}).catch(() => {});
+{
+  const standalone = matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
+  const ios = /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+  let offer = null;
+  const btn = h('button', {type: 'button', id: 'install-toggle', class: 'tool', hidden: true, 'aria-label': t('installApp'), title: t('installApp'), onclick: () => {
+    const dlg = h('dialog', {class: 'sync-dialog', dir: lang === 'he' ? 'rtl' : 'ltr'});
+    const close = () => { dlg.close(); dlg.remove(); };
+    dlg.append(h('h2', {text: t('installApp')}), h('p', {text: t('installLead')}), offer ? '' : h('p', {class: 'fine', text: t('installIos')}),
+      h('div', {class: 'hw-share'}, offer ? h('button', {type: 'button', class: 'ctl strong', onclick: async () => { const o = offer; offer = null; close(); try { o.prompt(); const r = await o.userChoice; if (r?.outcome === 'accepted') { btn.hidden = true; banner(t('installDone'), '', 'passed'); } } catch {} }}, t('installDo')) : '',
+        h('button', {type: 'button', class: 'ctl', onclick: close}, t('reportClose'))));
+    document.body.append(dlg); try { dlg.showModal(); } catch { dlg.setAttribute('open', ''); }
+  }}, ic('plus'));
+  $('.board-tools')?.prepend(btn);
+  addEventListener('beforeinstallprompt', e => { e.preventDefault(); offer = e; btn.hidden = false; });
+  addEventListener('appinstalled', () => { btn.hidden = true; });
+  if (ios && !standalone) btn.hidden = false;
+  addEventListener('offline', () => banner(t('offlineNote'), '', 'seen'));
+}
 window.__simba = {bot, board, get controller() { return controller; }, PUZZLES, puzzleState, openReview, showResult, WINS};
 
 // the origin comic slides in when it scrolls into view

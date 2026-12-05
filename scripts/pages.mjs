@@ -33,6 +33,8 @@ for (const lang of LANGS) {
 <meta name="twitter:image" content="${DOMAIN}/play-with-simba/share-${lang}.jpg">
 <link rel="icon" href="/favicon.ico" sizes="16x16 32x32 48x48">
 <link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<link rel="manifest" href="/play-with-simba/manifest-${lang}.webmanifest">
+<meta name="mobile-web-app-capable" content="yes">
 <link rel="canonical" href="${url(lang)}">
 ${LANGS.map(l => `<link rel="alternate" hreflang="${l}" href="${url(l)}">`).join('\n')}
 <link rel="alternate" hreflang="x-default" href="${url('en')}">
