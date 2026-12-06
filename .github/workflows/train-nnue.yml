@@ -8,6 +8,7 @@ on:
   workflow_run:
     workflows: ['Lichess training data']
     types: [completed]
+    branches: [main]
   workflow_dispatch:
     inputs:
       data_run:
@@ -26,8 +27,12 @@ on:
         description: Games in the check match (0 = no match)
         default: '400'
 
+defaults:
+  run:
+    shell: bash
+
 permissions:
-  contents: write
+  contents: read
   actions: read
 
 env:
@@ -39,15 +44,39 @@ env:
 
 jobs:
   train:
-    if: github.event_name == 'workflow_dispatch' || github.event.workflow_run.conclusion == 'success'
+    if: >-
+      github.ref == 'refs/heads/main' &&
+      (github.event_name == 'workflow_dispatch' ||
+       (github.event.workflow_run.conclusion == 'success' &&
+        github.event.workflow_run.head_branch == 'main' &&
+        github.event.workflow_run.head_repository.full_name == github.repository))
     runs-on: ubuntu-latest
     timeout-minutes: 350
     steps:
+      - name: Verify upstream run identity
+        if: env.DATA_RUN != ''
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          [[ "$DATA_RUN" =~ ^[1-9][0-9]*$ ]]
+          gh api "repos/$GITHUB_REPOSITORY/actions/runs/$DATA_RUN" |
+            jq -e --arg repo "$GITHUB_REPOSITORY" --arg path ".github/workflows/lichess-data.yml" \
+              --argjson events '["workflow_dispatch"]' '
+                .conclusion == "success" and .head_branch == "main" and
+                .head_repository.full_name == $repo and
+                (.path | split("@")[0]) == $path and
+                (.event as $event | $events | index($event) != null)
+              ' >/dev/null
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with:
           node-version: 22
           cache: npm
+      - name: Validate numeric options
+        run: |
+          [[ "$HIDDEN" =~ ^[1-9][0-9]*$ && "$EPOCHS" =~ ^[1-9][0-9]*$ && "$MAX_ROWS" =~ ^[0-9]+$ && "$MATCH_GAMES" =~ ^[0-9]+$ ]]
       - run: npm ci
       - run: pip install numpy torch --index-url https://download.pytorch.org/whl/cpu
       - name: Get the Lichess rows
@@ -56,6 +85,7 @@ jobs:
         with:
           run-id: ${{ env.DATA_RUN }}
           github-token: ${{ secrets.GITHUB_TOKEN }}
+          pattern: lichess-*
           path: lichess
       - name: Put the training file together
         run: |
@@ -63,10 +93,10 @@ jobs:
           for f in lichess/*/*.zst; do zstd -d -c "$f"; done > rows.txt
           cat data/sf-*.txt >> rows.txt
           # kept in order: the script holds back whole runs of rows, so positions of one game stay on one side
-          if [ "$MAX_ROWS" != "0" ]; then head -n $MAX_ROWS rows.txt > train.txt; else mv rows.txt train.txt; fi
+          if [ "$MAX_ROWS" != "0" ]; then head -n "$MAX_ROWS" rows.txt > train.txt; else mv rows.txt train.txt; fi
           wc -l train.txt
       - name: Train
-        run: python3 scripts/nnue-train.py nnue.json train.txt --hidden $HIDDEN --epochs $EPOCHS 2>&1 | grep -v Warning | tee train-log.txt
+        run: python3 scripts/nnue-train.py nnue.json train.txt --hidden "$HIDDEN" --epochs "$EPOCHS" 2>&1 | grep -v Warning | tee train-log.txt
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: nnue
@@ -75,13 +105,47 @@ jobs:
       - name: Check match against the current engine
         if: env.MATCH_GAMES != '0'
         run: |
-          NNUE=nnue.json node test/fast.mjs $MATCH_GAMES 0.02 ./engine_v138.js 0 2 > m-a.txt &
-          NNUE=nnue.json node test/fast.mjs $MATCH_GAMES 0.02 ./engine_v138.js 1 2 > m-b.txt &
+          NNUE=nnue.json node test/fast.mjs "$MATCH_GAMES" 0.02 ./engine_v138.js 0 2 > m-a.txt &
+          NNUE=nnue.json node test/fast.mjs "$MATCH_GAMES" 0.02 ./engine_v138.js 1 2 > m-b.txt &
           wait
           node test/sum-results.mjs m-a.txt m-b.txt | tee match.txt
           tail -n +2 match.txt >> "$GITHUB_STEP_SUMMARY"
-      - name: Write to the results ledger (with the weights)
-        if: always()
+      - name: Prepare ledger report
         run: |
           { echo "Hidden $HIDDEN · epochs $EPOCHS · rows $(wc -l < train.txt 2>/dev/null || echo ?) · data run ${DATA_RUN:-none}"; echo; echo '```'; tail -n 4 train-log.txt 2>/dev/null; [ -f match.txt ] && head -1 match.txt; echo '```'; [ -f match.txt ] && tail -n +2 match.txt; } > ledger.md
-          scripts/ledger.sh "Neural evaluation trained" ledger.md nnue.json "nnue/${GITHUB_RUN_ID}.json"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: train-ledger-report
+          path: ledger.md
+          if-no-files-found: error
+          retention-days: 7
+
+  publish:
+    needs: train
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          ref: ${{ github.sha }}
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with:
+          name: train-ledger-report
+          path: ${{ runner.temp }}/simba-ledger
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with:
+          name: nnue
+          path: ${{ runner.temp }}/simba-nnue
+      - name: Append validated result to results
+        env:
+          REPORT: ${{ runner.temp }}/simba-ledger/ledger.md
+          WEIGHTS: ${{ runner.temp }}/simba-nnue/nnue.json
+        run: |
+          [[ -f "$REPORT" && ! -L "$REPORT" && -s "$REPORT" ]]
+          [[ "$(stat -c %s "$REPORT")" -le 65536 ]]
+          [[ -f "$WEIGHTS" && ! -L "$WEIGHTS" && -s "$WEIGHTS" ]]
+          [[ "$(stat -c %s "$WEIGHTS")" -le 10485760 ]]
+          jq -e 'type == "object" and (.hidden | type == "number") and (.ft | type == "array")' "$WEIGHTS" >/dev/null
+          scripts/ledger.sh "Neural evaluation trained" "$REPORT" "$WEIGHTS" "nnue/${GITHUB_RUN_ID}.json"
