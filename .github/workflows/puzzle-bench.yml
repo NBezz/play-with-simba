@@ -7,6 +7,7 @@ on:
   workflow_run:
     workflows: ['Train neural evaluation']
     types: [completed]
+    branches: [main]
   workflow_dispatch:
     inputs:
       per_band:
@@ -19,8 +20,12 @@ on:
         description: Run id of a "Train neural evaluation" run, to test its net as well (empty = no)
         default: ''
 
+defaults:
+  run:
+    shell: bash
+
 permissions:
-  contents: write
+  contents: read
   actions: read
 
 env:
@@ -30,39 +35,90 @@ env:
 
 jobs:
   bench:
-    if: github.event_name == 'workflow_dispatch' || github.event.workflow_run.conclusion == 'success'
+    if: >-
+      github.ref == 'refs/heads/main' &&
+      (github.event_name == 'workflow_dispatch' ||
+       (github.event.workflow_run.conclusion == 'success' &&
+        github.event.workflow_run.head_branch == 'main' &&
+        github.event.workflow_run.head_repository.full_name == github.repository))
     runs-on: ubuntu-latest
     timeout-minutes: 300
     steps:
+      - name: Verify upstream run identity
+        if: env.NNUE_RUN != ''
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          [[ "$NNUE_RUN" =~ ^[1-9][0-9]*$ ]]
+          gh api "repos/$GITHUB_REPOSITORY/actions/runs/$NNUE_RUN" |
+            jq -e --arg repo "$GITHUB_REPOSITORY" --arg path ".github/workflows/train-nnue.yml" \
+              --argjson events '["workflow_dispatch","workflow_run"]' '
+                .conclusion == "success" and .head_branch == "main" and
+                .head_repository.full_name == $repo and
+                (.path | split("@")[0]) == $path and
+                (.event as $event | $events | index($event) != null)
+              ' >/dev/null
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with:
           node-version: 22
           cache: npm
+      - name: Validate numeric options
+        run: |
+          [[ "$PER_BAND" =~ ^[1-9][0-9]*$ && "$SCALE" =~ ^[0-9]+([.][0-9]+)?$ ]]
       - run: npm ci
       - name: Get the puzzles
         run: |
           curl -sSL https://database.lichess.org/lichess_db_puzzle.csv.zst | zstd -d | shuf -n 400000 --random-source=<(yes) > puzzles.csv
           wc -l puzzles.csv
       - name: Hand-written evaluation
-        run: node test/puzzle-bench.mjs puzzles.csv $PER_BAND $SCALE | tee hand.json
+        run: node test/puzzle-bench.mjs puzzles.csv "$PER_BAND" "$SCALE" | tee hand.json
       - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
         if: env.NNUE_RUN != ''
         with:
           run-id: ${{ env.NNUE_RUN }}
           github-token: ${{ secrets.GITHUB_TOKEN }}
+          name: nnue
           path: net
       - name: Neural evaluation
         if: env.NNUE_RUN != ''
-        run: NNUE=$(ls net/*/nnue.json | head -1) node test/puzzle-bench.mjs puzzles.csv $PER_BAND $SCALE | tee net.json
+        run: NNUE=net/nnue.json node test/puzzle-bench.mjs puzzles.csv "$PER_BAND" "$SCALE" | tee net.json
       - name: Summary
         if: always()
         run: |
           for f in hand.json net.json; do [ -f $f ] || continue
             node -e "const r=JSON.parse(require('fs').readFileSync('$f','utf8'));console.log('### '+('$f'==='hand.json'?'Hand-written evaluation':'Neural evaluation')+': '+r.solved+' of '+r.total+' ('+(r.rate*100).toFixed(1)+'%)\n\n| rating | puzzles | solved | share |\n|---|---|---|---|\n'+r.bands.map(b=>'| '+b.band+' | '+b.puzzles+' | '+b.solved+' | '+(b.rate*100).toFixed(1)+'% |').join('\n')+'\n')" >> "$GITHUB_STEP_SUMMARY"
           done
-      - name: Write to the results ledger
-        if: always()
+      - name: Prepare ledger report
         run: |
           { for f in hand.json net.json; do [ -f $f ] && node -e "const r=JSON.parse(require('fs').readFileSync('$f','utf8'));console.log('- '+('$f'==='hand.json'?'Hand-written evaluation':'Neural evaluation')+': '+r.solved+' of '+r.total+' ('+(r.rate*100).toFixed(1)+'%) — '+r.bands.map(b=>b.band+' '+(b.rate*100).toFixed(0)+'%').join(', '))"; done; } > ledger.md
-          scripts/ledger.sh "Puzzle benchmark (net from run ${NNUE_RUN:-none})" ledger.md
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: bench-ledger-report
+          path: ledger.md
+          if-no-files-found: error
+          retention-days: 7
+
+  publish:
+    needs: bench
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          ref: ${{ github.sha }}
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with:
+          name: bench-ledger-report
+          path: ${{ runner.temp }}/simba-ledger
+      - name: Append validated result to results
+        env:
+          REPORT: ${{ runner.temp }}/simba-ledger/ledger.md
+        run: |
+          [[ -f "$REPORT" && ! -L "$REPORT" && -s "$REPORT" ]]
+          [[ "$(stat -c %s "$REPORT")" -le 65536 ]]
+          scripts/ledger.sh "Puzzle benchmark" "$REPORT"
