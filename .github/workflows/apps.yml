@@ -91,7 +91,8 @@ jobs:
         run: |
           SIMBA_SMOKE=1 npm run www && npx cap sync ios
           cd ios/App && xcodebuild -project App.xcodeproj -scheme App -configuration Debug -sdk iphonesimulator \
-            -destination 'generic/platform=iOS Simulator' -derivedDataPath build CODE_SIGNING_ALLOWED=NO build | tail -5
+            -destination 'generic/platform=iOS Simulator' -derivedDataPath build \
+            CODE_SIGN_STYLE=Manual CODE_SIGN_IDENTITY=- DEVELOPMENT_TEAM= PROVISIONING_PROFILE_SPECIFIER= build | tail -5
           test "${PIPESTATUS[0]}" = 0
       - name: Run the phone check on iPhone
         run: ./scripts/ci-phone-check.sh ios mobile/ios/App/build/Build/Products/Debug-iphonesimulator/App.app

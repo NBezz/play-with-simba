@@ -15,6 +15,14 @@ if [ "$kind" = ios ]; then
   for try in 1 2 3 4 5; do
     xcrun simctl launch --terminate-running-process --stdout="$log" --stderr="$log" "$dev" com.tsamerethashivyon.simba && break
     echo "launch try $try refused, waiting"; sleep 20
+    if [ "$try" = 2 ]; then
+      echo "::group::why the simulator refuses (its own log)"
+      xcrun simctl listapps "$dev" 2>/dev/null | grep -A3 -i simba | head -8
+      plutil -p "$app/Info.plist" | grep -E "CFBundleIdentifier|CFBundleExecutable|MinimumOSVersion|UIDeviceFamily|UIRequiredDeviceCapabilities" -A2
+      file "$app/App" 2>/dev/null; codesign -dv "$app" 2>&1 | head -5
+      xcrun simctl spawn "$dev" log show --last 3m --style compact --predicate 'eventMessage CONTAINS[c] "simba" OR process == "App"' 2>/dev/null | grep -iE "deny|denied|fail|error|reason|crash|exit|launch" | tail -40
+      echo "::endgroup::"
+    fi
   done
   shot() { xcrun simctl io "$dev" screenshot "$out/$1.png" >/dev/null 2>&1; }
   read_log() { cat "$log"; }
