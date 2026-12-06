@@ -1,7 +1,7 @@
 # Browser check of the course "From zero".
 import asyncio, sys
 from playwright.async_api import async_playwright
-from browser import launch, NAME
+from browser import launch
 BASE = 'http://localhost:4173'
 res = []
 def check(name, ok, info=''): res.append(ok); print('PASS' if ok else 'FAIL', name, '' if ok else info)
@@ -91,12 +91,7 @@ async def main():
         check('Lesson list with stars', '1. Ладья' in menu and '★ 5/9' in menu, menu[:200])
         await pg.goto(BASE + '/ru-play-with-simba#daily'); await pg.wait_for_selector('.learn-entry', timeout=8000)
         check('Entry on the daily screen', 'продолжить курс' in (await pg.inner_text('.learn-entry')).lower())
-        # In WebKit on a machine without a graphics card this phone page has crashed at the first tap, four runs in a row,
-        # with the tilted board and its moving marks drawn in software. Light mode and the flat board (the game's own
-        # settings for slow devices) are switched on for it there, to see whether the drawing load is what kills the page.
         he = await b.new_page(viewport={'width': 390, 'height': 844}, has_touch=True)
-        # (a new page has its own storage, so the setting is put in before the page's script runs)
-        if NAME == 'webkit': await he.add_init_script("try { localStorage.setItem('simba-lite-pref', 'on'); localStorage.setItem('simba-view', 'flat'); } catch {}")
         he.on('pageerror', lambda e: errs.append(str(e)))
         await he.goto(BASE + '/he-play-with-simba#learn-check'); await he.wait_for_timeout(1500)
         q = await he.inner_text('.question')
