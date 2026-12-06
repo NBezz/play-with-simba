@@ -1710,3 +1710,8 @@ html[data-theme=beach] .link-note{background:#fff3dc;color:#4a2f00}
 .link-note.signed{border-color:#4fd18b;background:rgba(79,209,139,.14)}
 html[data-theme=beach] .link-note.signed{background:#e2f7ea;color:#0b4a2a}
 .sign-pub{font-family:ui-monospace,Menlo,Consolas,monospace;font-size:.75rem}
+.weak-box{margin:.6rem 0;padding-top:.6rem;border-top:1px solid rgba(255,255,255,.14)}
+/* ---------- version 159 ---------- */
+/* on a phone the evaluation bar sits at the very edge: its number opens inward instead of hanging off the screen */
+@media (max-width:899px){.eval-num{inset-inline-start:auto;left:2px;right:auto;transform:none}[dir=rtl] .eval-num{left:auto;right:2px;transform:none}}
+@media (max-width:899px){.menorah.on-board{width:46px;top:-16px}}

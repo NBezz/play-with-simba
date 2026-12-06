@@ -53,6 +53,8 @@ jobs:
         if: always()
       - name: Course
         run: python test/learn_e2e.py
+        env:
+          SIMBA_DIAG: ${{ matrix.browser == 'webkit' && '1' || '0' }}
         if: always()
       - name: Version 153
         run: python test/v153_e2e.py
@@ -68,6 +70,12 @@ jobs:
         if: always()
       - name: Version 158
         run: python test/v158_e2e.py
+        if: always()
+      - name: Version 159
+        run: python test/v159_e2e.py
+        if: always()
+      - name: Hebrew on a phone
+        run: python test/rtl_e2e.py
         if: always()
       - name: Under the site's content policy
         run: python test/csp_e2e.py

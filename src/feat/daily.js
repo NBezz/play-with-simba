@@ -1,7 +1,7 @@
 // Part of the game loaded on demand: daily (see PARTS in app.js). It imports nothing from the page:
 // everything shared comes in through X, and what the page needs back is returned at the end.
 export default X => {
-const {loadDailyAround, findDaily, $, Chess, MATES, app, badges, banner, board, catPop, explainText, h, head, hwEntry, ic, lang, learnEntry, loadThemes, mateStore, panel, pause, pick, pickDaily, pieceSVG, rating, repEntry, respect, setMode, sound, streak, t, themeDone, today, uciMove, winEntry} = X;
+const {loadDailyAround, findDaily, loadTheme, $, Chess, MATES, app, badges, banner, board, catPop, explainText, h, head, hwEntry, ic, lang, learnEntry, loadThemes, mateStore, panel, pause, pick, pickDaily, pieceSVG, rating, repEntry, respect, setMode, sound, streak, t, themeDone, today, uciMove, winEntry} = X;
 class DailyController {
   constructor() {
     app.dataset.phase = 'puzzle';
@@ -29,9 +29,9 @@ class DailyController {
   // the next puzzle of a theme: the unsolved one closest to the player's rating
   async train(theme) {
     const data = await loadThemes();
-    if (!data || X.controller !== this) return;
+    let all = []; try { all = await loadTheme(theme); } catch {}
+    if (!data || !all.length || X.controller !== this) return;
     const done = new Set(themeDone.get()[theme] || []), r = rating.get().r;
-    const all = data.themes[theme].map(i => data.puz[i]);
     const open = all.filter(p => !done.has(p[0]) && p[0] !== this.p?.[0]);
     const pool = open.length ? open : all;
     const p = pool.reduce((a, b) => Math.abs(b[3] - r - 50) < Math.abs(a[3] - r - 50) ? b : a);
@@ -56,8 +56,8 @@ class DailyController {
     loadThemes().then(data => {
       if (!data) { box.remove(); return; }
       const done = themeDone.get();
-      grid.replaceChildren(...Object.keys(data.themes).filter(k => data.info[k]).map(k => {
-        const info = data.info[k], n = (done[k] || []).length, total = data.themes[k].length;
+      grid.replaceChildren(...Object.keys(data.counts).filter(k => data.info[k]).map(k => {
+        const info = data.info[k], n = (done[k] || []).length, total = data.counts[k];
         const b = h('button', {type: 'button', class: 'theme-btn' + (this.theme === k ? ' current' : ''), onclick: () => this.train(k)},
           h('span', {class: 'theme-pc'}), h('span', {}, h('strong', {text: pick(info.name, lang)}), h('small', {text: t('themeProgress', {n, total})})),
           h('i', {class: 'theme-bar', style: `--p:${Math.min(1, n / Math.min(total, 20))}`}));
