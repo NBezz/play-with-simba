@@ -83,6 +83,9 @@ jobs:
       - name: Version 162
         run: python test/v162_e2e.py
         if: always()
+      - name: Version 163, the app's copy
+        run: python test/app_e2e.py
+        if: always()
       - name: Hebrew on a phone
         run: python test/rtl_e2e.py
         if: always()

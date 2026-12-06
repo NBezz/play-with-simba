@@ -67,7 +67,7 @@ import bdWeek from './art/badge-week.webp?url';
 import {T, pick, prefix, PUZZLES, PLAYERS, STORIES, VOICE, DONATE, LANGS, OPENINGS, ARCHIVE_NAMES, PIECE_NAMES} from './content.js';
 
 const lang = LANGS.includes(document.documentElement.lang) ? document.documentElement.lang : 'en';
-const APP_VERSION = '162';
+const APP_VERSION = '163';
 // the last few script errors are kept in memory for the "report a problem" text (nothing is sent anywhere)
 const lastErrors = [];
 addEventListener('error', e => { lastErrors.push(String(e.message || e.error || 'error').slice(0, 160) + (e.lineno ? ' @' + e.lineno : '')); if (lastErrors.length > 8) lastErrors.shift(); });
@@ -95,7 +95,13 @@ const h = (tag, attrs = {}, ...children) => {
   el.append(...children.filter(c => c !== null && c !== undefined && c !== false));
   return el;
 };
-const site = path => '/' + prefix(lang) + path;
+// ---- inside the store app (Capacitor): the game's own files are in the app, the club's site is elsewhere ----
+const IN_APP = !!(window.Capacitor && typeof window.Capacitor.isNativePlatform === 'function' && window.Capacitor.isNativePlatform());
+const SITE = 'https://tsamerethashivyon.com';
+if (IN_APP) document.documentElement.dataset.app = window.Capacitor.getPlatform?.() || '1';
+// a path on the club's site: on the web it stays a path, in the app it becomes the site's full address
+const siteUrl = u => (IN_APP && typeof u === 'string' && u.startsWith('/') && !u.startsWith('//')) ? SITE + u : u;
+const site = path => siteUrl('/' + prefix(lang) + path);
 const ic = (name, extra = {}) => { const w = document.createElement('span'); w.className = 'ico-wrap'; w.setAttribute('aria-hidden', 'true'); w.innerHTML = icon(name, {rtl: lang === 'he', ...extra}); return w; };
 const sanText = san => h('bdi', {dir: 'ltr', class: 'san'}, san);
 
@@ -1134,16 +1140,16 @@ function buildStories() {
     let media;
     if (s.photo) {
       media = h('figure', {class: 'story-media'},
-        h('img', {src: s.photo.src, width: s.photo.w, height: s.photo.h, loading: 'lazy', decoding: 'async', alt: pick(s.photo.caption, lang)}),
+        h('img', {src: siteUrl(s.photo.src), width: s.photo.w, height: s.photo.h, loading: 'lazy', decoding: 'async', alt: pick(s.photo.caption, lang)}),
         h('figcaption', {text: pick(s.photo.caption, lang)}));
     } else {
       media = h('figure', {class: 'story-media diagram'}, miniBoard(s.diagram, {flipped: s.flipped, label: pick(s.diagramAlt, lang)}), h('figcaption', {text: pick(s.diagramAlt, lang)}));
     }
     const a = s.action;
     const action = a.kind === 'link'
-      ? h('a', {class: 'button primary', href: a.href(lang)}, t(a.label), ic('external'))
+      ? h('a', {class: 'button primary', href: siteUrl(a.href(lang))}, t(a.label), ic('external'))
       : h('button', {type: 'button', class: 'primary', onclick: () => a.kind === 'play' ? setMode('play') : a.kind === 'hw' ? setMode('hw') : setMode('puzzle', {puzzle: a.puzzle})}, t(a.label));
-    const srcUrl = typeof s.source.url === 'function' ? s.source.url(lang) : s.source.url;
+    const srcUrl = siteUrl(typeof s.source.url === 'function' ? s.source.url(lang) : s.source.url);
     track.append(h('li', {class: 'story', id: 'story-' + s.id, onpointermove: tiltCard, onpointerleave: untiltCard, 'aria-roledescription': 'slide', 'aria-label': t('cardOf', {n: i + 1, total: STORIES.length})},
       media,
       h('div', {class: 'story-body'},
@@ -1316,7 +1322,7 @@ function comfortMenu() {
   const bigBtn = h('button', {type: 'button', class: 'ctl small', id: 'big-text', 'aria-pressed': String(big), onclick: () => { big = !big; try { localStorage.setItem('simba-big', big ? '1' : '0'); } catch {} if (big) root.dataset.big = '1'; else delete root.dataset.big; bigBtn.setAttribute('aria-pressed', String(big)); }}, t('bigText'));
   // on a phone the toolbar keeps fewer buttons: the day/night switch and Simba's remarks are here instead
   const proxy = id => { const src = $('#' + id); if (!src) return ''; const b = h('button', {type: 'button', class: 'ctl small phone-only', 'data-proxy': id, onclick: () => { src.click(); sync(); }}); const sync = () => { b.replaceChildren(...[...src.childNodes].map(n => n.cloneNode(true)), h('span', {text: src.getAttribute('aria-label') || src.title || ''})); const ap = src.getAttribute('aria-pressed'); if (ap) b.setAttribute('aria-pressed', ap); }; sync(); return b; };
-  return h('div', {class: 'comfort'}, h('div', {class: 'comfort-row phone-only'}, proxy('theme-toggle'), proxy('talk-toggle')), h('h3', {text: t('liteTitle')}), h('div', {class: 'comfort-row'}, liteBtn('auto', t('liteAuto')), liteBtn('on', t('liteOn')), liteBtn('off', t('liteOff'))), note,
+  return h('div', {class: 'comfort'}, h('div', {class: 'comfort-row phone-only'}, proxy('theme-toggle'), proxy('talk-toggle')), reminderRow(), h('h3', {text: t('liteTitle')}), h('div', {class: 'comfort-row'}, liteBtn('auto', t('liteAuto')), liteBtn('on', t('liteOn')), liteBtn('off', t('liteOff'))), note,
     h('div', {class: 'comfort-row'}, bigBtn, h('button', {type: 'button', class: 'ctl small', id: 'report-problem', onclick: () => { closePop(); problemDialog(); }}, t('problemBtn'))),
     // the licences of everything the game is built from: the list kept on the site, and Stockfish's own notes
     h('p', {class: 'fine licences'}, h('a', {id: 'licences-link', href: '/play-with-simba/licenses.txt', target: '_blank', rel: 'noopener', text: t('licences')}), ' · ', h('a', {href: '/play-with-simba/stockfish/SOURCE.txt', target: '_blank', rel: 'noopener', text: t('licencesEngine')})));
@@ -1455,9 +1461,63 @@ if (app.dataset.mode === 'home') setTimeout(backupRemind, 1500);
     buttons.hidden = true; buttons.before(card);
   }
 }
+// ---------- the store app ----------
+// Links: the game's own pages open inside the app; anything else (the club's site, the press, Lichess, WhatsApp)
+// leaves the app, and only after a grown-up answers a sum (the stores ask this of games for children).
+const GAME_PAGE = /^\/((ru|he|fr)-)?play-with-simba(\.html)?$/;
+function grownUpGate(then) {
+  const a = 3 + Math.floor(Math.random() * 7), b = 4 + Math.floor(Math.random() * 6), right = a * b;
+  const choices = [right, right + a, right - b, right + 10].sort(() => Math.random() - .5);
+  const dlg = h('dialog', {class: 'sync-dialog grown-up-gate', dir: lang === 'he' ? 'rtl' : 'ltr'});
+  const close = () => { dlg.close(); dlg.remove(); };
+  dlg.append(h('h2', {text: t('gateTitle')}), h('p', {text: t('gateAsk', {a, b})}),
+    h('div', {class: 'gate-choices'}, ...choices.map(n => h('button', {type: 'button', class: 'ctl', onclick: () => { close(); if (n === right) then(); }}, String(n)))),
+    h('div', {class: 'hw-share'}, h('button', {type: 'button', class: 'text-link', onclick: close}, t('syncCancel'))));
+  document.body.append(dlg); try { dlg.showModal(); } catch { dlg.setAttribute('open', ''); }
+}
+const openOutside = url => { const B = window.Capacitor?.Plugins?.Browser; if (B?.open) B.open({url}).catch(() => window.open(url, '_blank')); else window.open(url, '_blank'); };
+if (IN_APP) {
+  document.addEventListener('click', e => {
+    const a = e.target.closest?.('a[href]'); if (!a || e.defaultPrevented) return;
+    const raw = a.getAttribute('href'); if (!raw || raw.startsWith('#') || raw.startsWith('javascript:')) return;
+    const u = new URL(raw, location.href);
+    if (u.origin === location.origin) {
+      if (GAME_PAGE.test(u.pathname)) { if (!u.pathname.endsWith('.html')) { e.preventDefault(); location.href = u.pathname + '.html' + u.hash; } return; }
+      e.preventDefault(); grownUpGate(() => openOutside(SITE + u.pathname + u.search + u.hash)); return;
+    }
+    e.preventDefault(); grownUpGate(() => openOutside(u.href));
+  }, true);
+}
+// a light tap of the phone with the sounds of the game (only in the app, and only while the sound is on)
+if (IN_APP) {
+  const feel = {move: 'LIGHT', capture: 'MEDIUM', check: 'HEAVY', win: 'success', wrong: 'error'}, play = sound.play.bind(sound);
+  sound.play = kind => { const r = play(kind); try { const H = window.Capacitor?.Plugins?.Haptics, f = feel[kind]; if (H && f && sound.on !== false) (f === f.toUpperCase() ? H.impact({style: f}) : H.notification({type: f.toUpperCase()})).catch(() => {}); } catch {} return r; };
+}
+// the reminder of the day's puzzle: asked for in the look menu, at the hour the player picks; kept by the phone itself
+const reminder = {
+  get() { try { const d = JSON.parse(localStorage.getItem('simba-reminder') || 'null'); return d && Number.isInteger(d.h) ? d : null; } catch { return null; } },
+  async set(hour) {
+    const N = window.Capacitor?.Plugins?.LocalNotifications; if (!N) return false;
+    try { await N.cancel({notifications: [{id: 1}]}); } catch {}
+    if (hour == null) { try { localStorage.removeItem('simba-reminder'); } catch {} return true; }
+    const p = await N.requestPermissions().catch(() => ({display: 'denied'})); if (p.display !== 'granted') return false;
+    await N.schedule({notifications: [{id: 1, title: t('reminderTitle'), body: t('reminderBody'), schedule: {on: {hour, minute: 0}, allowWhileIdle: true}, extra: {open: '#daily'}}]});
+    try { localStorage.setItem('simba-reminder', JSON.stringify({h: hour})); } catch {} return true;
+  }
+};
+if (IN_APP) window.Capacitor?.Plugins?.LocalNotifications?.addListener?.('localNotificationActionPerformed', a => { const to = a?.notification?.extra?.open; if (to === '#daily') setMode('daily'); });
+function reminderRow() {
+  if (!IN_APP || !window.Capacitor?.Plugins?.LocalNotifications) return '';
+  const cur = reminder.get(), sel = h('select', {'aria-label': t('reminderTitle')}, h('option', {value: '', text: t('reminderOff')}), ...[8, 13, 16, 17, 18, 19].map(n => h('option', {value: String(n), text: String(n).padStart(2, '0') + ':00'})));
+  sel.value = cur ? String(cur.h) : '';
+  const note = h('p', {class: 'fine', role: 'status'});
+  sel.addEventListener('change', async () => { const ok = await reminder.set(sel.value === '' ? null : +sel.value); note.textContent = ok ? '' : t('reminderDenied'); if (!ok) sel.value = ''; });
+  return h('div', {class: 'comfort-row reminder-row'}, h('label', {}, t('reminderTitle') + ' ', sel), note);
+}
 // ---------- the installable app: a service worker keeps the game for instant starts and for playing offline ----------
 // (each page registers the worker for its own address only; automated browsers skip it unless a test asks for it)
-if ('serviceWorker' in navigator && (!navigator.webdriver || (() => { try { return sessionStorage.getItem('simba-sw') === '1'; } catch { return false; } })())) {
+// (the store app carries every file itself and needs no worker)
+if (!IN_APP && 'serviceWorker' in navigator && (!navigator.webdriver || (() => { try { return sessionStorage.getItem('simba-sw') === '1'; } catch { return false; } })())) {
   // a new version took over while the game is open: say so and offer to reload (never in the middle of a move by itself)
   const had = !!navigator.serviceWorker.controller;
   navigator.serviceWorker.addEventListener('controllerchange', () => {
@@ -1480,12 +1540,12 @@ if ('serviceWorker' in navigator && (!navigator.webdriver || (() => { try { retu
     document.body.append(dlg); try { dlg.showModal(); } catch { dlg.setAttribute('open', ''); }
   }}, ic('install'));
   $('.board-tools')?.prepend(btn);
-  addEventListener('beforeinstallprompt', e => { e.preventDefault(); offer = e; btn.hidden = false; });
+  addEventListener('beforeinstallprompt', e => { e.preventDefault(); if (IN_APP) return; offer = e; btn.hidden = false; });
   addEventListener('appinstalled', () => { btn.hidden = true; });
   // (only Safari can put the game on the home screen: inside another app's viewer, such as a chat app's built-in
   // browser, the button would only lead to instructions that cannot be followed there)
   const inApp = ios && !/Safari\//.test(navigator.userAgent);
-  if (ios && !standalone && !inApp) btn.hidden = false;
+  if (ios && !standalone && !inApp && !IN_APP) btn.hidden = false;
   addEventListener('offline', () => banner(t('offlineNote'), '', 'seen'));
 }
 // <X> what the parts loaded on demand share with the page (written by the split tool; mutable ones go through accessors)

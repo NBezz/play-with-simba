@@ -1785,3 +1785,12 @@ html[data-engine=webkit] .board-host.view-3d .stamp{transform:translate(-50%,-50
 }
 /* while a piece is picked, its move dots matter most: the threat marks step back */
 .board:has(.square[data-selected]) .square:not([data-selected]) .sq-alert{opacity:.25;transition:opacity .2s}
+/* ---------- version 163: inside the store app ---------- */
+/* no donation link inside the app (the stores have their own rules for giving money in apps); the site keeps it */
+html[data-app] .support-link,html[data-app] [data-give]{display:none!important}
+.grown-up-gate .gate-choices{display:grid;grid-template-columns:repeat(2,1fr);gap:.5rem;margin:.6rem 0}
+.grown-up-gate .gate-choices .ctl{font-size:1.2rem;justify-content:center}
+.reminder-row label{display:flex;align-items:center;gap:.5rem;flex-wrap:wrap}
+.reminder-row select{font:inherit;padding:.3rem .5rem;border-radius:8px}
+/* the phone's notch and home bar: the page keeps clear of them */
+html[data-app] body{padding-top:env(safe-area-inset-top);padding-bottom:env(safe-area-inset-bottom)}

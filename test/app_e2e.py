@@ -1,0 +1,84 @@
+# The store app's copy of the game (mobile/www, made by scripts/app-www.mjs), run in a browser with a stand-in for
+# the phone's native side (window.Capacitor with Haptics, LocalNotifications and Browser that only record calls).
+# Checks that the game plays from its own files, that links leave the app only after the grown-ups' sum, that site
+# pictures come from the site, that the donation link and the install button are gone, and the daily reminder.
+import asyncio, sys, os, subprocess, json, time, re
+from playwright.async_api import async_playwright
+from browser import launch
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+WWW = os.path.join(ROOT, 'mobile', 'www'); PORT = 4175; BASE = f'http://localhost:{PORT}'
+res = []
+def check(name, ok, info=''): res.append(ok); print('PASS' if ok else 'FAIL', name, '' if ok else info)
+NATIVE = """
+window.__calls = [];
+const rec = (p, m) => (...a) => { window.__calls.push([p, m, JSON.parse(JSON.stringify(a))]); return Promise.resolve(m === 'requestPermissions' ? {display: 'granted'} : {}); };
+window.Capacitor = {isNativePlatform: () => true, getPlatform: () => 'ios', Plugins: {
+  Haptics: {impact: rec('Haptics', 'impact'), notification: rec('Haptics', 'notification')},
+  LocalNotifications: {requestPermissions: rec('LN', 'requestPermissions'), schedule: rec('LN', 'schedule'), cancel: rec('LN', 'cancel'), addListener: rec('LN', 'addListener')},
+  Browser: {open: rec('Browser', 'open')}}};
+"""
+async def main():
+    if not os.path.exists(os.path.join(WWW, 'index.html')):
+        subprocess.run(['node', os.path.join(ROOT, 'scripts', 'app-www.mjs')], check=True)
+    srv = subprocess.Popen([sys.executable, '-m', 'http.server', str(PORT), '--bind', '127.0.0.1'], cwd=WWW, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    time.sleep(1)
+    try:
+        async with async_playwright() as p:
+            b = await launch(p)
+            ctx = await b.new_context(viewport={'width': 402, 'height': 874}, has_touch=True, locale='ru-RU')
+            await ctx.add_init_script(NATIVE)
+            site_req = []
+            ctx.on('request', lambda r: site_req.append(r.url) if 'tsamerethashivyon.com' in r.url else None)
+            async def block(route): await route.fulfill(status=404, body='')
+            await ctx.route('https://tsamerethashivyon.com/**', block)
+            pg = await ctx.new_page(); errs = []; pg.on('pageerror', lambda e: errs.append(str(e)))
+            await pg.goto(BASE + '/index.html'); await pg.wait_for_url(re.compile(r'ru-play-with-simba\.html'), timeout=10000); await pg.wait_for_timeout(1200)
+            check('The first page opens the phone\'s language', pg.url.endswith('/ru-play-with-simba.html'), pg.url)
+            check('The page knows it is in the app', await pg.evaluate("document.documentElement.dataset.app") == 'ios')
+            check('No donation link and no install button in the app', await pg.evaluate("[...document.querySelectorAll('.support-link,[data-give]')].every(e => getComputedStyle(e).display === 'none') && document.querySelector('#install-toggle').hidden"))
+            check('No offline worker in the app', await pg.evaluate("navigator.serviceWorker ? navigator.serviceWorker.getRegistrations().then(r => r.length) : 0") == 0)
+            imgs = await pg.evaluate("[...document.querySelectorAll('.story img')].map(i => i.getAttribute('src'))")
+            check('Pictures from the club\'s site are asked from the site', imgs and all(s.startswith('https://tsamerethashivyon.com/assets/') for s in imgs if 'assets' in s), imgs[:3])
+            # a link to the site: the sum first, a wrong answer goes nowhere, the right one opens the site outside the app
+            await pg.evaluate("document.querySelector('#story-coach-teacher a.button').scrollIntoView()")
+            await pg.click('#story-coach-teacher a.button'); await pg.wait_for_selector('.grown-up-gate')
+            q = await pg.inner_text('.grown-up-gate p'); a, bb = map(int, re.findall(r'(\d+) × (\d+)', q)[0])
+            check('A link to the site asks the grown-ups\' sum and stays in the app', pg.url.endswith('/ru-play-with-simba.html'), pg.url)
+            await pg.click(f'.grown-up-gate .gate-choices button:not(:text-is("{a*bb}"))'); await pg.wait_for_timeout(200)
+            opened = await pg.evaluate("window.__calls.filter(c => c[0] === 'Browser')")
+            check('A wrong answer opens nothing', not opened and not await pg.is_visible('.grown-up-gate'), opened)
+            await pg.click('#story-coach-teacher a.button'); await pg.wait_for_selector('.grown-up-gate')
+            q = await pg.inner_text('.grown-up-gate p'); a, bb = map(int, re.findall(r'(\d+) × (\d+)', q)[0])
+            await pg.click(f'.grown-up-gate .gate-choices button:text-is("{a*bb}")'); await pg.wait_for_timeout(200)
+            opened = await pg.evaluate("window.__calls.filter(c => c[0] === 'Browser').map(c => c[2][0].url)")
+            check('The right answer opens the coach\'s page on the site, outside the app', opened == ['https://tsamerethashivyon.com/ru-chess-iskhakov'], opened)
+            # the language switch stays inside the app
+            await pg.click('.langs a[lang=he]'); await pg.wait_for_url(re.compile(r'he-play-with-simba\.html'), timeout=8000)
+            check('Switching language stays in the app and is remembered', await pg.evaluate("localStorage.getItem('simba-app-lang')") == 'he')
+            await pg.goto(BASE + '/index.html'); await pg.wait_for_url(re.compile(r'he-play-with-simba\.html'), timeout=8000)
+            await pg.click('.langs a[lang=ru]'); await pg.wait_for_url(re.compile(r'ru-play-with-simba\.html'), timeout=8000); await pg.wait_for_timeout(800)
+            # a game from the app's own files, with a tap of the phone on the move
+            await pg.goto(BASE + '/ru-play-with-simba.html#play'); await pg.wait_for_selector('label.choice:has(input[value=novice])', timeout=10000)
+            await pg.click('label.choice:has(input[value=novice])'); await pg.click('text=Начать партию'); await pg.wait_for_timeout(1500)
+            await pg.click('#board-host .square[data-square="e2"]'); await pg.click('#board-host .square[data-square="e4"]')
+            await pg.wait_for_function("() => window.__simba.controller.chess.history().length >= 2", timeout=20000)
+            taps = await pg.evaluate("window.__calls.filter(c => c[0] === 'Haptics').length")
+            check('A game plays from the app\'s own files, and the phone taps with the move', taps >= 1, taps)
+            await pg.goto('about:blank'); await pg.goto(BASE + '/ru-play-with-simba.html#daily'); await pg.wait_for_selector('.question', timeout=15000)
+            check('The puzzle of the day works from the app\'s files', len(await pg.inner_text('.question')) > 3)
+            # the reminder of the day's puzzle
+            await pg.goto('about:blank'); await pg.goto(BASE + '/ru-play-with-simba.html#play'); await pg.wait_for_timeout(1200)
+            await pg.click('#style-toggle'); await pg.wait_for_selector('.reminder-row select')
+            await pg.select_option('.reminder-row select', '17'); await pg.wait_for_timeout(400)
+            sch = await pg.evaluate("window.__calls.filter(c => c[1] === 'schedule').map(c => c[2][0].notifications[0])")
+            check('The reminder is set for 17:00 every day, in the page\'s language', sch and sch[-1]['schedule']['on'] == {'hour': 17, 'minute': 0} and 'задач' in sch[-1]['title'].lower(), sch)
+            await pg.select_option('.reminder-row select', ''); await pg.wait_for_timeout(300)
+            check('It can be switched off', await pg.evaluate("localStorage.getItem('simba-reminder')") is None)
+            check('Nothing is asked from other sites than the club\'s', all('tsamerethashivyon.com' in u for u in site_req))
+            check('No page errors', not errs, errs[:3])
+            await b.close()
+    finally:
+        srv.terminate()
+    print(f'{sum(res)}/{len(res)} passed')
+    return all(res)
+sys.exit(0 if asyncio.run(main()) else 1)
