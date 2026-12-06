@@ -1800,3 +1800,10 @@ html[data-app]{-webkit-user-select:none;user-select:none;-webkit-touch-callout:n
 html[data-app] body{overscroll-behavior:none}
 html[data-app] :is(button,a,.square,.board,label,select){touch-action:manipulation}
 html[data-app] :is(input,textarea,[contenteditable],.selectable,pre,code){-webkit-user-select:text;user-select:text;-webkit-touch-callout:default}
+/* v164: on narrow phones (360 px, many Android phones) the four languages stayed on one line only by wrapping into
+   two rows and cutting the club's name; now the languages keep their size and the name gives way first */
+@media (max-width:400px){
+  .topbar{gap:.5rem}
+  .langs{flex:none;flex-wrap:nowrap;gap:0}
+  .brand{flex:1 1 auto;min-width:0;font-size:.8rem;letter-spacing:0}
+}

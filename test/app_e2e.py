@@ -106,6 +106,12 @@ async def main():
             check('No zoom on a double tap, the page reaches under the notch', 'user-scalable=no' in vp and 'viewport-fit=cover' in vp, vp)
             check('No stray selection of the page\'s text', await pg.evaluate("getComputedStyle(document.body).webkitUserSelect || getComputedStyle(document.body).userSelect") == 'none')
             check('Nothing is asked from other sites than the club\'s', all('tsamerethashivyon.com' in u for u in site_req))
+            small = await b.new_page(viewport={'width': 360, 'height': 640})
+            for pgname in ('play-with-simba', 'fr-play-with-simba', 'ru-play-with-simba'):
+                await small.goto(f'{BASE}/{pgname}.html'); await small.wait_for_timeout(800)
+                hgt = await small.evaluate("document.querySelector('.topbar').getBoundingClientRect().height")
+                check(f'On a 360 px phone the top bar is one line ({pgname})', hgt < 70, hgt)
+            await small.close()
             check('No page errors', not errs, errs[:3])
             await b.close()
     finally:
