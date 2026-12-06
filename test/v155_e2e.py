@@ -93,7 +93,7 @@ async def main():
         await pg.wait_for_selector('.report-dialog', timeout=5000)
         txt = await pg.inner_text('.report-dialog')
         cells = await pg.evaluate("[...document.querySelectorAll('.report-dialog .course-cell')].map(c => c.className.replace('course-cell', '').trim())")
-        check('Summary shows the course lesson by lesson', len(cells) == 12 and cells[0] == 'full' and cells[6] == '' and 'Уроки курса' in txt, [cells])
+        check('Summary shows the course lesson by lesson', len(cells) == 15 and cells[0] == 'full' and cells[6] == '' and 'Уроки курса' in txt, [cells])
         check('Summary names the hardest steps', 'Трудные шаги' in txt and 'шаг 2: ошибок 4' in txt, txt[-400:])
         await pg.screenshot(path='shots/v155-report.png')
         await pg.click('.report-dialog button:has-text("Закрыть")')

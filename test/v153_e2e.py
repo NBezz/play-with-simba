@@ -120,7 +120,7 @@ async def main():
         check('A name is asked for', 'впишите имя' in await coach.inner_text('.group-dialog'))
         await coach.fill('.group-dialog input[aria-label="Ученик"]', 'Даня'); await coach.click('.group-dialog .group-add button'); await coach.wait_for_selector('.group-table tbody tr', timeout=5000)
         row = await coach.inner_text('.group-table tbody tr')
-        check('Row with the name, the rating and the course', 'Даня' in row and '±' in row and '/12' in row, row)
+        check('Row with the name, the rating and the course', 'Даня' in row and '±' in row and '/15' in row, row)
         await coach.evaluate("window.__simbaNoPrint = true"); await coach.click('.group-dialog button:has-text("Распечатать таблицу")')
         check('Printable sheet without the remove column', await coach.locator('.print-sheet.group-sheet').count() == 1)
         check('Kept on the coach\'s device only, by name', (await coach.evaluate("JSON.parse(localStorage.getItem('simba-group'))[0].name")) == 'Даня')

@@ -1,7 +1,7 @@
 // Part of the game loaded on demand: play (see PARTS in app.js). It imports nothing from the page:
 // everything shared comes in through X, and what the page needs back is returned at the end.
 export default X => {
-const {$, Cancelled, Chess, HUMAN_MAX, HUMAN_MIN, THUMB, alertsFor, announce, app, badges, board, bot, catPop, clearResult, explainText, figurine, flyCapture, gameId, h, head, hideHud, humanElo, ic, lang, levelElo, loadEco, logStore, longDate, moveWords, openReview, openReviewT, openingInfo, panel, rating, renderHud, repStore, respect, seenOpenings, sheetToSan, showNextSteps, showOpening, showResult, simbaLineMove, simbaNap, simbaPeek, sound, stopReview, t, tweakFor, voice, winStore} = X;
+const {$, banner, Cancelled, Chess, HUMAN_MAX, HUMAN_MIN, THUMB, alertsFor, announce, app, badges, board, bot, catPop, clearResult, explainText, figurine, flyCapture, gameId, h, head, hideHud, humanElo, ic, lang, levelElo, loadEco, logStore, longDate, moveWords, openReview, openReviewT, openingInfo, panel, rating, renderHud, repStore, respect, seenOpenings, sheetToSan, showNextSteps, showOpening, showResult, simbaLineMove, simbaNap, simbaPeek, sound, stopReview, t, tweakFor, voice, winStore} = X;
 function parseGame(text) {
   const src = sheetToSan(String(text || '').slice(0, 20000)).trim();
   if (!src) return null;
@@ -47,7 +47,7 @@ function ownGamesBox(play) {
   };
   return h('details', {class: 'own-box'}, h('summary', {text: t('ownGameTitle')}), h('p', {class: 'fine', text: t('ownGameLead')}),
     area, h('div', {class: 'hw-share'}, side, h('button', {type: 'button', class: 'ctl strong', onclick: () => { const g = parseGame(area.value); if (!g) { msg.textContent = t('ownGameBad'); return; } open(g, side.value, t('ownGameLabel')); }}, ic('chart'), t('ownGameReview'))),
-    h('p', {class: 'fine own-sep', text: t('ownGameOr')}), h('p', {class: 'fine third-party-note', text: t('lichessNote')}),
+    h('p', {class: 'fine own-sep', text: t('ownGameOr')}),
     h('div', {class: 'group-add'}, nick, h('button', {type: 'button', class: 'ctl', onclick: load}, t('ownGameLoad'))), h('p', {class: 'fine', text: t('ownGamePrivacy')}), list, msg);
 }
 class PlayController {
@@ -129,7 +129,7 @@ class PlayController {
     $('#board-controls').replaceChildren();
   }
   start(from = null) {
-    this.played = null;
+    this.played = null; this.gmDown = bot.sfDown && this.settings.level === 'gm';
     this.token++; bot.cancel(); stopReview();
     // from = {fen, colour, label}: a game of the tournament continued against Simba from a chosen move
     this.from = from;
@@ -147,6 +147,7 @@ class PlayController {
     // first Grandmaster game: show how much of the engine has arrived instead of a silent wait
     // while Stockfish thinks, the status line shows how deep it has already looked
     bot.onDepth = d => { if (X.controller !== this || this.chess.turn() === this.colour) return; const el = this.status.querySelector('.thinking'); if (el && d && d < 100) { el.textContent = t('thinkingDepth', {d}); el.classList.remove('tick'); void el.offsetWidth; el.classList.add('tick'); } };
+    bot.onDown = () => { if (X.controller !== this || this.level !== 'gm') return; this.gmDown = true; banner(t('gmDown'), t('gmDownSub'), 'seen'); this.update(); };
     bot.onLoad = p => { if (X.controller !== this) return; this.loadPct = p; this.status.classList.toggle('loading', p < 100); this.status.style.setProperty('--load', p + '%'); this.update(); };
     this.movesList = h('ol', {class: 'move-list', dir: 'ltr'});
     this.helped = false; this.evalHist = [0]; this.firedShown = false; this.mateShown = false; this.listCount = 0; this.lostStreak = 0; this.spark = h('div', {class: 'live-spark', 'aria-hidden': 'true'});
@@ -176,6 +177,7 @@ class PlayController {
     if (this.loadPct === undefined) this.loadPct = 100;
     const thinking = bot.busy && this.chess.turn() !== this.colour;
     this.status.replaceChildren();
+    if (this.gmDown && this.level === 'gm') this.status.append(h('span', {class: 'gm-down', role: 'note', text: t('gmDown')}));
     if (this.over) this.status.append(h('strong', {text: this.over}));
     else if (thinking && this.loadPct < 100) this.status.append(h('span', {class: 'thinking', text: t('gmLoading', {p: this.loadPct})}));
     else if (thinking) this.status.append(h('span', {class: 'thinking', text: t('thinking')}));
@@ -350,7 +352,8 @@ class PlayController {
     this.ratingChange = null;
     if (this.from || this.rated || this.chess.history().length < 6) return;
     this.rated = true;
-    const nominal = this.settings.human && ['novice', 'club'].includes(this.level) ? humanElo(this.settings.human) : levelElo(this.level, this.settings.gmElo);
+    // (a Grandmaster game that Stockfish could not play is counted against the Simba who really played it)
+    const nominal = this.settings.human && ['novice', 'club'].includes(this.level) ? humanElo(this.settings.human) : this.gmDown && this.level === 'gm' ? levelElo('master') : levelElo(this.level, this.settings.gmElo);
     // against a Simba who played softer than his level, the win is worth what that softer Simba is worth
     const real = this.played?.n ? humanElo(this.played.sum / this.played.n) : nominal;
     this.ratingChange = rating.update(Math.min(nominal, real), score);

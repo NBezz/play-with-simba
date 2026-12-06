@@ -28,4 +28,5 @@ jobs:
       - run: node test/alerts.mjs
       - run: node test/learn.mjs
       - run: node test/explain.mjs
+      - run: node test/sign.mjs
       - run: npm run build

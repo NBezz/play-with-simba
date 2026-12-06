@@ -1,7 +1,7 @@
 // Part of the game loaded on demand: hw (see PARTS in app.js). It imports nothing from the page:
 // everything shared comes in through X, and what the page needs back is returned at the end.
 export default X => {
-const {$, coachReportPanel, homeworkSheet, verifySheet, COACH, Chess, HOMEWORK, HW_KEEP, MILESTONES, app, atNoon, banner, board, bot, catPop, clock, copyText, diploma, explainText, forcesMate, fullFen, h, head, homeworkById, hwStore, hwTitle, ic, isMate, iso, keysIn2, lang, linkSet, logStore, longDate, matesIn1, ownStore, panel, pause, pick, prefix, printOut, repeatEntry, repeatSet, repeatStore, respect, setMode, solvedCount, sound, syncPanel, t, taskOf, today, uciMove, waLink} = X;
+const {$, trustOf, coachReportPanel, homeworkSheet, verifySheet, COACH, Chess, HOMEWORK, HW_KEEP, MILESTONES, app, atNoon, banner, board, bot, catPop, clock, copyText, diploma, explainText, forcesMate, fullFen, h, head, homeworkById, hwStore, hwTitle, ic, isMate, iso, keysIn2, lang, linkSet, logStore, longDate, matesIn1, ownStore, panel, pause, pick, prefix, printOut, repeatEntry, repeatSet, repeatStore, respect, setMode, solvedCount, sound, syncPanel, t, taskOf, today, uciMove, waLink} = X;
 class HomeworkController {
   constructor(which) {
     app.dataset.phase = 'puzzle';
@@ -12,7 +12,7 @@ class HomeworkController {
     this.choose(set || HOMEWORK.at(-1), false);
   }
   destroy() { this.token = (this.token || 0) + 1; clearTimeout(this.timer); bot.cancel(); board.clearArrows(); board.clearMarks(); }
-  hash() { return this.set.repeat ? '#hw-repeat' : this.set.custom ? '#hw=' + this.set.code : '#hw-' + this.set.id; }
+  hash() { return this.set.repeat ? '#hw-repeat' : this.set.custom ? '#hw=' + this.set.code + (this.set.sig ? '.' + this.set.sig : '') : '#hw-' + this.set.id; }
   link() { return location.origin + location.pathname + this.hash(); }
   states() { return this.set.positions.map((_, k) => this.rec.r[k] || ''); }
   // a set opens at its first position not yet done
@@ -41,8 +41,14 @@ class HomeworkController {
     this.actions = h('div', {class: 'puzzle-actions'});
     const wide = matchMedia('(min-width: 900px)').matches;
     // a set that came in a link and is not one of the player's own: said plainly, it is not from the club's list
-    const foreign = set.custom && !set.own && !set.repeat ? h('p', {class: 'link-note', role: 'note'}, ic('hint'), t('linkNote')) : '';
-    panel.replaceChildren(wide ? this.feedback : '', foreign, this.setCard(), this.diary(), this.archive());
+    const foreign = set.custom && !set.own && !set.repeat ? h('p', {class: 'link-note', role: 'note'}, ic('hint'), t(set.sig ? 'signChecking' : 'linkNote')) : '';
+    // a signed link: say whose it is once the signature is checked
+    if (foreign && set.sig) trustOf(set).then(tr => { if (!foreign.isConnected) return;
+      if (tr.k === 'coach') { foreign.className = 'link-note signed'; foreign.replaceChildren(ic('medal'), t('signOk', {name: tr.name || t('signCoach')})); }
+      else foreign.replaceChildren(ic('hint'), t('signBad') + ' ' + t('linkNote')); });
+    // (under the task itself, where a phone shows it too)
+    if (foreign) head.append(foreign);
+    panel.replaceChildren(wide ? this.feedback : '', this.setCard(), this.diary(), this.archive());
     $('#board-controls').replaceChildren(...[this.actions, wide ? null : this.feedback].filter(Boolean));
     this.renderActions();
   }

@@ -1,7 +1,7 @@
 // Part of the game loaded on demand: coach (see PARTS in app.js). It imports nothing from the page:
 // everything shared comes in through X, and what the page needs back is returned at the end.
 export default X => {
-const {loadQr, $, APP_VERSION, Chess, EMPTY_CELLS, HOMEWORK, LESSONS, TASKS, addDays, app, board, bot, cellsFen, coachDraft, copyText, encodeSet, fenCells, fullFen, h, head, homeworkById, hwStore, hwTitle, ic, iso, keysIn2, lang, learnLog, learnStore, legalFen, linkSet, logStore, longDate, matesIn1, miniBoard, ownStore, packLink, panel, pick, pieceLabel, pieceSVG, printBoard, printOut, rating, repeatStore, sanOf, setMode, streak, t, taskOf, today, unpackLink, waLink} = X;
+const {loadQr, coachKey, canSign, $, APP_VERSION, Chess, EMPTY_CELLS, HOMEWORK, LESSONS, TASKS, addDays, app, board, bot, cellsFen, coachDraft, copyText, encodeSet, fenCells, fullFen, h, head, homeworkById, hwStore, hwTitle, ic, iso, keysIn2, lang, learnLog, learnStore, legalFen, linkSet, logStore, longDate, matesIn1, miniBoard, ownStore, packLink, panel, pick, pieceLabel, pieceSVG, printBoard, printOut, rating, repeatStore, sanOf, setMode, streak, t, taskOf, today, unpackLink, waLink} = X;
 function sheetAnswer(set, p) {
   if (p[2]) return p[2];
   const task = taskOf(set, p), c = new Chess(fullFen(p[0]));
@@ -275,9 +275,20 @@ class CoachController {
         h('span', {}, h('strong', {text: (k + 1) + '. ' + t('task_' + task)}), h('small', {text: t(fen.endsWith(' w') ? 'sideW' : 'sideB')})),
         h('button', {type: 'button', class: 'text-link', onclick: () => { this.items.splice(k, 1); this.store(); this.renderList(); this.links(); }}, t('coachRemove'))))) : h('p', {class: 'fine', text: t('coachEmpty')}));
   }
-  links() {
+  // the coach's signature: a key made on this device; its public line goes to the club, which adds it to the game
+  keyBox() {
+    const k = coachKey.get(), box = h('details', {class: 'hw-sync-box sign-box'}, h('summary', {text: t('signTitle')}));
+    const body = h('div', {class: 'hw-sync'}, h('p', {class: 'fine', text: t(k ? 'signHave' : 'signLead')}));
+    if (!canSign()) body.append(h('p', {class: 'fine', text: t('signNoCrypto')}));
+    else if (k) body.append(h('input', {type: 'text', readonly: true, dir: 'ltr', class: 'sign-pub', value: k.pub, 'aria-label': t('signPub'), onfocus: e => e.target.select()}),
+      h('div', {class: 'hw-share'}, h('button', {type: 'button', class: 'ctl strong', onclick: e => copyText(k.pub, e.currentTarget)}, t('signCopy')),
+        (() => { const b = h('button', {type: 'button', class: 'text-link', onclick: () => { if (b.dataset.sure) { coachKey.drop(); this.links(); } else { b.dataset.sure = '1'; b.textContent = t('signDropSure'); } }}, t('signDrop')); return b; })()));
+    else body.append(h('div', {class: 'hw-share'}, h('button', {type: 'button', class: 'ctl', 'data-make-key': '', onclick: async () => { await coachKey.make(); this.links(); }}, ic('medal'), t('signMake'))));
+    box.append(body); return box;
+  }
+  async links() {
     if (!this.items.length) return this.linkBox.replaceChildren();
-    const code = encodeSet({title: this.title.trim(), date: this.date, positions: this.items});
+    const code = await coachKey.signed(encodeSet({title: this.title.trim(), date: this.date, positions: this.items}));
     const url = location.origin + location.pathname + '#hw=' + code;
     const text = t('coachInvite', {title: this.title.trim() || t('modeHw')}) + '\n' + url;
     this.linkBox.replaceChildren(h('h3', {text: t('coachLink')}),
@@ -285,7 +296,8 @@ class CoachController {
       h('div', {class: 'hw-share'},
         h('button', {type: 'button', class: 'ctl strong', onclick: e => copyText(url, e.currentTarget)}, t('coachCopy')),
         h('a', {class: 'ctl', href: waLink(text), target: '_blank', rel: 'noopener'}, ic('external'), t('coachWa')),
-        h('button', {type: 'button', class: 'ctl', onclick: () => setMode('hw', {puzzle: 'link:' + code})}, t('coachTry'))));
+        h('button', {type: 'button', class: 'ctl', onclick: () => setMode('hw', {puzzle: 'link:' + code})}, t('coachTry'))),
+      h('p', {class: 'fine sign-state', text: t(code.includes('.') ? 'signOn' : 'signOff')}), this.keyBox());
   }
 }
 

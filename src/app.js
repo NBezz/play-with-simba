@@ -50,6 +50,8 @@ import thShock from './art/thumb-shock.webp?url';
 const THUMB = {novice: thNovice, club: thClub, expert: thExpert, master: thMaster, gm: thGm};
 import {Board, miniBoard, pieceLabel} from './board.js';
 import {rawCopy, restore as restoreProgress, safeText, snapshot, merge as mergeProgress, apply as applyProgress, summary as progressSummary, encode as encodeProgress, decode as decodeProgress, pack as packLink, unpack as unpackLink} from './transfer.js';
+import {makeKey, sign as signCode, signer, canSign, SIG_RE} from './sign.js';
+import {COACH_KEYS} from './coach-keys.js';
 import {HOMEWORK, TOPICS, TASKS, COACH, isMate, matesIn1, forcesMate, keysIn2, taskOf, homeworkById, encodeSet, decodeSet, fullFen} from './homework.js';
 import {icon} from './icons.js';
 import {installPieces, pieceSVG, geoMini} from './pieces.js';
@@ -65,7 +67,7 @@ import bdWeek from './art/badge-week.webp?url';
 import {T, pick, prefix, PUZZLES, PLAYERS, STORIES, VOICE, DONATE, LANGS, OPENINGS, ARCHIVE_NAMES, PIECE_NAMES} from './content.js';
 
 const lang = LANGS.includes(document.documentElement.lang) ? document.documentElement.lang : 'en';
-const APP_VERSION = '157';
+const APP_VERSION = '158';
 // the last few script errors are kept in memory for the "report a problem" text (nothing is sent anywhere)
 const lastErrors = [];
 addEventListener('error', e => { lastErrors.push(String(e.message || e.error || 'error').slice(0, 160) + (e.lineno ? ' @' + e.lineno : '')); if (lastErrors.length > 8) lastErrors.shift(); });
@@ -178,6 +180,8 @@ const bot = {
       if (e instanceof Cancelled || !live()) throw new Cancelled();
       this.sfId = null;
       this.onLoad?.(100);
+      // said once, not kept quiet: the player chose Stockfish and is getting Simba's own strongest play instead
+      if (!this.sfDown) { this.sfDown = true; try { this.onDown?.(); } catch {} }
       return this.ask(fen, elo === 'hint' ? 'hint' : 'master', history);
     }
   },
@@ -255,7 +259,16 @@ function transit(change, kind = 'mode') {
 // back (kept in F). A part never imports the page's script, so no module can load twice.
 // (data files a part needs are fetched by the page's own loaders below: a part holds no import of its own, so the build
 // has no reason to make it import a helper from the page script)
-const loadQr = () => import('qrcode-generator'), loadStockfish = () => import('./stockfish-bot.js'), loadDailyPuzzles = () => import('./daily-puzzles.js');
+const loadQr = () => import('qrcode-generator'), loadStockfish = () => import('./stockfish-bot.js');
+// the puzzles of the day come in eight parts by rating (see vite.config.js); only the parts around a rating are fetched
+const DAILY_PARTS = [() => import('virtual:daily-band-0'), () => import('virtual:daily-band-1'), () => import('virtual:daily-band-2'), () => import('virtual:daily-band-3'),
+  () => import('virtual:daily-band-4'), () => import('virtual:daily-band-5'), () => import('virtual:daily-band-6'), () => import('virtual:daily-band-7')];
+const dailyBandOf = r => Math.max(0, Math.min(DAILY_PARTS.length - 1, Math.floor((r - 400) / 300))), dailyGot = {};
+const dailyBand = k => dailyGot[k] ||= DAILY_PARTS[k]().then(m => m.DAILY, e => { delete dailyGot[k]; throw e; });
+// every puzzle within `reach` points of a rating, in the order of the full list
+const loadDailyAround = async (r, reach = 200) => { const ks = []; for (let k = dailyBandOf(r - reach); k <= dailyBandOf(r + reach); k++) ks.push(k); return (await Promise.all(ks.map(dailyBand))).flat(); };
+// one puzzle by its id, wherever it is (today's puzzle after the rating has moved to another part)
+const findDaily = async id => { for (let k = 0; k < DAILY_PARTS.length; k++) { const p = (await dailyBand(k)).find(x => x[0] === id); if (p) return p; } return null; };
 const F = {}, partLoads = {};
 const PARTS = {review: () => import('./feat/review.js'), games: () => import('./feat/games.js'), mate: () => import('./feat/mate.js'), play: () => import('./feat/play.js'), coach: () => import('./feat/coach.js'), hw: () => import('./feat/hw.js'),
   learn: () => import('./feat/learn.js'), rep: () => import('./feat/rep.js'), daily: () => import('./feat/daily.js'), puzzle: () => import('./feat/puzzle.js')};
@@ -312,8 +325,8 @@ function fromHash() {
   if (location.hash === '#daily') return setMode('daily', {push: false});
   const hw = /^#hw(?:-([0-9a-z-]+))?$/.exec(location.hash);
   if (hw) return setMode('hw', {push: false, puzzle: hw[1] || null});
-  const hl = /^#hw=([A-Za-z0-9_-]+)$/.exec(location.hash);
-  if (hl) return setMode('hw', {push: false, puzzle: 'link:' + hl[1]});
+  const hl = /^#hw=([A-Za-z0-9_-]+)(?:\.([A-Za-z0-9_-]{80,90}))?$/.exec(location.hash);
+  if (hl) return setMode('hw', {push: false, puzzle: 'link:' + hl[1] + (hl[2] ? '.' + hl[2] : '')});
   if (location.hash === '#coach') return setMode('coach', {push: false});
   const rp2 = /^#rep=([zj][A-Za-z0-9_-]{20,})$/.exec(location.hash);
   if (rp2) { unpackLink(rp2[1], 6000).then(x => { const r = x && x.k === 'rep' ? repClean(x) : null; if (!r) return banner(t('hwBadLink'), '', 'failed'); history.replaceState(null, '', location.pathname); repLinkDialog(r); }); return setMode('daily', {push: false}); }
@@ -780,14 +793,32 @@ function ownPositions(moments, fens, best, evals, forPlayer) {
   return out;
 }
 // a set carried in the coach's link, in the same shape as a built-in one
-function linkSet(code) {
+// the coaches whose signature the game knows (in an automated browser a test may add its own)
+const trustedKeys = () => [...COACH_KEYS, ...(navigator.webdriver && Array.isArray(window.__simbaTestKeys) ? window.__simbaTestKeys : [])];
+// the coach's own key, on the coach's device only
+const coachKey = {
+  get() { try { const k = JSON.parse(localStorage.getItem('simba-coach-key') || 'null'); return k && k.priv && typeof k.pub === 'string' ? k : null; } catch { return null; } },
+  async make() { const k = await makeKey(); try { localStorage.setItem('simba-coach-key', JSON.stringify(k)); } catch {} return k; },
+  drop() { try { localStorage.removeItem('simba-coach-key'); } catch {} },
+  // the link's code with this device's signature, or the bare code when there is no key
+  async signed(code) { const k = this.get(); if (!k || !canSign()) return code; try { return code + '.' + await signCode(code, k.priv); } catch { return code; } }
+};
+// whose link this is: 'coach' with the coach's name when a known key signed it, 'bad' when a signature fits no known
+// key, 'none' without a signature (kept on the set, checked once)
+const trustOf = set => set.trust ||= (async () => {
+  if (!set.sig) return {k: 'none'};
+  const by = canSign() ? await signer(set.code, set.sig, trustedKeys()) : null;
+  return by ? {k: 'coach', name: Array.isArray(by.name) ? pick(by.name, lang) : ''} : {k: 'bad'};
+})();
+function linkSet(codeAndSig) {
+  const [code, sig = ''] = String(codeAndSig).split('.');
   const d = decodeSet(code);
   if (!d) return null;
   const positions = d.positions.filter(([fen]) => legalFen(fen)).map(([fen, task]) => [fen, 0, null, task]);
   if (!positions.length) return null;
   let x = 0; for (const ch of code) x = (x * 31 + ch.charCodeAt(0)) | 0;
   const own = ownStore.all().some(o => o.code === code);
-  return {id: 'link-' + (x >>> 0).toString(36), custom: true, own, code, title: d.title, date: d.date, task: positions[0][3], positions};
+  return {id: 'link-' + (x >>> 0).toString(36), custom: true, own, code, sig: SIG_RE.test(sig) ? sig : '', title: d.title, date: d.date, task: positions[0][3], positions};
 }
 async function copyText(text, btn) {
   try { await navigator.clipboard.writeText(text); }
@@ -1430,7 +1461,7 @@ if ('serviceWorker' in navigator && (!navigator.webdriver || (() => { try { retu
   addEventListener('offline', () => banner(t('offlineNote'), '', 'seen'));
 }
 // <X> what the parts loaded on demand share with the page (written by the split tool; mutable ones go through accessors)
-const X = {$, addDays, alertsFor, announce, app, APP_VERSION, atNoon, badges, banner, board, bot, Cancelled, CAP, catLeap, catPop, cellsFen, Chess, clampEval, clearResult, clock, COACH, coachDraft, coachReportPanel, get controller() { return controller; }, set controller(v) { controller = v; }, copyText, COVERS, diploma, EMPTY_CELLS, encodeSet, explainBadText, explainText, fenCells, figurine, flyCapture, forcesMate, fullFen, gameId, h, head, hideHud, HOMEWORK, homeworkById, homeworkSheet, HUMAN_MAX, HUMAN_MIN, humanElo, HW_KEEP, hwEntry, hwStore, hwTitle, ic, isMate, iso, jerSmallUrl, jerUrl, keysIn2, lang, LANG_I, learnEntry, learnLog, learnStore, legalFen, LESSONS, levelElo, lineMoves, linkSet, loadArchive, loadDailyPuzzles, loadEco, loadQr, loadStockfish, loadThemes, logStore, longDate, makeWorker, MARK, MATES, matesIn1, mateStart, mateStore, MILESTONES, miniBoard, moveWords, openingInfo, openReview, openReviewT, ownPositions, ownStore, packLink, panel, pause, pick, pickDaily, pieceLabel, pieceSVG, PLAYERS, playNow, playWin, pname, POSE, prefix, printBoard, printOut, PUZZLES, puzzleState, rating, renderHud, repAll, repCheckLine, repClean, repeatEntry, repeatSet, repeatStore, repEntry, REPERTOIRE, repFind, repStore, respect, get reviewWorker() { return reviewWorker; }, set reviewWorker(v) { reviewWorker = v; }, sanOf, sanText, savePuzzles, seenOpenings, setMode, severity, sheetToSan, showNextSteps, showOpening, showResult, simbaLineMove, simbaNap, simbaPeek, site, solvedCount, sound, speak, STAGE_KEY, stockfishReviewer, get stopFilm() { return stopFilm; }, set stopFilm(v) { stopFilm = v; }, stopReview, streak, surname, syncPanel, t, taskOf, TASKS, get THEME_DATA() { return THEME_DATA; }, set THEME_DATA(v) { THEME_DATA = v; }, themeDone, THUMB, today, tweakFor, uciMove, unpackLink, verifySheet, voice, waLink, winEntry, winKey, winStore};
+const X = {$, addDays, alertsFor, announce, app, APP_VERSION, atNoon, badges, banner, board, bot, Cancelled, canSign, CAP, catLeap, catPop, cellsFen, Chess, clampEval, clearResult, clock, COACH, coachDraft, coachKey, coachReportPanel, get controller() { return controller; }, set controller(v) { controller = v; }, copyText, COVERS, diploma, EMPTY_CELLS, encodeSet, explainBadText, explainText, fenCells, figurine, findDaily, flyCapture, forcesMate, fullFen, gameId, h, head, hideHud, HOMEWORK, homeworkById, homeworkSheet, HUMAN_MAX, HUMAN_MIN, humanElo, HW_KEEP, hwEntry, hwStore, hwTitle, ic, isMate, iso, jerSmallUrl, jerUrl, keysIn2, lang, LANG_I, learnEntry, learnLog, learnStore, legalFen, LESSONS, levelElo, lineMoves, linkSet, loadArchive, loadDailyAround, loadEco, loadQr, loadStockfish, loadThemes, logStore, longDate, makeWorker, MARK, MATES, matesIn1, mateStart, mateStore, MILESTONES, miniBoard, moveWords, openingInfo, openReview, openReviewT, ownPositions, ownStore, packLink, panel, pause, pick, pickDaily, pieceLabel, pieceSVG, PLAYERS, playNow, playWin, pname, POSE, prefix, printBoard, printOut, PUZZLES, puzzleState, rating, renderHud, repAll, repCheckLine, repClean, repeatEntry, repeatSet, repeatStore, repEntry, REPERTOIRE, repFind, repStore, respect, get reviewWorker() { return reviewWorker; }, set reviewWorker(v) { reviewWorker = v; }, sanOf, sanText, savePuzzles, seenOpenings, setMode, severity, sheetToSan, showNextSteps, showOpening, showResult, simbaLineMove, simbaNap, simbaPeek, site, solvedCount, sound, speak, STAGE_KEY, stockfishReviewer, get stopFilm() { return stopFilm; }, set stopFilm(v) { stopFilm = v; }, stopReview, streak, surname, syncPanel, t, taskOf, TASKS, get THEME_DATA() { return THEME_DATA; }, set THEME_DATA(v) { THEME_DATA = v; }, themeDone, THUMB, today, trustOf, tweakFor, uciMove, unpackLink, verifySheet, voice, waLink, winEntry, winKey, winStore};
 // </X>
 // when the first screen has settled, fetch the parts most people open next, so that the first press does not wait
 // (not on a metered connection that asked to save data)

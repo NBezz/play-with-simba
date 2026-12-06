@@ -17,7 +17,7 @@ async def main():
         check('Home has the course button', await pg.is_visible('[data-start=learn]'))
         await pg.click('[data-start=learn]'); await pg.wait_for_timeout(1500)
         q = await pg.inner_text('.question'); k = await pg.inner_text('.panel-head .kicker')
-        check('Opens at lesson 1, the rook', 'Дойди до звезды' in q and 'урок 1 из 12' in k.lower() and 'ладья' in k.lower(), [q, k])
+        check('Opens at lesson 1, the rook', 'Дойди до звезды' in q and 'урок 1 из 15' in k.lower() and 'ладья' in k.lower(), [q, k])
         check('A star on a8', await pg.get_attribute('#board-host .square[data-square="a8"]', 'data-mark') == 'star')
         # a new lesson first shows the move by itself, then hands the board over
         await pg.wait_for_function("() => window.__simba.controller.busy === false && window.__simba.controller.chess.fen().startsWith('8/8/8/8/8/8/8/R7')", timeout=10000)

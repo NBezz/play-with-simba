@@ -58,8 +58,8 @@ async def main():
         await pg.click('details.report-box summary'); await pg.click('.hw-report button:has-text("Посмотреть")'); await pg.wait_for_selector('.report-dialog')
         check('Summary says it is not a mark', 'не оценка' in await pg.inner_text('.report-trust'))
         await pg.click('.report-dialog button:has-text("Закрыть")')
-        await pg.goto(BASE + '/ru-play-with-simba#play'); await pg.reload(); await pg.wait_for_selector('.third-party-note', state='attached', timeout=8000)
-        check('Lichess import says the name goes to another site', 'lichess.org' in await pg.evaluate("document.querySelector('.third-party-note').textContent"))
+        await pg.goto(BASE + '/ru-play-with-simba#play'); await pg.reload(); await pg.wait_for_selector('input[aria-label="Ник на Lichess"]', state='attached', timeout=8000)
+        check('Lichess import says the name goes to another site', 'lichess.org' in await pg.evaluate("document.querySelector('#panel').textContent"))
         # ---- an over-long pasted game is refused
         long_ok = await pg.evaluate("(() => { const c = window.__simba.controller; return typeof c.importGame === 'function'; })()")
         check('Play screen is there', long_ok)

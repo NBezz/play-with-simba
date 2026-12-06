@@ -57,7 +57,27 @@ export const LESSONS = [
   {id: 'battle', piece: 'bp',
     title: ['The pawn battle', 'Пешечный бой', 'קרב הרגלים', 'La bataille de pions'],
     rule: ['A game with pawns only, against Simba. Whoever gets a pawn to the far end first wins. Watch the diagonals: pawns capture there.', 'Игра одними пешками против Симбы. Побеждает тот, кто первым доведёт пешку до конца доски. Следи за диагоналями: там пешки бьют.', 'משחק ברגלים בלבד נגד סימבה. מי שמביא ראשון רגלי לסוף הלוח מנצח. שימו לב לאלכסונים: שם הרגלים אוכלים.', 'Une partie avec seulement des pions, contre Simba. Le premier qui amène un pion au bout gagne. Surveille les diagonales : c’est là que les pions prennent.'],
-    steps: [{k: 'battle', fen: '8/3pp3/8/8/8/8/3PP3/8', depth: 1}, {k: 'battle', fen: '8/2pppp2/8/8/8/8/2PPPP2/8', depth: 2}]}
+    steps: [{k: 'battle', fen: '8/3pp3/8/8/8/8/3PP3/8', depth: 1}, {k: 'battle', fen: '8/2pppp2/8/8/8/8/2PPPP2/8', depth: 2}]},
+  // ----- after the rules: the first habits of a real game -----
+  {id: 'start', piece: 'wp',
+    title: ['How to start a game', 'Как начать партию', 'איך מתחילים משחק', 'Comment commencer une partie'],
+    rule: ['Three habits for the first moves: put a pawn in the centre, bring out the knights and bishops, and castle to hide the king. The queen waits.', 'Три привычки для первых ходов: поставь пешку в центр, выведи коней и слонов, сделай рокировку и спрячь короля. Ферзь пока подождёт.', 'שלושה הרגלים למסעים הראשונים: רגלי למרכז, להוציא פרשים ורצים, ולהצריח כדי להסתיר את המלך. המלכה מחכה.', 'Trois habitudes pour les premiers coups : un pion au centre, sortir les cavaliers et les fous, puis roquer pour cacher le roi. La dame attend.'],
+    steps: [{k: 'q', fen: 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1', want: 'centre'},
+      {k: 'q', fen: 'rnbqkbnr/pppp1ppp/8/4p3/4P3/8/PPPP1PPP/RNBQKBNR w KQkq - 0 2', want: 'develop'},
+      {k: 'q', fen: 'r1bqk1nr/pppp1ppp/2n5/2b1p3/2B1P3/5N2/PPPP1PPP/RNBQK2R w KQkq - 4 4', want: 'castle-k'}]},
+  {id: 'guard', piece: 'wb',
+    title: ['Do not give pieces away', 'Не зевай', 'לא מפקירים כלים', 'Ne donne pas tes pièces'],
+    rule: ['Before every move, ask: what does my opponent attack? If a piece of yours is attacked, move it away or protect it. And check that he has no mate.', 'Перед каждым ходом спроси себя: на что напал соперник? Если на твою фигуру напали, уведи её или защити. И проверь, не грозит ли тебе мат.', 'לפני כל מסע שאלו: על מה היריב תוקף? אם תוקפים כלי שלכם, הזיזו אותו או הגנו עליו. ובדקו שאין לו מט.', 'Avant chaque coup, demande-toi : qu’attaque mon adversaire ? Si une de tes pièces est attaquée, déplace-la ou protège-la. Et vérifie qu’il n’a pas de mat.'],
+    steps: [{k: 'q', fen: 'rnbqkbnr/p1pp1ppp/8/1p2p3/2B1P3/8/PPPP1PPP/RNBQK1NR w KQkq - 0 3', want: 'guard', sq: 'c4'},
+      {k: 'q', fen: 'rnbqkb1r/pppp1ppp/5n2/4p2Q/4P3/8/PPPP1PPP/RNB1KBNR w KQkq - 2 3', want: 'guard', sq: 'h5'},
+      {k: 'q', fen: '4r1k1/R4ppp/8/8/8/8/5PPP/6K1 w - - 0 1', want: 'stopmate'}]},
+  {id: 'mates', piece: 'wr',
+    title: ['Simple mates', 'Простые маты', 'מטים פשוטים', 'Mats simples'],
+    rule: ['Mates you will meet in every game: the queen next to the king with a friend behind her, the rook on the edge with your king in front, the queen on a square a bishop protects.', 'Маты, которые встретятся в каждой партии: ферзь рядом с королём при поддержке своей фигуры, ладья на краю при своём короле напротив, ферзь на поле под защитой слона.', 'מטים שתפגשו בכל משחק: מלכה ליד המלך עם כלי שתומך בה, צריח בקצה כשהמלך שלכם ממול, מלכה על משבצת שרץ מגן עליה.', 'Des mats que tu verras dans chaque partie : la dame près du roi avec une pièce derrière elle, la tour au bord avec ton roi en face, la dame sur une case protégée par un fou.'],
+    steps: [{k: 'q', fen: 'r1bqkb1r/pppp1ppp/2n2n2/4p2Q/2B1P3/8/PPPP1PPP/RNB1K1NR w KQkq - 4 4', want: 'mate'},
+      {k: 'q', fen: 'k7/8/1K6/8/8/8/8/7R w - - 0 1', want: 'mate'},
+      {k: 'q', fen: '5rk1/5ppp/8/7Q/8/3B4/8/6K1 w - - 0 1', want: 'mate'},
+      {k: 'q', fen: '3r2k1/5ppp/8/8/8/8/8/3RR1K1 w - - 0 1', want: 'mate'}]}
 ];
 
 // what a step asks, by its kind
@@ -77,6 +97,10 @@ export const TASK = {
   nostale: ['Give mate. Careful: one tempting move is stalemate', 'Поставь мат. Осторожно: один заманчивый ход даёт пат', 'תנו מט. זהירות: מסע מפתה אחד נותן פט', 'Fais mat. Attention : un coup tentant fait pat'],
   'castle-k': ['Castle short: move the king two squares to the right', 'Сделай короткую рокировку: король на две клетки вправо', 'בצעו הצרחה קצרה: המלך שתי משבצות ימינה', 'Fais le petit roque : le roi deux cases vers la droite'],
   'castle-q': ['Castle long: move the king two squares to the left', 'Сделай длинную рокировку: король на две клетки влево', 'בצעו הצרחה ארוכה: המלך שתי משבצות שמאלה', 'Fais le grand roque : le roi deux cases vers la gauche'],
+  centre: ['Start the game: put a pawn in the centre', 'Начни партию: поставь пешку в центр', 'התחילו את המשחק: רגלי למרכז', 'Commence la partie : mets un pion au centre'],
+  develop: ['Bring out a knight or a bishop', 'Выведи коня или слона', 'הוציאו פרש או רץ', 'Sors un cavalier ou un fou'],
+  guard: ['A cheaper piece attacks yours. Take it to a safe square', 'На твою фигуру напала фигура дешевле. Уведи её на безопасную клетку', 'כלי זול יותר תוקף את הכלי שלכם. העבירו אותו למשבצת בטוחה', 'Une pièce moins chère attaque la tienne. Mets-la sur une case sûre'],
+  stopmate: ['Black threatens mate in one. Stop it', 'Чёрные грозят матом в один ход. Защитись', 'השחור מאיים במט במסע אחד. עצרו אותו', 'Les noirs menacent mat en un coup. Pare la menace'],
   battle: ['Get a pawn to the far end before Simba does', 'Доведи пешку до конца раньше Симбы', 'הביאו רגלי לסוף לפני סימבה', 'Amène un pion au bout avant Simba']
 };
 // why a move was not the answer
@@ -91,6 +115,12 @@ export const WRONG = {
   mate: ['Not mate yet: the king still has a way out. Try again.', 'Это ещё не мат: у короля есть спасение. Попробуй ещё.', 'זה עוד לא מט: למלך יש הצלה. נסו שוב.', 'Pas encore mat : le roi a une issue. Essaie encore.'],
   stale: ['Stalemate! The king is not in check and has no move: a draw. Find the mate.', 'Пат! Шаха нет, а ходить королю некуда: ничья. Найди мат.', 'פט! אין שח ולמלך אין לאן לזוז: תיקו. מצאו את המט.', 'Pat ! Le roi n’est pas en échec et n’a aucun coup : nulle. Trouve le mat.'],
   castle: ['That is not castling. Take the king and move him two squares toward the rook.', 'Это не рокировка. Возьми короля и поставь его на две клетки ближе к ладье.', 'זו לא הצרחה. קחו את המלך והזיזו אותו שתי משבצות לכיוון הצריח.', 'Ce n’est pas le roque. Prends le roi et avance-le de deux cases vers la tour.'],
+  centre: ['Start with a pawn to the middle of the board: e4 or d4.', 'Начни пешкой в середину доски: на e4 или d4.', 'התחילו ברגלי למרכז הלוח: e4 או d4.', 'Commence par un pion au milieu de l’échiquier : e4 ou d4.'],
+  develop: ['Now it is time for a knight or a bishop from the back row. The queen and the pawns wait.', 'Сейчас время коня или слона с последнего ряда. Ферзь и пешки подождут.', 'עכשיו הזמן לפרש או לרץ מהשורה האחורית. המלכה והרגלים מחכים.', 'C’est le moment d’un cavalier ou d’un fou de la dernière rangée. La dame et les pions attendent.'],
+  developHang: ['On that square the piece will be taken. Choose a safe square.', 'На этой клетке фигуру съедят. Выбери безопасную клетку.', 'במשבצת הזו יאכלו את הכלי. בחרו משבצת בטוחה.', 'Sur cette case la pièce sera prise. Choisis une case sûre.'],
+  guard: ['The piece is still under attack. A defender does not help here: the attacker is cheaper. Move it to a safe square.', 'Фигура всё ещё под ударом. Защитник тут не поможет: нападает фигура дешевле. Уведи её на безопасную клетку.', 'הכלי עדיין מותקף. מגן לא יעזור כאן: התוקף זול יותר. העבירו אותו למשבצת בטוחה.', 'La pièce est encore attaquée. Un défenseur n’aide pas ici : l’attaquant vaut moins. Mets-la sur une case sûre.'],
+  stopmate: ['The mate is still there: the rook comes down to your first row. Give the king air or guard that row.', 'Мат остался: ладья спустится на твой первый ряд. Дай королю форточку или защити этот ряд.', 'המט עדיין שם: הצריח יורד לשורה הראשונה שלכם. תנו למלך אוויר או שמרו על השורה.', 'Le mat est toujours là : la tour descend sur ta première rangée. Donne de l’air au roi ou garde cette rangée.'],
+  stopHang: ['The mate is stopped, but now a piece of yours can be taken. Find a calmer way.', 'Мат ты закрыл, но теперь твою фигуру можно съесть. Найди ход спокойнее.', 'עצרתם את המט, אבל עכשיו אפשר לאכול כלי שלכם. מצאו דרך רגועה יותר.', 'Le mat est paré, mais une de tes pièces peut être prise. Trouve un coup plus calme.'],
   castleSide: ['That is castling, but to the other side.', 'Это рокировка, но в другую сторону.', 'זו הצרחה, אבל לצד השני.', 'C’est bien un roque, mais de l’autre côté.']
 };
 
@@ -151,6 +181,11 @@ export function judge(step, c, m) {
     case 'king': return m.piece === 'k' ? null : 'king';
     case 'block': return m.piece !== 'k' && !m.captured ? null : 'block';
     case 'capture': return m.captured ? null : 'capture';
+    case 'centre': return m.piece === 'p' && (m.to === 'e4' || m.to === 'd4') ? null : 'centre';
+    case 'develop': return !((m.piece === 'n' || m.piece === 'b') && m.from[1] === '1') ? 'develop' : alertsFor(c, m.color).get(m.to) === 'danger' ? 'developHang' : null;
+    // the named piece (wherever it stands now) must be out of danger
+    case 'guard': return alertsFor(c, m.color).get(m.from === step.sq ? m.to : step.sq) === 'danger' ? 'guard' : null;
+    case 'stopmate': return c.moves().some(x => x.endsWith('#')) ? 'stopmate' : [...alertsFor(c, m.color).values()].includes('danger') ? 'stopHang' : null;
     case 'mate': return c.isCheckmate() ? null : 'mate';
     case 'nostale': return c.isCheckmate() ? null : c.isStalemate() ? 'stale' : 'mate';
     case 'castle-k': return m.flags.includes('k') ? null : m.flags.includes('q') ? 'castleSide' : 'castle';

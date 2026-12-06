@@ -1705,3 +1705,8 @@ html[data-theme=beach] .first-run .text-link{color:#0b5c7a}
 html[data-theme=beach] .link-note{background:#fff3dc;color:#4a2f00}
 .group-wipe{color:#ff9a8a}.group-wipe[data-sure]{font-weight:700}
 .sync-undo{display:block;margin:.4rem 0}
+.gm-down{display:block;font-size:.82rem;color:#ffb74a;margin-bottom:.2rem}
+/* ---------- version 158 ---------- */
+.link-note.signed{border-color:#4fd18b;background:rgba(79,209,139,.14)}
+html[data-theme=beach] .link-note.signed{background:#e2f7ea;color:#0b4a2a}
+.sign-pub{font-family:ui-monospace,Menlo,Consolas,monospace;font-size:.75rem}

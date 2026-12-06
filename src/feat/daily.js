@@ -1,7 +1,7 @@
 // Part of the game loaded on demand: daily (see PARTS in app.js). It imports nothing from the page:
 // everything shared comes in through X, and what the page needs back is returned at the end.
 export default X => {
-const {loadDailyPuzzles, $, Chess, MATES, app, badges, banner, board, catPop, explainText, h, head, hwEntry, ic, lang, learnEntry, loadThemes, mateStore, panel, pause, pick, pickDaily, pieceSVG, rating, repEntry, respect, setMode, sound, streak, t, themeDone, today, uciMove, winEntry} = X;
+const {loadDailyAround, findDaily, $, Chess, MATES, app, badges, banner, board, catPop, explainText, h, head, hwEntry, ic, lang, learnEntry, loadThemes, mateStore, panel, pause, pick, pickDaily, pieceSVG, rating, repEntry, respect, setMode, sound, streak, t, themeDone, today, uciMove, winEntry} = X;
 class DailyController {
   constructor() {
     app.dataset.phase = 'puzzle';
@@ -14,12 +14,14 @@ class DailyController {
   async init() {
     let DAILY;
     // a page left while the puzzles load (or a lost connection) must not end in an error
-    try { ({DAILY} = await loadDailyPuzzles()); } catch { if (X.controller === this) panel.replaceChildren(h('p', {class: 'fine', text: t('loadFailed')}), h('button', {type: 'button', class: 'ctl', onclick: () => this.init()}, ic('retry'), t('tryAgain'))); return; }
+    try { DAILY = await loadDailyAround(rating.get().r + 50, 150); } catch { if (X.controller === this) panel.replaceChildren(h('p', {class: 'fine', text: t('loadFailed')}), h('button', {type: 'button', class: 'ctl', onclick: () => this.init()}, ic('retry'), t('tryAgain'))); return; }
     if (X.controller !== this) return;
     this.list = DAILY;
     this.day = today();
     this.rec = streak.forToday(this.day);
     let p = this.rec.id ? DAILY.find(x => x[0] === this.rec.id) : null;
+    // (today's puzzle was chosen at another rating: it may live in a part not fetched yet)
+    if (!p && this.rec.id) { try { p = await findDaily(this.rec.id); } catch {} if (X.controller !== this) return; }
     if (!p) { p = pickDaily(DAILY, this.day, rating.get().r); this.rec.id = p[0]; streak.save(this.rec); }
     this.practice = false; this.theme = null;
     this.load(p);
@@ -66,9 +68,13 @@ class DailyController {
     return box;
   }
   // another puzzle near the player's rating; it moves the rating but not the streak
-  more() {
+  async more() {
     if (this.theme) return this.train(this.theme);
-    const r = rating.get().r, near = this.list.filter(x => Math.abs(x[3] - r - 50) <= 200 && x[0] !== this.p[0]);
+    const r = rating.get().r;
+    // the rating may have moved since the puzzles were fetched: take the parts around where it is now
+    try { this.list = await loadDailyAround(r + 50); } catch {}
+    if (X.controller !== this) return;
+    const near = this.list.filter(x => Math.abs(x[3] - r - 50) <= 200 && x[0] !== this.p[0]);
     this.practice = true;
     this.load(near[Math.floor(Math.random() * near.length)] || this.list[Math.floor(Math.random() * this.list.length)]);
   }

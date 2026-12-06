@@ -14,5 +14,8 @@ export const LESSONS = [
   ["mate", "wq", ["Checkmate", "Мат", "מט", "Échec et mat"], "qqq"],
   ["stale", "bk", ["Stalemate", "Пат", "פט", "Le pat"], "qq"],
   ["castle", "wk", ["Castling", "Рокировка", "הצרחה", "Le roque"], "qq"],
-  ["battle", "bp", ["The pawn battle", "Пешечный бой", "קרב הרגלים", "La bataille de pions"], "bb"]
+  ["battle", "bp", ["The pawn battle", "Пешечный бой", "קרב הרגלים", "La bataille de pions"], "bb"],
+  ["start", "wp", ["How to start a game", "Как начать партию", "איך מתחילים משחק", "Comment commencer une partie"], "qqq"],
+  ["guard", "wb", ["Do not give pieces away", "Не зевай", "לא מפקירים כלים", "Ne donne pas tes pièces"], "qqq"],
+  ["mates", "wr", ["Simple mates", "Простые маты", "מטים פשוטים", "Mats simples"], "qqqq"]
 ].map(([id, piece, title, kinds]) => ({id, piece, title, steps: [...kinds].map(k => ({k: KIND[k]}))}));
