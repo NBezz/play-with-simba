@@ -25,7 +25,7 @@ export default {
     outDir: 'dist', emptyOutDir: true, assetsDir: 'play-with-simba', target: 'es2020', modulePreload: {polyfill: false},
     rollupOptions: {
       input: Object.fromEntries(pages.map(p => [p, resolve(import.meta.dirname, p + '.html')])),
-      output: {entryFileNames: 'play-with-simba/[name].js', chunkFileNames: 'play-with-simba/[name].js', assetFileNames: 'play-with-simba/[name][extname]'}
+      output: {entryFileNames: 'play-with-simba/[name].js', chunkFileNames: c => 'play-with-simba/' + c.name.replace(/^_+/, '') + '.js' /* no leading underscore: some hosts skip such files */, assetFileNames: 'play-with-simba/[name][extname]'}
     }
   },
   worker: {format: 'es', rollupOptions: {output: {entryFileNames: 'play-with-simba/[name].js'}}}
