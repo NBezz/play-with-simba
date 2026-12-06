@@ -51,7 +51,9 @@ jobs:
           export PATH="$ANDROID_HOME/cmdline-tools/latest/bin:$ANDROID_HOME/emulator:$ANDROID_HOME/platform-tools:$PATH"
           yes | sdkmanager --licenses > /dev/null || true
           sdkmanager "platform-tools" "emulator" "system-images;android-34;google_apis;x86_64" > /dev/null
-          echo no | avdmanager create avd -n simba -k "system-images;android-34;google_apis;x86_64" -d pixel_6
+          export ANDROID_AVD_HOME="$HOME/.android/avd"; mkdir -p "$ANDROID_AVD_HOME"
+          echo no | avdmanager create avd -n simba -k "system-images;android-34;google_apis;x86_64" -d pixel_6 -p "$ANDROID_AVD_HOME/simba.avd" --force
+          ls "$ANDROID_AVD_HOME"; emulator -list-avds
           ls -l /dev/kvm || true
           nohup emulator -avd simba -no-window -no-audio -no-boot-anim -no-snapshot -accel on -gpu swiftshader_indirect > /tmp/emulator.log 2>&1 &
           booted=0
