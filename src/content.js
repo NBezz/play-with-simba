@@ -226,6 +226,7 @@ export const T = {
   coachPageBtn: ['About the coach', 'О тренере', 'על המאמן', 'À propos de l’entraîneur'],
   photoOffline: ['The club’s photo will appear when the phone is online.', 'Фото клуба появится, когда телефон будет в сети.', 'תמונת המועדון תופיע כשהטלפון יהיה מחובר לרשת.', 'La photo du club apparaîtra quand le téléphone sera en ligne.'],
   voiceMissing: ['This device has no English voice yet. Add one in its speech settings (on iPhone: Settings → Accessibility → Spoken Content → Voices).', 'На этом устройстве пока нет русского голоса. Его можно добавить в настройках речи (на iPhone: Настройки → Универсальный доступ → Устный контент → Голоса).', 'במכשיר הזה עדיין אין קול בעברית. אפשר להוסיף אותו בהגדרות הדיבור (ב־iPhone: הגדרות ← נגישות ← תוכן מדובר ← קולות).', 'Cet appareil n’a pas encore de voix française. Ajoutez-en une dans ses réglages de parole (sur iPhone : Réglages → Accessibilité → Contenu énoncé → Voix).'],
+  privacy: ['Privacy', 'Конфиденциальность', 'פרטיות', 'Confidentialité'],
   gateTitle: ['For grown-ups', 'Для взрослых', 'למבוגרים', 'Pour les adultes'],
   gateAsk: ['This link leaves the game. To go on, answer: how much is {a} × {b}?', 'Ссылка ведёт из игры. Чтобы продолжить, ответьте: сколько будет {a} × {b}?', 'הקישור יוצא מהמשחק. כדי להמשיך, ענו: כמה זה {a} × {b}?', 'Ce lien quitte le jeu. Pour continuer, répondez : combien font {a} × {b} ?'],
   reminderTitle: ['Puzzle of the day reminder', 'Напоминание о задаче дня', 'תזכורת לחידת היום', 'Rappel du problème du jour'],

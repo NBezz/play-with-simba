@@ -8,8 +8,14 @@ kind=$1; app=$2; out=phone-check; mkdir -p "$out"; log="$out/app.log"; : > "$log
 if [ "$kind" = ios ]; then
   dev=$(xcrun simctl list devices available -j | python3 -c "import json,sys; d=json.load(sys.stdin)['devices']; ph=[x for k in sorted(d, reverse=True) if 'iOS' in k for x in d[k] if x['name'].startswith('iPhone')]; print(next((x for x in ph if 'Pro' in x['name']), ph[0])['udid'])")
   xcrun simctl boot "$dev"; xcrun simctl bootstatus "$dev" -b >/dev/null
+  # the simulator opens only signed apps; "sign to run locally" needs no Apple account
+  codesign --force --deep --sign - "$app"
   xcrun simctl install "$dev" "$app"
-  xcrun simctl launch --terminate-running-process --stdout="$log" --stderr="$log" "$dev" com.tsamerethashivyon.simba
+  sleep 15   # the home screen may still be starting after the boot is reported
+  for try in 1 2 3 4 5; do
+    xcrun simctl launch --terminate-running-process --stdout="$log" --stderr="$log" "$dev" com.tsamerethashivyon.simba && break
+    echo "launch try $try refused, waiting"; sleep 20
+  done
   shot() { xcrun simctl io "$dev" screenshot "$out/$1.png" >/dev/null 2>&1; }
   read_log() { cat "$log"; }
 else
@@ -18,16 +24,21 @@ else
   shot() { adb exec-out screencap -p > "$out/$1.png"; }
   read_log() { adb logcat -d -v raw -s Capacitor/Console:* Capacitor:* chromium:* 2>/dev/null; }
 fi
+# a small copy of each screenshot also goes into the log as text (between SHOT-JPEG lines), so the run can be looked
+# at even where the artifacts cannot be downloaded
+thumb() { local f="$out/$1.png" t="$out/$1-small.jpg"; [ -s "$f" ] || return 0
+  if command -v sips >/dev/null; then sips -Z 520 -s format jpeg -s formatOptions 60 "$f" --out "$t" >/dev/null 2>&1; else convert "$f" -resize 520x520 -quality 60 "$t" 2>/dev/null; fi
+  [ -s "$t" ] && { echo "SHOT-JPEG-BEGIN $1"; base64 < "$t" | tr -d '\n' | fold -w 4000; echo; echo "SHOT-JPEG-END $1"; }; }
 taken=0; deadline=$((SECONDS + 420))
 while [ $SECONDS -lt $deadline ]; do
   lines=$(read_log | grep -o 'SIMBA-SMOKE.*')
   n=$(printf '%s\n' "$lines" | grep -c 'SIMBA-SMOKE SHOT')
-  while [ "$taken" -lt "$n" ]; do taken=$((taken + 1)); name=$(printf '%s\n' "$lines" | grep 'SIMBA-SMOKE SHOT' | sed -n "${taken}p" | awk '{print $3"-"$4}'); sleep 1; shot "$name"; done
+  while [ "$taken" -lt "$n" ]; do taken=$((taken + 1)); name=$(printf '%s\n' "$lines" | grep 'SIMBA-SMOKE SHOT' | sed -n "${taken}p" | awk '{print $3"-"$4}'); sleep 1; shot "$name"; thumb "$name"; done
   if printf '%s\n' "$lines" | grep -q 'SIMBA-SMOKE DONE'; then break; fi
   sleep 2
 done
 read_log > "$out/full.log" 2>/dev/null
 printf '%s\n' "$lines" | tee "$out/result.txt"
-if ! grep -q 'SIMBA-SMOKE DONE' "$out/result.txt"; then echo "::error::the phone check did not finish (see the screenshots)"; shot timeout; exit 1; fi
+if ! grep -q 'SIMBA-SMOKE DONE' "$out/result.txt"; then echo "::error::the phone check did not finish (see the screenshots)"; shot timeout; thumb timeout; exit 1; fi
 if grep -q 'SIMBA-SMOKE FAIL' "$out/result.txt"; then echo "::error::$(grep 'SIMBA-SMOKE FAIL' "$out/result.txt" | head -3 | tr '\n' ' ')"; exit 1; fi
 echo "phone check: all passed"

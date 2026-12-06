@@ -67,7 +67,7 @@ import bdWeek from './art/badge-week.webp?url';
 import {T, pick, prefix, PUZZLES, PLAYERS, STORIES, VOICE, DONATE, LANGS, OPENINGS, ARCHIVE_NAMES, PIECE_NAMES} from './content.js';
 
 const lang = LANGS.includes(document.documentElement.lang) ? document.documentElement.lang : 'en';
-const APP_VERSION = '165';
+const APP_VERSION = '166';
 // the last few script errors are kept in memory for the "report a problem" text (nothing is sent anywhere)
 const lastErrors = [];
 addEventListener('error', e => { lastErrors.push(String(e.message || e.error || 'error').slice(0, 160) + (e.lineno ? ' @' + e.lineno : '')); if (lastErrors.length > 8) lastErrors.shift(); });
@@ -1341,14 +1341,14 @@ function comfortMenu() {
   return h('div', {class: 'comfort'}, h('div', {class: 'comfort-row phone-only'}, proxy('theme-toggle'), proxy('talk-toggle')), reminderRow(), h('h3', {text: t('liteTitle')}), h('div', {class: 'comfort-row'}, liteBtn('auto', t('liteAuto')), liteBtn('on', t('liteOn')), liteBtn('off', t('liteOff'))), note,
     h('div', {class: 'comfort-row'}, bigBtn, h('button', {type: 'button', class: 'ctl small', id: 'report-problem', onclick: () => { closePop(); problemDialog(); }}, t('problemBtn'))),
     // the licences of everything the game is built from: the list kept on the site, and Stockfish's own notes
-    h('p', {class: 'fine licences'}, h('a', {id: 'licences-link', href: '/play-with-simba/licenses.txt', target: '_blank', rel: 'noopener', text: t('licences')}), ' · ', h('a', {href: '/play-with-simba/stockfish/SOURCE.txt', target: '_blank', rel: 'noopener', text: t('licencesEngine')})));
+    h('p', {class: 'fine licences'}, h('a', {id: 'licences-link', href: '/play-with-simba/licenses.txt', target: '_blank', rel: 'noopener', text: t('licences')}), ' · ', h('a', {href: '/play-with-simba/stockfish/SOURCE.txt', target: '_blank', rel: 'noopener', text: t('licencesEngine')}), ' · ', h('a', {href: '/play-with-simba/privacy.html', target: '_blank', rel: 'noopener', text: t('privacy')})));
 }
 function problemText() {
   const root = document.documentElement, nav = navigator;
   let keys = 0, bytes = 0; try { for (let i = 0; i < localStorage.length; i++) { const k = localStorage.key(i); if (k.startsWith('simba-')) { keys++; bytes += (localStorage.getItem(k) || '').length; } } } catch {}
   return [t('pageTitle') + ' ' + APP_VERSION + ' · ' + lang, location.pathname + (location.hash ? ' ' + location.hash.replace(/=.*/, '=…') : ''),
     'mode: ' + (app.dataset.mode || '-') + (app.dataset.level ? ' / ' + app.dataset.level : ''),
-    'screen: ' + innerWidth + '×' + innerHeight + ' @' + (devicePixelRatio || 1) + (matchMedia('(display-mode: standalone)').matches || nav.standalone ? ' · app' : '') + (nav.onLine === false ? ' · offline' : ''),
+    'screen: ' + innerWidth + '×' + innerHeight + ' @' + (devicePixelRatio || 1) + (IN_APP ? ' · store app ' + (root.dataset.app || '') : matchMedia('(display-mode: standalone)').matches || nav.standalone ? ' · app' : '') + (nav.onLine === false ? ' · offline' : ''),
     'view: ' + (view3d ? '3d' : 'flat') + ' · theme ' + theme + ' · lite ' + (root.dataset.lite || 'no') + (root.dataset.big ? ' · big' : ''),
     'worker: ' + ('serviceWorker' in nav ? (nav.serviceWorker.controller ? 'on' : 'no') : 'none') + ' · saved: ' + keys + ' / ' + Math.round(bytes / 1024) + ' KB',
     nav.userAgent, 'errors: ' + (lastErrors.length ? lastErrors.join(' | ') : 'none')].join('\n');

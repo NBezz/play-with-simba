@@ -61,6 +61,10 @@ async def launch(p, system_chrome=False):
                         if n == 4 or 'Timeout' not in str(e): raise
             pg.click = click
         pg.on('pageerror', lambda e: ERRS.append('page: ' + str(e)[:300]))
+        # a page that dies (the browser's page process crashed) says where it was and when, in every run, not only in diagnosis
+        def died(where=pg):
+            msg = f'PAGE CRASHED at {time.time() - T0:.0f}s on {where.url[:120]}'; ERRS.append(msg); print(msg, flush=True)
+        pg.on('crash', lambda *_: died())
         pg.on('console', lambda m: m.type == 'error' and 'Failed to load resource' not in m.text and ERRS.append('console: ' + m.text[:300]))
         return pg
     b.new_page = new_page
