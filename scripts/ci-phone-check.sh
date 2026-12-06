@@ -4,7 +4,7 @@
 #   scripts/ci-phone-check.sh ios <path to App.app>
 #   scripts/ci-phone-check.sh android <path to app-debug.apk>
 set -u
-kind=$1; app=$2; out=phone-check; mkdir -p "$out"; log="$out/app.log"; : > "$log"
+kind=$1; app=$2; out="$PWD/phone-check"; mkdir -p "$out"; log="$out/app.log"; : > "$log"   # full paths: the simulator cannot write to a relative one
 if [ "$kind" = ios ]; then
   dev=$(xcrun simctl list devices available -j | python3 -c "import json,sys; d=json.load(sys.stdin)['devices']; ph=[x for k in sorted(d, reverse=True) if 'iOS' in k for x in d[k] if x['name'].startswith('iPhone')]; print(next((x for x in ph if 'Pro' in x['name']), ph[0])['udid'])")
   xcrun simctl boot "$dev"; xcrun simctl bootstatus "$dev" -b >/dev/null
