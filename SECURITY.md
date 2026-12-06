@@ -17,3 +17,8 @@ staff, anything that touches other people's devices or data.
 
 A review as an attacker would do it was made in December 2026 (version 156). What was found and what was changed
 is written down in [docs/security.md](docs/security.md).
+
+
+## Website security policy
+
+For the association’s disclosure policy and contact form, see [tsamerethashivyon.com/security](https://tsamerethashivyon.com/security).
