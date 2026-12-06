@@ -25,7 +25,8 @@ if [ "$kind" = ios ]; then
     fi
   done
   shot() { xcrun simctl io "$dev" screenshot "$out/$1.png" >/dev/null 2>&1; }
-  read_log() { cat "$log"; }
+  # the app's console lines go to the simulator's system log (and, in some versions, to the app's own output)
+  read_log() { cat "$log"; xcrun simctl spawn "$dev" log show --last 20m --style compact --predicate 'eventMessage CONTAINS "SIMBA-SMOKE"' 2>/dev/null; }
 else
   timeout 180 adb install -r "$app" >/dev/null || { echo "::error::the app did not install on the emulator"; exit 1; }; adb logcat -c
   adb shell am start -n com.tsamerethashivyon.simba/.MainActivity >/dev/null
