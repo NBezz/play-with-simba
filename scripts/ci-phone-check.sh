@@ -27,10 +27,10 @@ if [ "$kind" = ios ]; then
   shot() { xcrun simctl io "$dev" screenshot "$out/$1.png" >/dev/null 2>&1; }
   read_log() { cat "$log"; }
 else
-  adb install -r "$app" >/dev/null; adb logcat -c
+  timeout 180 adb install -r "$app" >/dev/null || { echo "::error::the app did not install on the emulator"; exit 1; }; adb logcat -c
   adb shell am start -n com.tsamerethashivyon.simba/.MainActivity >/dev/null
-  shot() { adb exec-out screencap -p > "$out/$1.png"; }
-  read_log() { adb logcat -d -v raw -s Capacitor/Console:* Capacitor:* chromium:* 2>/dev/null; }
+  shot() { timeout 30 adb exec-out screencap -p > "$out/$1.png"; }
+  read_log() { timeout 20 adb logcat -d -v raw -s Capacitor/Console:* Capacitor:* chromium:* 2>/dev/null; }
 fi
 # a small copy of each screenshot also goes into the log as text (between SHOT-JPEG lines), so the run can be looked
 # at even where the artifacts cannot be downloaded
