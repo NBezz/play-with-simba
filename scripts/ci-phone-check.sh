@@ -27,12 +27,21 @@ if [ "$kind" = ios ]; then
   shot() { xcrun simctl io "$dev" screenshot "$out/$1.png" >/dev/null 2>&1; }
   # the app's console lines go to the simulator's system log (and, in some versions, to the app's own output)
   # the check's lines, from the app's own settings (Capacitor keeps them as "CapacitorStorage.<key>")
-  read_log() { cat "$log"; xcrun simctl spawn "$dev" defaults read com.tsamerethashivyon.simba CapacitorStorage.smoke-log 2>/dev/null | sed 's/ ;; /\n/g'; }
+  # (the app's settings file inside its own data folder on the simulator)
+  read_log() { local c; c=$(xcrun simctl get_app_container "$dev" com.tsamerethashivyon.simba data 2>/dev/null) || return 0
+    python3 - "$c/Library/Preferences/com.tsamerethashivyon.simba.plist" <<'PY' 2>/dev/null
+import plistlib, sys
+try: print(plistlib.load(open(sys.argv[1], 'rb')).get('CapacitorStorage.smoke-log', '').replace(' ;; ', '\n'))
+except Exception: pass
+PY
+  }
+  alive() { xcrun simctl spawn "$dev" launchctl list 2>/dev/null | grep -c simba; }
 else
   timeout 180 adb install -r "$app" >/dev/null || { echo "::error::the app did not install on the emulator"; exit 1; }; adb logcat -c
-  adb shell am start -n com.tsamerethashivyon.simba/.MainActivity >/dev/null
+  adb shell am start -n com.tsamerethashivyon.simba/.MainActivity; sleep 5; echo "started: $(alive)"
   shot() { timeout 30 adb exec-out screencap -p > "$out/$1.png"; }
   # the check's lines, from the app's own settings file (readable in a debug build)
+  alive() { echo "devices: $(adb devices | tail -n +2 | tr '\n' ' ') app pid: $(timeout 10 adb shell pidof com.tsamerethashivyon.simba 2>/dev/null)"; }
   read_log() { timeout 20 adb shell run-as com.tsamerethashivyon.simba cat shared_prefs/CapacitorStorage.xml 2>/dev/null | grep -o '<string name="smoke-log">[^<]*' | sed 's/^<string name="smoke-log">//; s/ ;; /\n/g'; }
 fi
 # a small copy of each screenshot also goes into the log as text (between SHOT-JPEG lines), so the run can be looked
@@ -46,6 +55,7 @@ while [ $SECONDS -lt $deadline ]; do
   n=$(printf '%s\n' "$lines" | grep -c 'SIMBA-SMOKE SHOT')
   while [ "$taken" -lt "$n" ]; do taken=$((taken + 1)); name=$(printf '%s\n' "$lines" | grep 'SIMBA-SMOKE SHOT' | sed -n "${taken}p" | awk '{print $3"-"$4}'); sleep 1; shot "$name"; thumb "$name"; done
   if printf '%s\n' "$lines" | grep -q 'SIMBA-SMOKE DONE'; then break; fi
+  if [ $((SECONDS % 30)) -lt 3 ]; then echo "heartbeat ${SECONDS}s: $(printf '%s\n' "$lines" | grep -c SIMBA-SMOKE) lines; $(alive)"; fi
   sleep 2
 done
 read_log > "$out/full.log" 2>/dev/null
