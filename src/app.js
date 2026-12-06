@@ -67,12 +67,20 @@ import bdWeek from './art/badge-week.webp?url';
 import {T, pick, prefix, PUZZLES, PLAYERS, STORIES, VOICE, DONATE, LANGS, OPENINGS, ARCHIVE_NAMES, PIECE_NAMES} from './content.js';
 
 const lang = LANGS.includes(document.documentElement.lang) ? document.documentElement.lang : 'en';
-const APP_VERSION = '160';
+const APP_VERSION = '161';
 // the last few script errors are kept in memory for the "report a problem" text (nothing is sent anywhere)
 const lastErrors = [];
 addEventListener('error', e => { lastErrors.push(String(e.message || e.error || 'error').slice(0, 160) + (e.lineno ? ' @' + e.lineno : '')); if (lastErrors.length > 8) lastErrors.shift(); });
 addEventListener('unhandledrejection', e => { lastErrors.push('promise: ' + String(e.reason?.message || e.reason || '').slice(0, 160)); if (lastErrors.length > 8) lastErrors.shift(); });
 try { if (localStorage.getItem('simba-big') === '1') document.documentElement.dataset.big = '1'; } catch {}
+// Safari's engine (every browser on an iPhone or iPad, and Safari on a Mac). On it the tilted board is drawn as one
+// flat picture leaning back, not as a 3D scene of standing pieces: with the scene Safari dropped parts of the board
+// to black at busy moments (see the version 161 notes in style.css). A test may set the attribute itself.
+{
+  const ua = navigator.userAgent || '', apple = /iP(hone|ad|od)/.test(ua) || (/Macintosh/.test(ua) && navigator.maxTouchPoints > 1);
+  const safari = /AppleWebKit/.test(ua) && !/Chrome|Chromium|CriOS|Edg|OPR|Firefox|FxiOS|Android/.test(ua);
+  if (apple || safari) document.documentElement.dataset.engine ||= 'webkit';
+}
 const t = (key, vars = {}) => pick(T[key], lang).replace(/\{(\w+)\}/g, (_, k) => vars[k] ?? '');
 const $ = (sel, root = document) => root.querySelector(sel);
 const h = (tag, attrs = {}, ...children) => {

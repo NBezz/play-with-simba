@@ -77,6 +77,9 @@ jobs:
       - name: Version 160
         run: python test/v160_e2e.py
         if: always()
+      - name: Version 161
+        run: python test/v161_e2e.py
+        if: always()
       - name: Hebrew on a phone
         run: python test/rtl_e2e.py
         if: always()
