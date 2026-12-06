@@ -1,7 +1,7 @@
 // Part of the game loaded on demand: coach (see PARTS in app.js). It imports nothing from the page:
 // everything shared comes in through X, and what the page needs back is returned at the end.
 export default X => {
-const {loadQr, coachKey, canSign, $, APP_VERSION, Chess, EMPTY_CELLS, HOMEWORK, LESSONS, TASKS, addDays, app, board, bot, cellsFen, coachDraft, copyText, encodeSet, fenCells, fullFen, h, head, homeworkById, hwStore, hwTitle, ic, iso, keysIn2, lang, learnLog, learnStore, legalFen, linkSet, logStore, longDate, matesIn1, miniBoard, ownStore, packLink, panel, pick, pieceLabel, pieceSVG, printBoard, printOut, rating, repeatStore, sanOf, setMode, streak, t, taskOf, today, unpackLink, waLink} = X;
+const {loadQr, loadTheme, loadThemes, coachKey, canSign, $, APP_VERSION, Chess, EMPTY_CELLS, HOMEWORK, LESSONS, TASKS, addDays, app, board, bot, cellsFen, coachDraft, copyText, encodeSet, fenCells, fullFen, h, head, homeworkById, hwStore, hwTitle, ic, iso, keysIn2, lang, learnLog, learnStore, legalFen, linkSet, logStore, longDate, matesIn1, miniBoard, ownStore, packLink, panel, pick, pieceLabel, pieceSVG, printBoard, printOut, rating, repeatStore, sanOf, setMode, streak, t, taskOf, today, unpackLink, waLink} = X;
 function sheetAnswer(set, p) {
   if (p[2]) return p[2];
   const task = taskOf(set, p), c = new Chess(fullFen(p[0]));
@@ -128,6 +128,31 @@ function showGroup() {
   document.body.append(dlg);
   try { dlg.showModal(); } catch { dlg.setAttribute('open', ''); }
 }
+// ---- homework from a pupil's weak spots: the summary names what goes wrong, the theme puzzles supply the positions ----
+// which themes a summary points at (at most three)
+function weakThemes(x) {
+  const num = v => Math.max(0, Math.min(99999, Math.round(+v) || 0)), out = [], add = k => { if (k && !out.includes(k)) out.push(k); };
+  const games = num(x.e?.games);
+  if (games && num(x.e.hung) >= games) add('hangingPiece');            // a piece left hanging in every reviewed game, on average
+  if (games && num(x.e.missed) >= games) { add('fork'); add('pin'); }   // a tactic missed in every game, on average
+  const BY_LESSON = {take: 'hangingPiece', guard: 'hangingPiece', check: 'mateIn1', mate: 'mateIn1', mates: 'mateIn1', stale: 'mateIn1'};
+  for (const v of Array.isArray(x.ch) ? x.ch : []) add(BY_LESSON[LESSONS[num(v?.[0]) - 1]?.id]);
+  if (!out.length) { add('mateIn1'); add('hangingPiece'); add('fork'); }
+  return out.slice(0, 3);
+}
+// six positions near the pupil's rating, two or more per theme, as a homework draft
+async function weakSet(x, rng = Math.random) {
+  const themes = weakThemes(x), r = Math.max(400, Math.min(2800, Math.round(+x.r) || 800)), items = [], per = Math.ceil(6 / themes.length);
+  for (const th of themes) {
+    const near = [...await loadTheme(th)].sort((a, b) => Math.abs(a[3] - r) - Math.abs(b[3] - r)).slice(0, 14);
+    for (let k = near.length - 1; k > 0; k--) { const j = Math.floor(rng() * (k + 1)); [near[k], near[j]] = [near[j], near[k]]; }
+    for (const p of near.slice(0, per)) {
+      try { const c = new Chess(p[1]), u = p[2].split(' ')[0]; c.move({from: u.slice(0, 2), to: u.slice(2, 4), promotion: u[4]});
+        items.push([c.fen().split(' ').slice(0, 2).join(' '), th === 'mateIn1' ? 'm1' : th === 'mateIn2' ? 'm2' : 'a']); } catch {}
+    }
+  }
+  return {themes, items: items.slice(0, 6)};
+}
 // what the coach sees when he opens the link
 function showReport(x) {
   const num = v => Math.max(0, Math.min(99999, Math.round(+v) || 0));
@@ -151,6 +176,19 @@ function showReport(x) {
     h('p', {class: 'fine', text: t('reportNote')}), h('p', {class: 'fine report-trust', text: t('reportTrust')}),
     (() => { const nm = h('input', {type: 'text', maxlength: 40, placeholder: t('groupNamePh'), 'aria-label': t('groupName')});
       return h('div', {class: 'group-add report-add'}, nm, h('button', {type: 'button', class: 'ctl', onclick: () => { if (groupStore.put(nm.value, x)) { close(); showGroup(); } else nm.focus(); }}, t('groupAddThis'))); })(),
+    (() => { const msg = h('p', {class: 'fine', role: 'status', text: t('weakWhy')});
+      return h('div', {class: 'weak-box'}, h('button', {type: 'button', class: 'ctl', 'data-weak': '', onclick: async e => {
+        const btn = e.currentTarget; btn.disabled = true; msg.textContent = t('loading');
+        try {
+          const [set, data] = await Promise.all([weakSet(x), loadThemes()]);
+          if (!set.items.length) throw new Error('empty');
+          // the title names the themes, as many as fit whole into the sixty characters a link's title may have
+          const names = set.themes.map(k => data?.info?.[k] ? pick(data.info[k].name, lang) : k);
+          let title = ''; for (let n = names.length; n > 0 && !title; n--) { const x = t('weakSetTitle', {themes: names.slice(0, n).join(', ')}); if (x.length <= 60 || n === 1) title = x.slice(0, 60); }
+          coachDraft.save({...coachDraft.get(), title, date: today(), items: set.items});
+          close(); setMode('coach');
+        } catch { msg.textContent = t('loadFailed'); btn.disabled = false; }
+      }}, ic('hint'), t('weakMake')), msg); })(),
     h('div', {class: 'hw-share'}, h('button', {type: 'button', class: 'ctl strong', onclick: close}, t('reportClose'))));
   document.body.append(dlg);
   try { dlg.showModal(); } catch { dlg.setAttribute('open', ''); }

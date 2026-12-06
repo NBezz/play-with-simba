@@ -3,7 +3,7 @@
 import {LESSONS, TASK as LEARN_TASK, WRONG as LEARN_WRONG, goFen, taskKey as learnTaskKey, starsFor, judge as learnJudge, answers as learnAnswers, battleMove, battleResult, firstMove as learnFirstMove, useChess} from '../learn.js';
 export default X => {
 useChess(X.Chess, X.alertsFor);
-const {$, Chess, app, banner, board, catPop, diploma, h, head, ic, lang, learnLog, learnStore, logStore, longDate, panel, pause, pick, pieceSVG, printOut, respect, setMode, sound, speak, t} = X;
+const {hush, $, Chess, app, banner, board, catPop, diploma, h, head, ic, lang, learnLog, learnStore, logStore, longDate, panel, pause, pick, pieceSVG, printOut, respect, setMode, sound, speak, t} = X;
 const reviewSteps = L => { const miss = learnLog.misses(L.id); return L.steps.map((st, i) => [i, (miss[i] || 0) + Math.random() * .9 - (st.k === 'battle' ? 5 : 0)]).sort((a, b) => b[1] - a[1]).slice(0, Math.min(3, L.steps.length)).map(x => x[0]).sort((a, b) => a - b); };
 
 class LearnController {
@@ -32,7 +32,7 @@ class LearnController {
       h('button', {type: 'button', class: 'ctl' + (more ? '' : ' strong'), onclick: () => { const n = LESSONS.findIndex(L => !learnStore.lessonDone(L)); this.open(n < 0 ? r.l : n); }}, t('learnReviewBack'), ic('next'))].filter(Boolean));
     panel.querySelector('.learn-menu')?.replaceWith(this.menu());
   }
-  destroy() { this.token = (this.token || 0) + 1; clearTimeout(this.timer); board.clearArrows(); board.clearMarks(); board.autoQueen = false; try { speechSynthesis.cancel(); } catch {} }
+  destroy() { this.token = (this.token || 0) + 1; clearTimeout(this.timer); board.clearArrows(); board.clearMarks(); board.autoQueen = false; hush(); }
   hash() { return this.review ? '#learn-review' : '#learn-' + LESSONS[this.l].id; }
   open(l, i = null, address = true, inReview = false) {
     this.destroy();
