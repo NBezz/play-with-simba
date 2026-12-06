@@ -9,7 +9,13 @@
   var errors = [];
   addEventListener('error', function (e) { errors.push(String(e.message || e.error)); });
   addEventListener('unhandledrejection', function (e) { errors.push('promise: ' + String(e.reason && e.reason.message || e.reason)); });
-  var pass = 0, all = 0, out = function (s) { console.log('SIMBA-SMOKE ' + s); };
+  // every line goes to the console and also into the app's own settings (key "smoke-log"), which the workflow reads
+  // from the simulator or emulator directly: the phones' system logs hide what the page writes
+  var lines = [], saving = Promise.resolve(), P0 = window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.Preferences;
+  var pass = 0, all = 0, out = function (s) {
+    console.log('SIMBA-SMOKE ' + s); lines.push('SIMBA-SMOKE ' + s);
+    if (P0) saving = saving.then(function () { return P0.set({key: 'smoke-log', value: lines.join(' ;; ')}); }).catch(function () {});
+  };
   var check = function (name, ok, detail) { all++; if (ok) pass++; out((ok ? 'PASS ' : 'FAIL ') + name + (ok ? '' : ' ' + (detail || ''))); };
   var wait = function (ms) { return new Promise(function (r) { setTimeout(r, ms); }); };
   var until = async function (fn, ms) { var t = Date.now(); while (Date.now() - t < ms) { try { if (fn()) return true; } catch (e) {} await wait(250); } return false; };

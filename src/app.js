@@ -1156,7 +1156,7 @@ function buildStories() {
         h('img', {src: siteUrl(s.photo.src), width: s.photo.w, height: s.photo.h, loading: 'lazy', decoding: 'async', alt: pick(s.photo.caption, lang),
           // without the internet (the app in a car or a plane) the club's photo cannot come: Simba the coach stands in,
           // with a line saying the photo will appear online, instead of an empty frame
-          onerror: e => { const img = e.target, fig = img.closest('figure'); if (!fig || fig.classList.contains('offline')) return; fig.classList.add('offline'); img.removeAttribute('width'); img.removeAttribute('height'); img.src = coachUrl; img.alt = ''; fig.append(h('p', {class: 'fine', text: t('photoOffline')})); }}),
+          onerror: e => { const img = e.target, fig = img.closest('figure'); if (!fig || fig.classList.contains('offline')) return; fig.classList.add('offline'); img.dataset.photo = img.getAttribute('src'); img.removeAttribute('width'); img.removeAttribute('height'); img.src = coachUrl; img.alt = ''; fig.append(h('p', {class: 'fine', text: t('photoOffline')})); }}),
         h('figcaption', {text: pick(s.photo.caption, lang)}));
     } else {
       media = h('figure', {class: 'story-media diagram'}, miniBoard(s.diagram, {flipped: s.flipped, label: pick(s.diagramAlt, lang)}), h('figcaption', {text: pick(s.diagramAlt, lang)}));

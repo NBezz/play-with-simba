@@ -19,7 +19,7 @@ async def main():
             check(f'{lang}: three cards about the coach stand where the 2019 card was', ids[2:5] == ['story-coach-pupils', 'story-coach-teacher', 'story-coach-player'] and 'story-so-960' not in ids, ids)
             txt = await pg.evaluate("[...document.querySelectorAll('#story-coach-pupils, #story-coach-teacher, #story-coach-player')].map(s => s.textContent).join(' ')")
             check(f'{lang}: the cards are in the page\'s language and name no child', word in txt.lower() and not any(n in txt for n in ['Эмма', 'Emma', 'אמה', 'Малахи', 'Yoel', 'Йоэль', 'Юли ', ' Эли ']), txt[:160])
-            imgs = await pg.evaluate("[...document.querySelectorAll('#story-coach-pupils img, #story-coach-teacher img')].map(i => i.getAttribute('src'))")
+            imgs = await pg.evaluate("[...document.querySelectorAll('#story-coach-pupils img, #story-coach-teacher img')].map(i => i.dataset.photo || i.getAttribute('src'))")
             check(f'{lang}: the photographs are the site\'s own files', imgs == ['/assets/iskhakov-pupils.jpg', '/assets/iskhakov-diploma.webp'], imgs)
             href = await pg.get_attribute('#story-coach-teacher a.button', 'href')
             check(f'{lang}: "About the coach" leads to his page on the site', href == f'/{pre}chess-iskhakov', href)

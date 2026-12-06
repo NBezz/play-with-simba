@@ -26,12 +26,14 @@ if [ "$kind" = ios ]; then
   done
   shot() { xcrun simctl io "$dev" screenshot "$out/$1.png" >/dev/null 2>&1; }
   # the app's console lines go to the simulator's system log (and, in some versions, to the app's own output)
-  read_log() { cat "$log"; xcrun simctl spawn "$dev" log show --last 20m --style compact --predicate 'eventMessage CONTAINS "SIMBA-SMOKE"' 2>/dev/null; }
+  # the check's lines, from the app's own settings (Capacitor keeps them as "CapacitorStorage.<key>")
+  read_log() { cat "$log"; xcrun simctl spawn "$dev" defaults read com.tsamerethashivyon.simba CapacitorStorage.smoke-log 2>/dev/null | sed 's/ ;; /\n/g'; }
 else
   timeout 180 adb install -r "$app" >/dev/null || { echo "::error::the app did not install on the emulator"; exit 1; }; adb logcat -c
   adb shell am start -n com.tsamerethashivyon.simba/.MainActivity >/dev/null
   shot() { timeout 30 adb exec-out screencap -p > "$out/$1.png"; }
-  read_log() { timeout 20 adb logcat -d -v raw -s Capacitor/Console:* Capacitor:* chromium:* 2>/dev/null; }
+  # the check's lines, from the app's own settings file (readable in a debug build)
+  read_log() { timeout 20 adb shell run-as com.tsamerethashivyon.simba cat shared_prefs/CapacitorStorage.xml 2>/dev/null | grep -o '<string name="smoke-log">[^<]*' | sed 's/^<string name="smoke-log">//; s/ ;; /\n/g'; }
 fi
 # a small copy of each screenshot also goes into the log as text (between SHOT-JPEG lines), so the run can be looked
 # at even where the artifacts cannot be downloaded
@@ -48,6 +50,10 @@ while [ $SECONDS -lt $deadline ]; do
 done
 read_log > "$out/full.log" 2>/dev/null
 printf '%s\n' "$lines" | tee "$out/result.txt"
-if ! grep -q 'SIMBA-SMOKE DONE' "$out/result.txt"; then echo "::error::the phone check did not finish (see the screenshots)"; shot timeout; thumb timeout; exit 1; fi
+if ! grep -q 'SIMBA-SMOKE DONE' "$out/result.txt"; then
+  echo "::error::the phone check did not finish (see the screenshots)"; shot timeout; thumb timeout
+  if [ "$kind" = android ]; then adb devices; timeout 20 adb logcat -d -t 80 2>/dev/null | grep -iE "simba|chromium|capacitor|crash|fatal|anr" | tail -40; tail -30 /tmp/emulator.log 2>/dev/null; fi
+  exit 1
+fi
 if grep -q 'SIMBA-SMOKE FAIL' "$out/result.txt"; then echo "::error::$(grep 'SIMBA-SMOKE FAIL' "$out/result.txt" | head -3 | tr '\n' ' ')"; exit 1; fi
 echo "phone check: all passed"
