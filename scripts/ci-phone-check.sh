@@ -47,16 +47,23 @@ fi
 # a small copy of each screenshot also goes into the log as text (between SHOT-JPEG lines), so the run can be looked
 # at even where the artifacts cannot be downloaded
 thumb() { local f="$out/$1.png" t="$out/$1-small.jpg"; [ -s "$f" ] || return 0
-  if command -v sips >/dev/null; then sips -Z 520 -s format jpeg -s formatOptions 60 "$f" --out "$t" >/dev/null 2>&1; else convert "$f" -resize 520x520 -quality 60 "$t" 2>/dev/null; fi
+  if command -v sips >/dev/null; then sips -Z 520 -s format jpeg -s formatOptions 60 "$f" --out "$t" >/dev/null 2>&1; else ffmpeg -loglevel error -y -i "$f" -vf "scale=520:-2" -q:v 9 "$t" 2>/dev/null || convert "$f" -resize 520x520 -quality 60 "$t" 2>/dev/null; fi
   [ -s "$t" ] && { echo "SHOT-JPEG-BEGIN $1"; base64 < "$t" | tr -d '\n' | fold -w 4000; echo; echo "SHOT-JPEG-END $1"; }; }
-taken=0; deadline=$((SECONDS + 420))
+# a screenshot every few seconds, named by the time; each step is matched to the first picture taken 1.5 s after it
+mkdir -p "$out/t"; deadline=$((SECONDS + 480)); lines=''
 while [ $SECONDS -lt $deadline ]; do
-  lines=$(read_log | grep -o 'SIMBA-SMOKE.*')
-  n=$(printf '%s\n' "$lines" | grep -c 'SIMBA-SMOKE SHOT')
-  while [ "$taken" -lt "$n" ]; do taken=$((taken + 1)); name=$(printf '%s\n' "$lines" | grep 'SIMBA-SMOKE SHOT' | sed -n "${taken}p" | awk '{print $3"-"$4}'); sleep 1; shot "$name"; thumb "$name"; done
-  if printf '%s\n' "$lines" | grep -q 'SIMBA-SMOKE DONE'; then break; fi
-  if [ $((SECONDS % 30)) -lt 3 ]; then echo "heartbeat ${SECONDS}s: $(printf '%s\n' "$lines" | grep -c SIMBA-SMOKE) lines; $(alive)"; fi
-  sleep 2
+  shot "t/$(python3 -c 'import time; print(int(time.time() * 1000))')"
+  if [ $((SECONDS % 12)) -lt 4 ]; then
+    lines=$(read_log | grep -o 'SIMBA-SMOKE.*')
+    printf '%s\n' "$lines" | grep -q 'SIMBA-SMOKE DONE' && break
+    if [ $((SECONDS % 30)) -lt 4 ]; then echo "heartbeat ${SECONDS}s: $(printf '%s\n' "$lines" | grep -c SIMBA-SMOKE) lines; $(alive)"; fi
+  fi
+  sleep 3
+done
+sleep 2; lines=$(read_log | grep -o 'SIMBA-SMOKE.*')
+printf '%s\n' "$lines" | grep 'SIMBA-SMOKE SHOT' | while read -r _ _ n name at; do
+  ts=${at#@}; pick=$(ls "$out/t" | sed 's/\.png$//' | sort -n | awk -v t="$ts" '$1 >= t + 1500 {print; exit}')
+  [ -n "$pick" ] && cp "$out/t/$pick.png" "$out/$n-$name.png" && thumb "$n-$name"
 done
 read_log > "$out/full.log" 2>/dev/null
 printf '%s\n' "$lines" | tee "$out/result.txt"

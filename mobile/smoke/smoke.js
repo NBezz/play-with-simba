@@ -13,13 +13,13 @@
   // from the simulator or emulator directly: the phones' system logs hide what the page writes
   var lines = [], saving = Promise.resolve(), P0 = window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.Preferences;
   var pass = 0, all = 0, out = function (s) {
-    console.log('SIMBA-SMOKE ' + s); lines.push('SIMBA-SMOKE ' + s);
+    s = s + ' @' + Date.now(); console.log('SIMBA-SMOKE ' + s); lines.push('SIMBA-SMOKE ' + s);
     if (P0) saving = saving.then(function () { return P0.set({key: 'smoke-log', value: lines.join(' ;; ')}); }).catch(function () {});
   };
   var check = function (name, ok, detail) { all++; if (ok) pass++; out((ok ? 'PASS ' : 'FAIL ') + name + (ok ? '' : ' ' + (detail || ''))); };
   var wait = function (ms) { return new Promise(function (r) { setTimeout(r, ms); }); };
   var until = async function (fn, ms) { var t = Date.now(); while (Date.now() - t < ms) { try { if (fn()) return true; } catch (e) {} await wait(250); } return false; };
-  var shots = 0, shot = async function (name) { shots++; out('SHOT ' + shots + ' ' + name); await wait(15000); };
+  var shots = 0, shot = async function (name) { shots++; out('SHOT ' + shots + ' ' + name); await wait(5000); };
   var go = function (hash) { history.pushState(null, '', location.pathname + hash); dispatchEvent(new PopStateEvent('popstate')); };
   var q = function (s) { return document.querySelector(s); };
   var tap = function (sq) { var e = q('#board-host .square[data-square="' + sq + '"]'); if (e) e.click(); return !!e; };
@@ -43,7 +43,9 @@
     check('the phone tap is there', !!(window.Capacitor.Plugins.Haptics), 'no Haptics');
     await play('novice', 'beginner level'); await shot('game');
     await play('gm', 'Stockfish level'); await shot('stockfish');
-    go('#daily'); check('the puzzle of the day', await until(function () { return q('.question') && q('.question').textContent.length > 3; }, 20000)); await shot('daily');
+    go('#daily'); var dok = await until(function () { return q('.question') && q('.question').textContent.length > 3; }, 45000);
+    check('the puzzle of the day', dok, dok ? '' : 'mode=' + q('#simba-app').dataset.mode + ' hash=' + location.hash + ' head=' + ((q('#panel-head') || {}).textContent || '').slice(0, 60) + ' errors=' + errors.slice(0, 2).join(' | '));
+    await shot('daily');
     go('#learn-knight'); check('a lesson', await until(function () { return q('#board-host .square'); }, 20000)); await shot('lesson');
     // the board's styles reached the squares (whether the phone really paints them, the screenshots show)
     var dark = q('#board-host .square.dark'), cs = dark ? getComputedStyle(dark) : null;

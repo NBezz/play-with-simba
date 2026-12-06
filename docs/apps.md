@@ -33,6 +33,14 @@ Android test file (workflow "Apps", artifact `simba-debug-apk`) that any Android
 After changing the game: `npm run build` in the main folder, then `npm run sync` in `mobile/`.
 New icon or launch screen: replace `art/simba-reach-full.png`, run `npm run art` in `mobile/`.
 
+## The phone check on GitHub
+
+Every change to the game or the app runs the real app in an iPhone simulator and an Android emulator on GitHub
+(workflow "Apps"). A short script, `mobile/smoke/smoke.js`, built only into this test copy, opens the first screen,
+plays a game against Simba and one against Stockfish, opens the puzzle of the day and a lesson, checks that progress
+is kept and that no script error happened, and takes a screenshot at each step. Small copies of the screenshots are
+printed in the run's log; the full ones are attached to the run.
+
 ## Publishing: what only the club can do
 
 The order matters: the D-U-N-S number takes the longest.
