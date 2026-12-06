@@ -1,4 +1,19 @@
-Stockfish 19 — free UCI chess engine, GPL-3.0 (see Copying.txt).
-Engine source: https://github.com/official-stockfish/Stockfish
-WebAssembly build used here (stockfish-19-lite-single, npm "stockfish" 19.0.1): https://github.com/nmrugg/stockfish.js
-These two files are unmodified. The rest of "Play with Simba" talks to Stockfish only through UCI text messages to a separate Web Worker.
+Stockfish 19, a free UCI chess engine, licensed under GPL-3.0 (the full text is in Copying.txt, next to this file).
+
+What is here
+  stockfish-19-lite-single.js    sha256 ccb130d7ff29408531c47d859a49f91d59d4f482d05a53eb1a3231a4f624c91a
+  stockfish-19-lite-single.wasm  sha256 ee4f115bdb2d32cadf96cada104a05b5ec257d7ad6f57582190b49bc71f096de
+Both files are taken unchanged from the npm package "stockfish", version 19.0.1.
+
+Where the source is
+  The WebAssembly build, exact release:  https://github.com/nmrugg/stockfish.js/releases/tag/v19.0.1
+  Its source at that release (commit 0d5dd7944f88c817c07a26bc4fb1905d5f9c46d6):
+                                         https://github.com/nmrugg/stockfish.js/tree/0d5dd7944f88c817c07a26bc4fb1905d5f9c46d6
+  The engine itself:                     https://github.com/official-stockfish/Stockfish
+  The same files from npm:               https://www.npmjs.com/package/stockfish/v/19.0.1
+
+How the game uses it
+  "Play with Simba" starts Stockfish in a separate Web Worker and talks to it only with UCI text messages.
+  Nothing of Stockfish is built into the game's own scripts, and the game's own scripts are not part of Stockfish.
+
+Other licences of the game (chess rules library, fonts, sounds, puzzle data): licenses.txt, one folder up.

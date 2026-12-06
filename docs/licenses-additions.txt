@@ -1,0 +1,22 @@
+Дополнения к списку лицензий на сайте (/play-with-simba/licenses.txt).
+Сейчас в списке есть: chess.js, QR Code Generator, шрифты (Oswald, Pacifico, Secular One, Tsameret Pieces), звуки Kenney.
+В игре используется ещё вот что; эти строки стоит добавить в тот же файл.
+
+Stockfish 19 (engine of the "Grandmaster" level)
+  GPL-3.0. Unmodified files from the npm package "stockfish" 19.0.1.
+  Licence text: /play-with-simba/stockfish/Copying.txt
+  Source and exact release: /play-with-simba/stockfish/SOURCE.txt
+
+Lichess puzzles (the daily puzzle and training by theme)
+  From the Lichess puzzle database, https://database.lichess.org/#puzzles, released under CC0 1.0.
+
+Lichess opening names (the opening shown over the board and in the review)
+  From https://github.com/lichess-org/chess-openings, released under CC0 1.0.
+
+Lichess position evaluations and games (used only to tune Simba; no part of them is shipped in the game)
+  https://database.lichess.org, CC0 1.0.
+
+Не проверено и требует решения владельца:
+  - собственный код игры: в package.json указано "ISC" (значение по умолчанию), отдельного файла LICENSE нет;
+  - иллюстрации (кот Симба, фоны, значки, обложки): права на них нужно подтвердить отдельно, в список их вносить рано;
+  - шрифт Russo One числится в зависимостях проекта, но в сборку не попадает (проверено); в список его вносить не нужно.

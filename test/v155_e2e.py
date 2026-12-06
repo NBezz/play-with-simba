@@ -29,6 +29,7 @@ async def main():
         await pg.click('[data-lite-pref=off]')
         off = await pg.evaluate("[document.documentElement.dataset.lite || '', localStorage.getItem('simba-lite-pref')]")
         check('Light mode can be switched on and off by hand', on == ['chosen', 'on'] and off == ['', 'off'], [on, off])
+        check('Licences are linked from the game', await pg.get_attribute('#licences-link', 'href') == '/play-with-simba/licenses.txt' and 'Stockfish' in await pg.inner_text('.licences'))
         size0 = await pg.evaluate("getComputedStyle(document.documentElement).fontSize")
         await pg.click('#big-text')
         size1 = await pg.evaluate("getComputedStyle(document.documentElement).fontSize")
