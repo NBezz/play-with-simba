@@ -41,7 +41,7 @@ else
   adb shell am start -n com.tsamerethashivyon.simba/.MainActivity; sleep 5; echo "started: $(alive)"
   shot() { timeout 30 adb exec-out screencap -p > "$out/$1.png"; }
   # the check's lines, from the app's own settings file (readable in a debug build)
-  alive() { echo "devices: $(adb devices | tail -n +2 | tr '\n' ' ') app pid: $(timeout 10 adb shell pidof com.tsamerethashivyon.simba 2>/dev/null)"; }
+  alive() { echo "emulator: $(pgrep -f qemu-system >/dev/null && echo running || echo GONE) devices: $(adb devices | tail -n +2 | tr '\n' ' ') app pid: $(timeout 10 adb shell pidof com.tsamerethashivyon.simba 2>/dev/null)"; }
   read_log() { timeout 20 adb shell run-as com.tsamerethashivyon.simba cat shared_prefs/CapacitorStorage.xml 2>/dev/null | grep -o '<string name="smoke-log">[^<]*' | sed 's/^<string name="smoke-log">//; s/ ;; /\n/g'; }
 fi
 # a small copy of each screenshot also goes into the log as text (between SHOT-JPEG lines), so the run can be looked
@@ -62,7 +62,7 @@ read_log > "$out/full.log" 2>/dev/null
 printf '%s\n' "$lines" | tee "$out/result.txt"
 if ! grep -q 'SIMBA-SMOKE DONE' "$out/result.txt"; then
   echo "::error::the phone check did not finish (see the screenshots)"; shot timeout; thumb timeout
-  if [ "$kind" = android ]; then adb devices; timeout 20 adb logcat -d -t 80 2>/dev/null | grep -iE "simba|chromium|capacitor|crash|fatal|anr" | tail -40; tail -30 /tmp/emulator.log 2>/dev/null; fi
+  if [ "$kind" = android ]; then echo "$(alive)"; adb kill-server; adb start-server; adb devices; timeout 20 adb logcat -d -t 120 2>/dev/null | grep -iE "simba|chromium|capacitor|crash|fatal|anr" | tail -40; echo "--- emulator log"; tail -80 /tmp/emulator.log 2>/dev/null; echo "--- kernel"; sudo dmesg 2>/dev/null | tail -15; fi
   exit 1
 fi
 if grep -q 'SIMBA-SMOKE FAIL' "$out/result.txt"; then echo "::error::$(grep 'SIMBA-SMOKE FAIL' "$out/result.txt" | head -3 | tr '\n' ' ')"; exit 1; fi
