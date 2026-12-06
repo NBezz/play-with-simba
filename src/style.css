@@ -1756,3 +1756,32 @@ html[data-engine=webkit] .board-host.view-3d .cat-peek{transform:translateY(30%)
 html[data-engine=webkit] .board-host.view-3d .cat-peek.show{transform:translateY(0)}
 html[data-engine=webkit] .board-host.view-3d .stamp{transform:translate(-50%,-50%)}
 @media (hover:hover){html[data-engine=webkit] .board-host.view-3d .pc.hover .pc-svg{transform:translateY(-6%) scale(1.11)}}
+
+/* ---------- version 162: what the iPhone recording showed ---------- */
+/* the victory card always fits the board: the cat gives way, the buttons stay whole */
+.result-overlay{grid-template-rows:minmax(0,1fr);grid-template-columns:minmax(0,1fr)}
+.result-card{max-height:100%;box-sizing:border-box;display:flex;flex-direction:column;align-items:center}
+.result-cat{flex:1 1 auto;min-height:0;max-height:100%;width:auto;max-width:min(46%,200px);object-fit:contain}
+.result-actions,.result-close,.result-big,.result-small{flex:none}
+@media (max-width:899px){
+  /* the lean toward the mated king stayed inside the frame on a computer but spilled out of it on a phone */
+  .board-host.mate-zoom{scale:1;transform-origin:50% 100%}
+  /* the tilted board's near edge is drawn lower than its box, under the player's bar: the card keeps clear of it */
+  .board-host.view-3d .result-card{max-height:84%;margin-bottom:12%}
+  /* Simba's line sits on his own bar above the board, not over the eighth rank */
+  #simba-app[data-mode=play] .hud-bubble:not([hidden]){top:.15rem;inset-inline-start:3.4rem;max-width:calc(100% - 4.2rem);font-size:.9rem;padding:.3rem .6rem}
+  .result-card{padding:.7rem .6rem}
+  .result-big{font-size:clamp(2.2rem,11vw,3.4rem)}
+  .result-small{margin:.3rem 0 .6rem;font-size:.85rem}
+  .result-actions .result-close{min-height:36px;font-size:.9rem}
+}
+/* phones: the day/night switch and Simba's remarks move from the toolbar into the look menu */
+.phone-only{display:none}
+@media (max-width:599px){
+  .board-tools #theme-toggle,.board-tools #talk-toggle{display:none}
+  .comfort-row.phone-only{display:flex}
+  .ctl.phone-only{display:inline-flex;align-items:center;gap:.35rem}
+  .ctl.phone-only svg{width:1.1em;height:1.1em}
+}
+/* while a piece is picked, its move dots matter most: the threat marks step back */
+.board:has(.square[data-selected]) .square:not([data-selected]) .sq-alert{opacity:.25;transition:opacity .2s}

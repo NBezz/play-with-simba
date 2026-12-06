@@ -67,7 +67,7 @@ import bdWeek from './art/badge-week.webp?url';
 import {T, pick, prefix, PUZZLES, PLAYERS, STORIES, VOICE, DONATE, LANGS, OPENINGS, ARCHIVE_NAMES, PIECE_NAMES} from './content.js';
 
 const lang = LANGS.includes(document.documentElement.lang) ? document.documentElement.lang : 'en';
-const APP_VERSION = '161';
+const APP_VERSION = '162';
 // the last few script errors are kept in memory for the "report a problem" text (nothing is sent anywhere)
 const lastErrors = [];
 addEventListener('error', e => { lastErrors.push(String(e.message || e.error || 'error').slice(0, 160) + (e.lineno ? ' @' + e.lineno : '')); if (lastErrors.length > 8) lastErrors.shift(); });
@@ -1314,7 +1314,9 @@ function comfortMenu() {
   }}, label); return b; };
   const note = h('p', {class: 'fine', text: t(pref === 'auto' ? (root.dataset.lite ? 'liteAutoOn' : 'liteAutoNote') : pref === 'on' ? 'liteOnNote' : 'liteOffNote')});
   const bigBtn = h('button', {type: 'button', class: 'ctl small', id: 'big-text', 'aria-pressed': String(big), onclick: () => { big = !big; try { localStorage.setItem('simba-big', big ? '1' : '0'); } catch {} if (big) root.dataset.big = '1'; else delete root.dataset.big; bigBtn.setAttribute('aria-pressed', String(big)); }}, t('bigText'));
-  return h('div', {class: 'comfort'}, h('h3', {text: t('liteTitle')}), h('div', {class: 'comfort-row'}, liteBtn('auto', t('liteAuto')), liteBtn('on', t('liteOn')), liteBtn('off', t('liteOff'))), note,
+  // on a phone the toolbar keeps fewer buttons: the day/night switch and Simba's remarks are here instead
+  const proxy = id => { const src = $('#' + id); if (!src) return ''; const b = h('button', {type: 'button', class: 'ctl small phone-only', 'data-proxy': id, onclick: () => { src.click(); sync(); }}); const sync = () => { b.replaceChildren(...[...src.childNodes].map(n => n.cloneNode(true)), h('span', {text: src.getAttribute('aria-label') || src.title || ''})); const ap = src.getAttribute('aria-pressed'); if (ap) b.setAttribute('aria-pressed', ap); }; sync(); return b; };
+  return h('div', {class: 'comfort'}, h('div', {class: 'comfort-row phone-only'}, proxy('theme-toggle'), proxy('talk-toggle')), h('h3', {text: t('liteTitle')}), h('div', {class: 'comfort-row'}, liteBtn('auto', t('liteAuto')), liteBtn('on', t('liteOn')), liteBtn('off', t('liteOff'))), note,
     h('div', {class: 'comfort-row'}, bigBtn, h('button', {type: 'button', class: 'ctl small', id: 'report-problem', onclick: () => { closePop(); problemDialog(); }}, t('problemBtn'))),
     // the licences of everything the game is built from: the list kept on the site, and Stockfish's own notes
     h('p', {class: 'fine licences'}, h('a', {id: 'licences-link', href: '/play-with-simba/licenses.txt', target: '_blank', rel: 'noopener', text: t('licences')}), ' · ', h('a', {href: '/play-with-simba/stockfish/SOURCE.txt', target: '_blank', rel: 'noopener', text: t('licencesEngine')})));
@@ -1345,6 +1347,7 @@ styleBtn?.addEventListener('click', () => { if ($('.tool-pop .style-menu')) retu
 // ---------- awards ----------
 const BADGES = [['firstWin', 'wk'], ['quick', 'wn'], ['noHints', 'wb'], ['master', 'wr'], ['stockfish', 'wq'], ['puzzles', 'bq'], ['openings', 'bn'], ['draw', 'bk'], ['week', 'wp']];
 const badgeKey = id => 'b' + id[0].toUpperCase() + id.slice(1);
+let badgeToastFree = 0;
 const badges = {
   get all() { try { return JSON.parse(localStorage.getItem('simba-badges') || '[]'); } catch { return []; } },
   has(id) { return this.all.includes(id); },
@@ -1352,10 +1355,10 @@ const badges = {
     if (this.has(id)) return;
     try { localStorage.setItem('simba-badges', JSON.stringify([...this.all, id])); } catch { return; }
     const code = BADGES.find(b => b[0] === id)[1];
+    // (several awards at once come one after another, not as a stack over the controls)
     const toast = h('div', {class: 'badge-toast', role: 'status'}, badgeArt(id, true), h('span', {}, h('small', {text: t('badgeNew')}), h('strong', {text: t(badgeKey(id))})));
-    document.body.append(toast);
-    const n = document.querySelectorAll('.badge-toast').length - 1; toast.style.setProperty('--n', n);
-    setTimeout(() => { toast.classList.add('out'); setTimeout(() => toast.remove(), 600); }, 4200 + n * 600);
+    const at = Math.max(Date.now(), badgeToastFree), wait = at - Date.now(); badgeToastFree = at + 2800;
+    setTimeout(() => { document.body.append(toast); toast.style.setProperty('--n', 0); setTimeout(() => { toast.classList.add('out'); setTimeout(() => toast.remove(), 600); }, 2600); }, wait);
     respect.paint();
   }
 };
@@ -1475,11 +1478,14 @@ if ('serviceWorker' in navigator && (!navigator.webdriver || (() => { try { retu
       h('div', {class: 'hw-share'}, offer ? h('button', {type: 'button', class: 'ctl strong', onclick: async () => { const o = offer; offer = null; close(); try { o.prompt(); const r = await o.userChoice; if (r?.outcome === 'accepted') { btn.hidden = true; banner(t('installDone'), '', 'passed'); } } catch {} }}, t('installDo')) : '',
         h('button', {type: 'button', class: 'ctl', onclick: close}, t('reportClose'))));
     document.body.append(dlg); try { dlg.showModal(); } catch { dlg.setAttribute('open', ''); }
-  }}, ic('plus'));
+  }}, ic('install'));
   $('.board-tools')?.prepend(btn);
   addEventListener('beforeinstallprompt', e => { e.preventDefault(); offer = e; btn.hidden = false; });
   addEventListener('appinstalled', () => { btn.hidden = true; });
-  if (ios && !standalone) btn.hidden = false;
+  // (only Safari can put the game on the home screen: inside another app's viewer, such as a chat app's built-in
+  // browser, the button would only lead to instructions that cannot be followed there)
+  const inApp = ios && !/Safari\//.test(navigator.userAgent);
+  if (ios && !standalone && !inApp) btn.hidden = false;
   addEventListener('offline', () => banner(t('offlineNote'), '', 'seen'));
 }
 // <X> what the parts loaded on demand share with the page (written by the split tool; mutable ones go through accessors)
