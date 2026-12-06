@@ -67,7 +67,7 @@ import bdWeek from './art/badge-week.webp?url';
 import {T, pick, prefix, PUZZLES, PLAYERS, STORIES, VOICE, DONATE, LANGS, OPENINGS, ARCHIVE_NAMES, PIECE_NAMES} from './content.js';
 
 const lang = LANGS.includes(document.documentElement.lang) ? document.documentElement.lang : 'en';
-const APP_VERSION = '164';
+const APP_VERSION = '165';
 // the last few script errors are kept in memory for the "report a problem" text (nothing is sent anywhere)
 const lastErrors = [];
 addEventListener('error', e => { lastErrors.push(String(e.message || e.error || 'error').slice(0, 160) + (e.lineno ? ' @' + e.lineno : '')); if (lastErrors.length > 8) lastErrors.shift(); });
@@ -952,9 +952,22 @@ function diploma(n, forWhat) {
 // starts a speech service, and a lesson must not depend on that)
 let spoke = false;
 const hush = () => { if (!spoke) return; try { speechSynthesis.cancel(); } catch {} };
+// Simba reads aloud only with a voice of the page's language: a phone without a Hebrew voice must not read Hebrew
+// with an English one. If the phone has voices but none of this language, a note says how to add one.
+const voiceFor = () => { try { const want = lang === 'he' ? ['he', 'iw'] : [lang], vs = speechSynthesis.getVoices() || [];
+  const mine = vs.filter(v => want.some(w => String(v.lang).toLowerCase().replace('_', '-').startsWith(w)));
+  return {any: vs.length > 0, voice: mine.find(v => v.localService) || mine[0] || null}; } catch { return {any: false, voice: null}; } };
 function speak(text) {
   spoke = true;
-  try { const u = new SpeechSynthesisUtterance(text); u.lang = {en: 'en-US', ru: 'ru-RU', he: 'he-IL', fr: 'fr-FR'}[lang]; u.rate = .92; speechSynthesis.cancel(); speechSynthesis.speak(u); } catch {}
+  try {
+    const {any, voice} = voiceFor();
+    if (any && !voice) { banner(t('voiceMissing'), '', 'failed'); return; }
+    const u = new SpeechSynthesisUtterance(text); u.lang = {en: 'en-US', ru: 'ru-RU', he: 'he-IL', fr: 'fr-FR'}[lang]; if (voice) try { u.voice = voice; } catch {} u.rate = .92;
+    // a reading the child asked for is heard even with the silent switch on; the game's knocks go back to quiet after it
+    const as = navigator.audioSession; try { if (as) as.type = 'playback'; } catch {}
+    u.onend = u.onerror = () => { try { if (as) as.type = 'ambient'; } catch {} };
+    speechSynthesis.cancel(); speechSynthesis.speak(u);
+  } catch {}
 }
 // ---------- the course "From zero": lessons with mini-games for children who do not know the moves yet ----------
 const learnStore = {
@@ -1140,7 +1153,10 @@ function buildStories() {
     let media;
     if (s.photo) {
       media = h('figure', {class: 'story-media'},
-        h('img', {src: siteUrl(s.photo.src), width: s.photo.w, height: s.photo.h, loading: 'lazy', decoding: 'async', alt: pick(s.photo.caption, lang)}),
+        h('img', {src: siteUrl(s.photo.src), width: s.photo.w, height: s.photo.h, loading: 'lazy', decoding: 'async', alt: pick(s.photo.caption, lang),
+          // without the internet (the app in a car or a plane) the club's photo cannot come: Simba the coach stands in,
+          // with a line saying the photo will appear online, instead of an empty frame
+          onerror: e => { const img = e.target, fig = img.closest('figure'); if (!fig || fig.classList.contains('offline')) return; fig.classList.add('offline'); img.removeAttribute('width'); img.removeAttribute('height'); img.src = coachUrl; img.alt = ''; fig.append(h('p', {class: 'fine', text: t('photoOffline')})); }}),
         h('figcaption', {text: pick(s.photo.caption, lang)}));
     } else {
       media = h('figure', {class: 'story-media diagram'}, miniBoard(s.diagram, {flipped: s.flipped, label: pick(s.diagramAlt, lang)}), h('figcaption', {text: pick(s.diagramAlt, lang)}));
@@ -1593,7 +1609,7 @@ const X = {$, addDays, alertsFor, announce, app, APP_VERSION, atNoon, badges, ba
 // (not on a metered connection that asked to save data)
 if (!navigator.connection?.saveData) setTimeout(() => { for (const p of ['play', 'daily', 'puzzle']) part(p).catch(() => {}); }, 2500);
 // (the game's internals are reachable from outside only in an automated browser, for the checks)
-if (navigator.webdriver) window.__simba = {version: APP_VERSION, bot, board, get controller() { return controller; }, PUZZLES, puzzleState, openReview, showResult, WINS};
+if (navigator.webdriver || window.__simbaSmoke === true) window.__simba = {version: APP_VERSION, bot, board, get controller() { return controller; }, PUZZLES, puzzleState, openReview, showResult, WINS};
 
 // the origin comic slides in when it scrolls into view
 { const o = $('#origin'); if (o) { if ('IntersectionObserver' in window) new IntersectionObserver((es, io) => { if (es.some(e => e.isIntersecting)) { o.classList.add('seen'); io.disconnect(); } }, {threshold: .2}).observe(o); else o.classList.add('seen'); } }

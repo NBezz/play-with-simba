@@ -22,6 +22,12 @@ for (const [lang, name] of Object.entries(PAGES)) {
     .replace(/href="\/((?:(?:ru|he|fr)-)?play-with-simba)(#[^"]*)?"/g, (m, p, hash = '') => `href="/${p}.html${hash}"`);
   writeFileSync(new URL(name + '.html', www), html);
 }
+// the phone check (only for the GitHub run: SIMBA_SMOKE=1): mobile/smoke/smoke.js before the game's own script
+if (process.env.SIMBA_SMOKE === '1') {
+  cpSync(new URL('mobile/smoke/smoke.js', root), new URL('smoke.js', www));
+  for (const name of Object.values(PAGES)) { const f = new URL(name + '.html', www); writeFileSync(f, readFileSync(f, 'utf8').replace('<head>', '<head>\n<script src="/smoke.js"></script>')); }
+  console.log('app-www: phone check included (SIMBA_SMOKE=1)');
+}
 // the first page: the phone's language, or the one the player chose last time
 writeFileSync(new URL('index.html', www), `<!doctype html><html><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"><title>Simba</title>

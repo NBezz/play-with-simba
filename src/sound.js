@@ -13,6 +13,9 @@ let loading = false, lastPick = -1;
 let ctx = null, master = null;
 let on = (() => { try { return localStorage.getItem('simba-sound') !== 'off'; } catch { return true; } })();
 
+// Safari (iPhone, and the app): game sounds mix with the music that is playing and keep quiet when the phone's
+// ring/silent switch is on, as a game's sounds should
+try { if (navigator.audioSession && navigator.audioSession.type !== 'ambient') navigator.audioSession.type = 'ambient'; } catch {}
 function audio() {
   if (!on) return null;
   if (!ctx) {

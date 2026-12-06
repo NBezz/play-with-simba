@@ -106,6 +106,19 @@ async def main():
             check('No zoom on a double tap, the page reaches under the notch', 'user-scalable=no' in vp and 'viewport-fit=cover' in vp, vp)
             check('No stray selection of the page\'s text', await pg.evaluate("getComputedStyle(document.body).webkitUserSelect || getComputedStyle(document.body).userSelect") == 'none')
             check('Nothing is asked from other sites than the club\'s', all('tsamerethashivyon.com' in u for u in site_req))
+            # v165: no internet for the club's photos: Simba the coach stands in, with a line, not an empty frame
+            await pg.goto('about:blank'); await pg.goto(BASE + '/ru-play-with-simba.html'); await pg.wait_for_timeout(800)
+            await pg.evaluate("document.querySelector('#stories').scrollIntoView()"); await pg.wait_for_timeout(300)
+            await pg.evaluate("for (const i of document.querySelectorAll('.story img[loading=lazy]')) i.loading = 'eager'"); await pg.wait_for_timeout(1500)
+            off = await pg.evaluate("[...document.querySelectorAll('.story-media.offline')].map(f => [f.querySelector('img').getAttribute('src'), f.querySelector('.fine')?.textContent || ''])")
+            check('Offline, the club photos give way to Simba with a note', off and all('simba-coach' in a and 'сети' in b for a, b in off), off[:2])
+            # Simba reads Hebrew only with a Hebrew voice: none on the phone, a note says how to add one
+            await pg.goto('about:blank'); await pg.goto(BASE + '/he-play-with-simba.html#learn-knight'); await pg.wait_for_timeout(1500)
+            await pg.evaluate("window.__said = []; speechSynthesis.getVoices = () => [{lang: 'en-US', localService: true, name: 'E'}]; speechSynthesis.speak = u => window.__said.push(u.text); 0")
+            await pg.click('.listen'); await pg.wait_for_timeout(500)
+            check('No Hebrew voice on the phone: Simba keeps quiet and says how to add one', await pg.evaluate("window.__said.length") == 0 and 'קול' in await pg.inner_text('body'))
+            await pg.evaluate("speechSynthesis.getVoices = () => [{lang: 'he-IL', localService: true, name: 'H'}]; 0"); await pg.click('.listen'); await pg.wait_for_timeout(300)
+            check('With a Hebrew voice Simba reads', await pg.evaluate("window.__said.length") == 1)
             small = await b.new_page(viewport={'width': 360, 'height': 640})
             for pgname in ('play-with-simba', 'fr-play-with-simba', 'ru-play-with-simba'):
                 await small.goto(f'{BASE}/{pgname}.html'); await small.wait_for_timeout(800)
