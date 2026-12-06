@@ -1,0 +1,15 @@
+{
+  "applinks": {
+    "details": [
+      {
+        "appIDs": ["TEAMID.com.tsamerethashivyon.simba"],
+        "components": [
+          {"/": "/play-with-simba"},
+          {"/": "/ru-play-with-simba"},
+          {"/": "/he-play-with-simba"},
+          {"/": "/fr-play-with-simba"}
+        ]
+      }
+    ]
+  }
+}

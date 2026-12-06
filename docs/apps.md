@@ -59,6 +59,22 @@ The order matters: the D-U-N-S number takes the longest.
    password safe: losing them blocks updates; Play App Signing keeps a copy). Upload to "Internal testing" first.
    New personal accounts must run a closed test before going public; organisation accounts do not.
 
+## Homework links that open in the app
+
+The app already listens for the coach's links (`https://tsamerethashivyon.com/ru-play-with-simba#hw=…`). The phones
+open them in the app only after the site proves it belongs to the app, with two small files. They need two numbers that
+exist only after the accounts are open:
+
+- **Android**: `https://tsamerethashivyon.com/.well-known/assetlinks.json` with the SHA-256 fingerprint of the app's
+  signing key (Play Console → Test and release → App integrity → App signing).
+- **iPhone**: `https://tsamerethashivyon.com/.well-known/apple-app-site-association` with the Team ID (developer.apple.com →
+  Membership), and the "Associated Domains" capability with `applinks:tsamerethashivyon.com` in Xcode (Signing &
+  Capabilities). The free personal team cannot use this capability, so it is added only with the amuta's paid
+  (fee-waived) account.
+
+Ready-made files with the places for these numbers are in `docs/store/site-files/`. Until then the links simply open
+the game on the site, as they do today.
+
 ## What Apple and Google check, and how the app meets it
 
 - **Not just a website in a box** (Apple 4.2): the game runs from its own files offline, with haptics and the

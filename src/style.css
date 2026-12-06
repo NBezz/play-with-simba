@@ -1794,3 +1794,9 @@ html[data-app] .support-link,html[data-app] [data-give]{display:none!important}
 .reminder-row select{font:inherit;padding:.3rem .5rem;border-radius:8px}
 /* the phone's notch and home bar: the page keeps clear of them */
 html[data-app] body{padding-top:env(safe-area-inset-top);padding-bottom:env(safe-area-inset-bottom)}
+/* v164: the app should feel like an app, not a page: no stray text selection or long-press menu, no rubber-band
+   scrolling of the whole screen, no zoom on a double tap. Fields and the homework text stay selectable. */
+html[data-app]{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;overscroll-behavior:none;-webkit-tap-highlight-color:transparent}
+html[data-app] body{overscroll-behavior:none}
+html[data-app] :is(button,a,.square,.board,label,select){touch-action:manipulation}
+html[data-app] :is(input,textarea,[contenteditable],.selectable,pre,code){-webkit-user-select:text;user-select:text;-webkit-touch-callout:default}

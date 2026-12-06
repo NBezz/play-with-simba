@@ -32,6 +32,18 @@ def splash(w, h):
 M = os.path.join(ROOT, 'mobile')
 # iOS: one 1024 icon (no transparency allowed) and the launch image
 icon(1024).convert('RGB').save(os.path.join(M, 'ios/App/App/Assets.xcassets/AppIcon.appiconset/AppIcon-512@2x.png'))
+# iOS 18 and later: a dark icon (the cat on the night sky) and a tinted one (the cat in grey, the phone adds the tint)
+ICONS = os.path.join(M, 'ios/App/App/Assets.xcassets/AppIcon.appiconset')
+dark = sky(1024, 1024, NIGHT, (58, 29, 104)).convert('RGBA'); c = cat(round(1024 * .84)); dark.alpha_composite(c, ((1024 - c.width) // 2, 1024 - c.height))
+dark.convert('RGB').save(os.path.join(ICONS, 'AppIcon-dark.png'))
+tint = Image.new('RGBA', (1024, 1024), (0, 0, 0, 255)); g = c.convert('LA').convert('RGBA'); tint.alpha_composite(g, ((1024 - c.width) // 2, 1024 - c.height))
+tint.convert('L').save(os.path.join(ICONS, 'AppIcon-tinted.png'))
+import json
+json.dump({'images': [
+  {'filename': 'AppIcon-512@2x.png', 'idiom': 'universal', 'platform': 'ios', 'size': '1024x1024'},
+  {'appearances': [{'appearance': 'luminosity', 'value': 'dark'}], 'filename': 'AppIcon-dark.png', 'idiom': 'universal', 'platform': 'ios', 'size': '1024x1024'},
+  {'appearances': [{'appearance': 'luminosity', 'value': 'tinted'}], 'filename': 'AppIcon-tinted.png', 'idiom': 'universal', 'platform': 'ios', 'size': '1024x1024'}],
+  'info': {'author': 'xcode', 'version': 1}}, open(os.path.join(ICONS, 'Contents.json'), 'w'), indent=2)
 for f in glob.glob(os.path.join(M, 'ios/App/App/Assets.xcassets/Splash.imageset/*.png')):
     w, h = Image.open(f).size; splash(w, h).save(f)
 # Android: full icons, round icons, adaptive foreground (the cat inside the middle 66%), launch images

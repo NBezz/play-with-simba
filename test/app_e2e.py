@@ -15,7 +15,13 @@ const rec = (p, m) => (...a) => { window.__calls.push([p, m, JSON.parse(JSON.str
 window.Capacitor = {isNativePlatform: () => true, getPlatform: () => 'ios', Plugins: {
   Haptics: {impact: rec('Haptics', 'impact'), notification: rec('Haptics', 'notification')},
   LocalNotifications: {requestPermissions: rec('LN', 'requestPermissions'), schedule: rec('LN', 'schedule'), cancel: rec('LN', 'cancel'), addListener: rec('LN', 'addListener')},
-  Browser: {open: rec('Browser', 'open')}}};
+  Browser: {open: rec('Browser', 'open')},
+  Preferences: {set: (o) => { window.__calls.push(['Prefs', 'set', [o.key]]); localStorage.setItem('__native_' + o.key, o.value); return Promise.resolve(); },
+                get: (o) => Promise.resolve({value: localStorage.getItem('__native_' + o.key)})},
+  App: {addListener: (ev, fn) => { (window.__app = window.__app || {})[ev] = fn; return Promise.resolve({remove() {}}); }, minimizeApp: rec('App', 'minimizeApp')},
+  Share: {share: rec('Share', 'share')},
+  SystemBars: {setStyle: rec('SystemBars', 'setStyle')},
+  SplashScreen: {hide: rec('SplashScreen', 'hide')}}};
 """
 async def main():
     if not os.path.exists(os.path.join(WWW, 'index.html')):
@@ -74,6 +80,31 @@ async def main():
             check('The reminder is set for 17:00 every day, in the page\'s language', sch and sch[-1]['schedule']['on'] == {'hour': 17, 'minute': 0} and 'задач' in sch[-1]['title'].lower(), sch)
             await pg.select_option('.reminder-row select', ''); await pg.wait_for_timeout(300)
             check('It can be switched off', await pg.evaluate("localStorage.getItem('simba-reminder')") is None)
+            # v164: the phone side
+            await pg.goto('about:blank'); await pg.goto(BASE + '/ru-play-with-simba.html#play'); await pg.wait_for_timeout(1500)
+            check('The launch picture is taken away once the game is drawn', await pg.evaluate("window.__calls.some(c => c[0] === 'SplashScreen')"))
+            st = await pg.evaluate("window.__calls.filter(c => c[0] === 'SystemBars').map(c => c[2][0].style)")
+            check('The clock bar follows the look of the game', bool(st), st)
+            await pg.evaluate("window.__app.backButton()"); await pg.wait_for_timeout(500)
+            check('Android back: from a screen of the game to the first screen', await pg.evaluate("document.querySelector('#simba-app').dataset.mode") == 'home')
+            await pg.evaluate("window.__app.backButton()"); await pg.wait_for_timeout(200)
+            check('Android back on the first screen puts the app aside', await pg.evaluate("window.__calls.some(c => c[1] === 'minimizeApp')"))
+            await pg.evaluate("navigator.share({title: 'T', text: 'x', url: 'https://tsamerethashivyon.com/play-with-simba'})")
+            check('Sharing goes to the phone\'s own share sheet', await pg.evaluate("window.__calls.some(c => c[0] === 'Share' && c[2][0].url.includes('play-with-simba'))"))
+            # progress: kept in the app's own settings, put back when the phone cleared the page's storage
+            await pg.evaluate("localStorage.setItem('simba-wins', '7')"); await pg.evaluate("document.dispatchEvent(new Event('visibilitychange'))")
+            await pg.evaluate("Object.defineProperty(document, 'hidden', {value: true, configurable: true}); document.dispatchEvent(new Event('visibilitychange'))"); await pg.wait_for_timeout(300)
+            saved = await pg.evaluate("JSON.parse(localStorage.getItem('__native_simba-all') || '{}')")
+            check('Progress is copied to the app\'s own settings', saved.get('simba-wins') == '7', list(saved)[:5])
+            await pg.evaluate("for (const k of Object.keys(localStorage)) if (k.startsWith('simba-')) localStorage.removeItem(k); sessionStorage.clear()")
+            await pg.goto(BASE + '/index.html'); await pg.wait_for_url(re.compile(r'play-with-simba\.html'), timeout=10000); await pg.wait_for_timeout(500)
+            check('After the phone cleared the page, the progress comes back', await pg.evaluate("localStorage.getItem('simba-wins')") == '7')
+            # a homework link from the coach opens inside the app
+            await pg.evaluate("window.__app.appUrlOpen({url: 'https://tsamerethashivyon.com/ru-play-with-simba#daily'})"); await pg.wait_for_timeout(1500)
+            check('A link to the game on the site opens the game inside the app', pg.url.endswith('/ru-play-with-simba.html#daily'), pg.url)
+            vp = await pg.evaluate("document.querySelector('meta[name=viewport]').content")
+            check('No zoom on a double tap, the page reaches under the notch', 'user-scalable=no' in vp and 'viewport-fit=cover' in vp, vp)
+            check('No stray selection of the page\'s text', await pg.evaluate("getComputedStyle(document.body).webkitUserSelect || getComputedStyle(document.body).userSelect") == 'none')
             check('Nothing is asked from other sites than the club\'s', all('tsamerethashivyon.com' in u for u in site_req))
             check('No page errors', not errs, errs[:3])
             await b.close()

@@ -67,7 +67,7 @@ import bdWeek from './art/badge-week.webp?url';
 import {T, pick, prefix, PUZZLES, PLAYERS, STORIES, VOICE, DONATE, LANGS, OPENINGS, ARCHIVE_NAMES, PIECE_NAMES} from './content.js';
 
 const lang = LANGS.includes(document.documentElement.lang) ? document.documentElement.lang : 'en';
-const APP_VERSION = '163';
+const APP_VERSION = '164';
 // the last few script errors are kept in memory for the "report a problem" text (nothing is sent anywhere)
 const lastErrors = [];
 addEventListener('error', e => { lastErrors.push(String(e.message || e.error || 'error').slice(0, 160) + (e.lineno ? ' @' + e.lineno : '')); if (lastErrors.length > 8) lastErrors.shift(); });
@@ -1492,6 +1492,44 @@ if (IN_APP) {
 if (IN_APP) {
   const feel = {move: 'LIGHT', capture: 'MEDIUM', check: 'HEAVY', win: 'success', wrong: 'error'}, play = sound.play.bind(sound);
   sound.play = kind => { const r = play(kind); try { const H = window.Capacitor?.Plugins?.Haptics, f = feel[kind]; if (H && f && sound.on !== false) (f === f.toUpperCase() ? H.impact({style: f}) : H.notification({type: f.toUpperCase()})).catch(() => {}); } catch {} return r; };
+}
+// The phone side of the app: a second copy of the progress, the back button, sharing, the bar at the top, the splash.
+if (IN_APP) {
+  const P = window.Capacitor?.Plugins || {};
+  // Progress lives in the page's storage, which iOS may clear when the phone runs out of room. Every key of the game
+  // ("simba-…") is also kept in the app's own settings; the first page puts them back when the page's storage is empty.
+  let kept = '';
+  // (only after the first page has checked the copy at this launch: a launch that could not read it must not overwrite it)
+  const keep = () => {
+    if (!P.Preferences?.set) return;
+    try { if (sessionStorage.getItem('simba-kept') !== '1') return; } catch { return; }
+    const all = {}; try { for (let i = 0; i < localStorage.length; i++) { const k = localStorage.key(i); if (k && k.startsWith('simba-')) all[k] = localStorage.getItem(k); } } catch { return; }
+    const s = JSON.stringify(all); if (s === kept) return; kept = s;
+    P.Preferences.set({key: 'simba-all', value: s}).catch(() => { kept = ''; });
+  };
+  document.addEventListener('visibilitychange', () => { if (document.hidden) keep(); });
+  addEventListener('pagehide', keep); setInterval(keep, 20000); setTimeout(keep, 3000);
+  P.App?.addListener?.('pause', keep);
+  // Android's back button: close what is open, then step back through the game's screens, then leave the app
+  P.App?.addListener?.('backButton', () => {
+    const dlg = [...document.querySelectorAll('dialog[open]')].pop();
+    if (dlg) { dlg.dispatchEvent(new Event('cancel', {cancelable: true})); dlg.close(); if (dlg.classList.contains('grown-up-gate')) dlg.remove(); return; }
+    const open = document.querySelector('[aria-expanded="true"]'); if (open) { open.click(); return; }
+    if (app.dataset.mode && app.dataset.mode !== 'home') { setMode('home'); return; }
+    P.App.minimizeApp?.();
+  });
+  // sharing (a homework result, a puzzle, the game): the phone's own share sheet; Android's web view has none
+  if (P.Share?.share) navigator.share = d => P.Share.share({title: d?.title, text: d?.text, url: d?.url, dialogTitle: d?.title}).then(() => {});
+  // the bar with the clock and battery follows the day and night look
+  const bars = () => { const day = document.documentElement.dataset.theme === 'beach'; P.SystemBars?.setStyle?.({style: day ? 'LIGHT' : 'DARK'}).catch?.(() => {}); };
+  bars(); new MutationObserver(bars).observe(document.documentElement, {attributes: true, attributeFilter: ['data-theme']});
+  // a homework link from the coach, opened on a phone that has the app, comes here
+  P.App?.addListener?.('appUrlOpen', ({url}) => {
+    try { const u = new URL(url); const m = u.pathname.match(/^\/((ru|he|fr)-)?play-with-simba(\.html)?$/); if (!m) return;
+      const page = '/' + (m[1] || '') + 'play-with-simba.html'; if (location.pathname === page) { location.hash = u.hash; fromHash(); } else location.href = page + u.hash; } catch {}
+  });
+  // the launch picture stays until the game has drawn its first screen
+  requestAnimationFrame(() => requestAnimationFrame(() => P.SplashScreen?.hide?.({fadeOutDuration: 250}).catch?.(() => {})));
 }
 // the reminder of the day's puzzle: asked for in the look menu, at the hour the player picks; kept by the phone itself
 const reminder = {

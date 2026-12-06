@@ -16,6 +16,7 @@
             android:label="@string/title_activity_main"
             android:theme="@style/AppTheme.NoActionBarLaunch"
             android:launchMode="singleTask"
+            android:screenOrientation="portrait"
             android:exported="true">
 
             <intent-filter>
@@ -23,6 +24,18 @@
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
 
+            <!-- the coach's homework links (tsamerethashivyon.com/…play-with-simba#hw=…) open in the app when it is installed;
+                 Android trusts this once the site carries /.well-known/assetlinks.json with the app's signing fingerprint -->
+            <intent-filter android:autoVerify="true">
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="https" android:host="tsamerethashivyon.com" />
+                <data android:path="/play-with-simba" />
+                <data android:path="/ru-play-with-simba" />
+                <data android:path="/he-play-with-simba" />
+                <data android:path="/fr-play-with-simba" />
+            </intent-filter>
         </activity>
 
         <provider

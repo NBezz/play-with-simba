@@ -18,7 +18,7 @@ for (const [lang, name] of Object.entries(PAGES)) {
     .replace(/<link rel="manifest"[^>]*>\s*/g, '')
     .replace(/<script defer src="\/giving\.js[^"]*"><\/script>\s*/g, '')
     .replace(/<link rel="(?:icon|apple-touch-icon)"[^>]*>\s*/g, '')
-    .replace(/(<meta name="viewport" content="[^"]*)"/, (m, a) => a.includes('viewport-fit') ? m : a + ', viewport-fit=cover"')
+    .replace(/(<meta name="viewport" content=")([^"]*)"/, (m, pre, c) => pre + c.split(',').map(x => x.trim()).filter(x => !/^(viewport-fit|maximum-scale|user-scalable)=/.test(x)).concat('viewport-fit=cover', 'maximum-scale=1', 'user-scalable=no').join(', ') + '"')
     .replace(/href="\/((?:(?:ru|he|fr)-)?play-with-simba)(#[^"]*)?"/g, (m, p, hash = '') => `href="/${p}.html${hash}"`);
   writeFileSync(new URL(name + '.html', www), html);
 }
@@ -29,11 +29,24 @@ writeFileSync(new URL('index.html', www), `<!doctype html><html><head><meta char
 <script>
 (function () {
   var pages = ${JSON.stringify(PAGES)}, pick = null;
+  // the page's storage may have been cleared by the phone: put the game's keys back from the app's own copy first
+  function go() {
   try { pick = localStorage.getItem('simba-app-lang'); } catch (e) {}
   if (!pages[pick]) { var ls = navigator.languages || [navigator.language || 'en'];
     for (var i = 0; i < ls.length && !pages[pick]; i++) { var l = String(ls[i]).slice(0, 2).toLowerCase(); pick = l === 'iw' ? 'he' : l; }
     if (!pages[pick]) pick = 'en'; }
   location.replace(pages[pick] + '.html' + location.hash);
+  }
+  var has = false; try { for (var i = 0; i < localStorage.length; i++) if (String(localStorage.key(i)).indexOf('simba-') === 0) { has = true; break; } } catch (e) {}
+  var P = window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.Preferences;
+  var ok = function () { try { sessionStorage.setItem('simba-kept', '1'); } catch (e) {} };
+  if (has || !P || !P.get) { ok(); return go(); }
+  var done = false, once = function () { if (!done) { done = true; go(); } };
+  setTimeout(once, 1500);
+  P.get({key: 'simba-all'}).then(function (r) {
+    try { var all = JSON.parse(r && r.value || '{}'); for (var k in all) if (k.indexOf('simba-') === 0 && typeof all[k] === 'string') localStorage.setItem(k, all[k]); } catch (e) {}
+    if (!done) ok(); once();
+  }, once);
 })();
 </script></head><body></body></html>
 `);
@@ -41,6 +54,13 @@ writeFileSync(new URL('index.html', www), `<!doctype html><html><head><meta char
 for (const name of Object.values(PAGES)) {
   const f = new URL(name + '.html', www), lang = Object.keys(PAGES).find(k => PAGES[k] === name);
   writeFileSync(f, readFileSync(f, 'utf8').replace('</head>', `<script>try { localStorage.setItem('simba-app-lang', '${lang}'); } catch (e) {}</script>\n</head>`));
+}
+// the build number of both apps is the game's version (163, 164, …): every new version of the game can be uploaded
+const ver = readFileSync(new URL('src/app.js', root), 'utf8').match(/APP_VERSION = '(\d+)'/)?.[1];
+if (ver) {
+  const g = new URL('mobile/android/app/build.gradle', root), x = new URL('mobile/ios/App/App.xcodeproj/project.pbxproj', root);
+  if (existsSync(g)) writeFileSync(g, readFileSync(g, 'utf8').replace(/versionCode \d+/, 'versionCode ' + ver));
+  if (existsSync(x)) writeFileSync(x, readFileSync(x, 'utf8').replace(/CURRENT_PROJECT_VERSION = [^;]+;/g, `CURRENT_PROJECT_VERSION = ${ver};`));
 }
 let n = 0, bytes = 0; const walk = d => { for (const f of readdirSync(d)) { const p = d + '/' + f, s = statSync(p); if (s.isDirectory()) walk(p); else { n++; bytes += s.size; } } }; walk(www.pathname.replace(/\/$/, ''));
 console.log(`app-www: ${n} files, ${(bytes / 1048576).toFixed(1)} MB in mobile/www`);
