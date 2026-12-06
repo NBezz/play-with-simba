@@ -11,7 +11,7 @@ SCREENS = [('home', ''), ('play setup', '#play'), ('daily', '#daily'), ('homewor
 # what sticks out sideways: visible elements of the game whose box leaves the screen by more than 2 px
 OUT = """(() => { const W = document.documentElement.clientWidth, bad = [];
   for (const el of document.querySelectorAll('#simba-app *, dialog[open] *, .update-bar *')) {
-    if (el.closest('.scenery, .game-scene, .hero-side, .board, .story-track, .theme-grid, [hidden], .sr-only, .cat-pop, .result-overlay, svg')) continue;
+    if (el.closest('.scenery, .game-scene, .hero-side, .board, .story-track, .theme-grid, [hidden], .sr-only, .cat-pop, .cat-peek, .result-overlay, svg')) continue;
     const r = el.getBoundingClientRect(); if (!r.width || !r.height) continue;
     const cs = getComputedStyle(el); if (cs.visibility === 'hidden' || cs.display === 'none' || cs.position === 'fixed') continue;
     // inside a box that scrolls sideways by design

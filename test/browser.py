@@ -36,6 +36,9 @@ async def launch(p, system_chrome=False):
             wait, until = pg.wait_for_timeout, pg.wait_for_function
             pg.wait_for_timeout = lambda ms: wait(ms * SLOW)
             pg.wait_for_function = lambda expr, *aa, **kk: until(expr, *aa, **{'polling': 100, **kk, 'timeout': kk.get('timeout', 8000) * SLOW})
+        # SIMBA_SOUND=off: the game starts with its sound switched off (the player's own setting, set before the page's
+        # script runs). Used to find out whether a stall comes from the browser's sound machinery.
+        if os.environ.get('SIMBA_SOUND') == 'off': await pg.add_init_script("try { localStorage.setItem('simba-sound', 'off'); } catch {}")
         if DIAG:
             await pg.add_init_script(BEAT)
             pg.on('console', lambda m: m.type == 'debug' and m.text.startswith('BEAT ') and note(m.text[5:]))
