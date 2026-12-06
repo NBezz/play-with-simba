@@ -1,4 +1,4 @@
-# Refreshes the puzzle files from the Lichess puzzle database (database.lichess.org, CC0) and commits them:
+# Stages puzzle data from Lichess (database.lichess.org, CC0) on a separate branch for review:
 # src/daily-puzzles.js (puzzle of the day) and src/theme-puzzles.js (training by theme).
 # Runs by itself on the 1st of every month, or from the Actions tab → "Daily puzzles" → Run workflow.
 name: Daily puzzles
@@ -21,26 +21,66 @@ env:
   IN_PER_THEME_BAND: ${{ inputs.per_theme_band || '30' }}
 
 permissions:
-  contents: write
+  contents: read
 
 jobs:
   select:
+    if: github.ref == format('refs/heads/{0}', github.event.repository.default_branch)
     runs-on: ubuntu-latest
     timeout-minutes: 60
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
       - name: Pick the puzzles
         run: |
-          curl -sSL https://database.lichess.org/lichess_db_puzzle.csv.zst | zstd -dc | \
+          [[ "$IN_PER_BAND" =~ ^[1-9][0-9]{0,2}$ && "$IN_PER_THEME_BAND" =~ ^[1-9][0-9]{0,2}$ ]]
+          curl -fsSL https://database.lichess.org/lichess_db_puzzle.csv.zst | zstd -dc | \
             python3 scripts/daily-select.py src/daily-puzzles.js "$IN_PER_BAND" src/theme-puzzles.js "$IN_PER_THEME_BAND"
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with:
           node-version: 22
       - name: Check every line is legal
         run: npm ci --ignore-scripts --no-audit --no-fund && node test/daily.mjs
-      - name: Commit
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: refreshed-puzzles
+          path: |
+            src/daily-puzzles.js
+            src/theme-puzzles.js
+          if-no-files-found: error
+          retention-days: 7
+
+  publish:
+    needs: select
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          ref: ${{ github.sha }}
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with:
+          name: refreshed-puzzles
+          path: ${{ runner.temp }}/refreshed-puzzles
+      - name: Push data branch for human review
+        env:
+          DATA_DIR: ${{ runner.temp }}/refreshed-puzzles
         run: |
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add src/daily-puzzles.js src/theme-puzzles.js
-          git diff --cached --quiet && echo "no change" || { git commit -m "Puzzles refreshed from the Lichess puzzle database (CC0)"; git pull --rebase -q; git push; }
+          branch="automation/puzzles-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}"
+          git switch --create "$branch"
+          install -m 644 "$DATA_DIR/daily-puzzles.js" src/daily-puzzles.js
+          install -m 644 "$DATA_DIR/theme-puzzles.js" src/theme-puzzles.js
+          git add -- src/daily-puzzles.js src/theme-puzzles.js
+          if git diff --cached --quiet; then
+            echo 'Puzzle files unchanged; no branch needed.' >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git commit -m 'Refresh puzzle data from Lichess (CC0)'
+          git push origin "HEAD:refs/heads/$branch"
+          printf 'Puzzle data is ready for a [human-reviewed pull request](%s/%s/compare/%s?expand=1).\n' \
+            "$GITHUB_SERVER_URL" "$GITHUB_REPOSITORY" "$branch" >> "$GITHUB_STEP_SUMMARY"
