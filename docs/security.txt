@@ -1,6 +1,6 @@
-# Образец для /.well-known/security.txt на сайте. Перед публикацией впишите свой адрес в Contact
+# Образец для /.well-known/security.txt на сайте. Contact ведёт на страницу политики сайта; при желании добавьте почту
 # и проверьте дату Expires (её нужно продлевать раз в год).
-Contact: https://github.com/NBezz/play-with-simba/security/advisories/new
+Contact: https://tsamerethashivyon.com/security
 Expires: 2027-12-01T00:00:00.000Z
 Preferred-Languages: ru, en, he
 Policy: https://github.com/NBezz/play-with-simba/blob/main/SECURITY.md
