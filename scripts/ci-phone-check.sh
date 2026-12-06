@@ -65,6 +65,7 @@ printf '%s\n' "$lines" | grep 'SIMBA-SMOKE SHOT' | while read -r _ _ n name at; 
   ts=${at#@}; pick=$(ls "$out/t" | sed 's/\.png$//' | sort -n | awk -v t="$ts" '$1 >= t + 1500 {print; exit}')
   [ -n "$pick" ] && cp "$out/t/$pick.png" "$out/$n-$name.png" && thumb "$n-$name"
 done
+rm -rf "$out/t"   # only the matched screenshots are kept
 read_log > "$out/full.log" 2>/dev/null
 printf '%s\n' "$lines" | tee "$out/result.txt"
 if ! grep -q 'SIMBA-SMOKE DONE' "$out/result.txt"; then
