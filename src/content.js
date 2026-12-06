@@ -223,6 +223,7 @@ export const T = {
   weakMake: ['Make homework from the weak spots', 'Собрать задание по слабым местам', 'להכין משימה לפי נקודות החולשה', 'Composer un devoir sur les points faibles'],
   weakWhy: ['Six positions near this pupil’s rating, on what the summary shows: pieces left hanging, missed tactics, the hard steps of the course. You can change the set before sending.', 'Шесть позиций по силе этого ученика на то, что видно в сводке: зевки фигур, пропущенные тактики, трудные шаги курса. Перед отправкой набор можно изменить.', 'שש עמדות ברמת התלמיד על מה שרואים בסיכום: כלים שהופקרו, טקטיקות שהוחמצו, הצעדים הקשים בקורס. אפשר לשנות את הסט לפני השליחה.', 'Six positions au niveau de cet élève, sur ce que montre le bilan : pièces laissées en prise, tactiques manquées, étapes difficiles du cours. Vous pouvez modifier la série avant l’envoi.'],
   weakSetTitle: ['Fixing mistakes: {themes}', 'Работа над ошибками: {themes}', 'תיקון טעויות: {themes}', 'Corriger les erreurs : {themes}'],
+  coachPageBtn: ['About the coach', 'О тренере', 'על המאמן', 'À propos de l’entraîneur'],
   appVersion: ['Version {v}.', 'Версия {v}.', 'גרסה {v}.', 'Version {v}.'],
   installDo: ['Install', 'Установить', 'להתקין', 'Installer'],
   installDone: ['Installed. Look for Simba among your apps.', 'Установлено. Ищи Симбу среди своих приложений.', 'הותקן. חפשו את סימבה בין האפליקציות.', 'Installé. Cherche Simba parmi tes applications.'],
@@ -832,18 +833,45 @@ export const STORIES = [
       caption: N('On the back of the same board, Wesley So wrote two lines in red and signed underneath.', 'Оборот той же доски. Уэсли Со оставил несколько строк красным маркером и расписался под ними.', 'גב אותו לוח. וסלי סו כתב עליו בטוש אדום וחתם מתחת למילים.', 'Au dos du même échiquier, Wesley So a écrit deux lignes au feutre rouge, puis a signé juste en dessous.')},
     action: {kind: 'link', label: 'readInscription', href: lang => '/' + (lang === 'en' ? '' : lang + '-') + 'blog/jerusalem-masters-final-2026#wesley-so-writes-on-reverse'}
   },
+  // ----- the club's own coach: three cards put together from the club's page about him and the press -----
   {
-    id: 'so-960',
-    kicker: N('Wesley So · Oslo 2019', 'Уэсли Со · 2019', 'וסלי סו · 2019', 'Wesley So · 2019'),
+    id: 'coach-pupils',
+    kicker: N('Our coach · Ashdod, October 2026', 'Наш тренер · Ашдод, октябрь 2026', 'המאמן שלנו · אשדוד, אוקטובר 2026', 'Notre entraîneur · Ashdod, octobre 2026'),
     text: N(
-      'In 2019 he beat Magnus Carlsen 13½–2½ in the final and became the first FIDE World Fischer Random Chess Champion. In this game the back-row pieces start in a shuffled order.',
-      'В 2019 году Со обыграл Магнуса Карлсена в финале со счётом 13½:2½ и стал первым чемпионом мира ФИДЕ по шахматам Фишера. В них фигуры последнего ряда стоят в перемешанном порядке.',
-      'ב־2019 ניצח סו את מגנוס קרלסן בגמר 13.5:2.5 והיה לאלוף העולם הראשון של פיד״ה בשחמט פישר. במשחק הזה הכלים בשורה האחורית מתחילים בסדר מעורבב.',
-      'En 2019, So a battu Magnus Carlsen 13½–2½ en finale et est devenu le premier champion du monde FIDE d’échecs Fischer Random. Dans ce jeu, les pièces de la dernière rangée partent dans un ordre mélangé.'),
-    source: {label: 'FIDE', url: 'https://www.fide.com/wesley-so-is-the-first-fischer-random-world-champion/'},
-    diagram: 'rbbqnkrn/pppppppp/8/8/8/8/PPPPPPPP/RBBQNKRN w - - 0 1',
-    diagramAlt: N('A Fischer Random starting position: the back-row pieces are shuffled.', 'Пример начальной позиции шахмат Фишера: фигуры последнего ряда перемешаны.', 'דוגמה לעמדת פתיחה בשחמט פישר: הכלים בשורה האחורית מעורבבים.', 'Exemple de position de départ des échecs Fischer Random : les pièces de la dernière rangée sont mélangées.'),
-    action: {kind: 'play', label: 'playSimba'}
+      'On 24 October 2026 three pupils of our senior coach Michael Iskhakov played in the city’s Autumn tournament, and all three came home with prizes: one first place and two second places. One of the prize-winners is five and a half and is in her first year of chess.',
+      '24 октября 2026 года трое учеников нашего старшего тренера Михаила Исхакова сыграли на городском турнире «Осень», и все трое вернулись с призами: одно первое место и два вторых. Одной из призёрок пять с половиной лет, она занимается шахматами первый год.',
+      'ב־24 באוקטובר 2026 שיחקו שלושה תלמידים של המאמן הבכיר שלנו, מיכאל איסחקוב, בתחרות הסתיו העירונית, ושלושתם חזרו עם פרסים: מקום ראשון אחד ושני מקומות שניים. אחת הזוכות בת חמש וחצי ולומדת שחמט שנה ראשונה.',
+      'Le 24 octobre 2026, trois élèves de notre entraîneur principal, Mikhaïl Iskhakov, ont joué le tournoi d’automne de la ville, et tous trois sont rentrés avec un prix : une première place et deux deuxièmes. L’une des lauréates a cinq ans et demi et fait sa première année d’échecs.'),
+    source: {label: N('Kan Darom, 29 October 2026', '«Кан Даром», 29 октября 2026', 'כאן דרום, 29 באוקטובר 2026', 'Kan Darom, 29 octobre 2026'), url: 'https://www.kan-ashdod.co.il/news/173378'},
+    photo: {src: '/assets/iskhakov-pupils.jpg', w: 1440, h: 1080,
+      caption: N('Senior coach Michael with his pupils at the Autumn tournament in Ashdod, 24 October 2026.', 'Старший тренер Михаил с учениками на городском турнире «Осень» в Ашдоде, 24 октября 2026 года.', 'המאמן הבכיר מיכאל עם תלמידיו בתחרות הסתיו באשדוד, 24 באוקטובר 2026.', 'L’entraîneur principal Mikhaïl avec ses élèves au tournoi d’automne d’Ashdod, le 24 octobre 2026.')},
+    action: {kind: 'hw', label: 'hwOpen'}
+  },
+  {
+    id: 'coach-teacher',
+    kicker: N('Our coach · twenty years of teaching', 'Наш тренер · двадцать лет у доски', 'המאמן שלנו · עשרים שנות הוראה', 'Notre entraîneur · vingt ans d’enseignement'),
+    text: N(
+      'Michael Iskhakov has been teaching chess for twenty years and has held the FIDE Instructor title since 2016. Many of his pupils start in kindergarten. One of them played at the European Youth Championship in Bratislava in 2019, in the under-8 section, and a year later won the under-9 section of the southern semi-final of the Israeli championship.',
+      'Михаил Исхаков учит шахматам двадцать лет, с 2016 года у него звание FIDE Instructor. Многие его ученики начинают ещё в детском саду. Одна из них в 2019 году играла на чемпионате Европы в Братиславе в категории до 8 лет, а через год выиграла категорию до 9 лет в южном полуфинале чемпионата Израиля.',
+      'מיכאל איסחקוב מלמד שחמט עשרים שנה, ומאז 2016 הוא בעל תואר FIDE Instructor. רבים מתלמידיו מתחילים כבר בגן. אחת מהם שיחקה ב־2019 באליפות אירופה בברטיסלבה בקטגוריה עד גיל 8, ושנה לאחר מכן זכתה בקטגוריה עד גיל 9 בחצי הגמר הדרומי של אליפות ישראל.',
+      'Mikhaïl Iskhakov enseigne les échecs depuis vingt ans et porte le titre de FIDE Instructor depuis 2016. Beaucoup de ses élèves commencent dès la maternelle. L’une d’elles a joué le championnat d’Europe à Bratislava en 2019, chez les moins de 8 ans, puis a gagné un an plus tard la catégorie des moins de 9 ans de la demi-finale sud du championnat d’Israël.'),
+    source: {label: N('The coach’s page', 'Страница тренера', 'עמוד המאמן', 'La page de l’entraîneur'), url: lang => '/' + (lang === 'en' ? '' : lang + '-') + 'chess-iskhakov'},
+    photo: {src: '/assets/iskhakov-diploma.webp', w: 1206, h: 1602,
+      caption: N('Michael’s FIDE Instructor diploma, 2016.', 'Диплом Михаила о звании FIDE Instructor, 2016 год.', 'תעודת FIDE Instructor של מיכאל, 2016.', 'Le diplôme de FIDE Instructor de Mikhaïl, 2016.')},
+    action: {kind: 'link', label: 'coachPageBtn', href: lang => '/' + (lang === 'en' ? '' : lang + '-') + 'chess-iskhakov'}
+  },
+  {
+    id: 'coach-player',
+    kicker: N('Our coach · still a player', 'Наш тренер · сам за доской', 'המאמן שלנו · עדיין משחק', 'Notre entraîneur · toujours joueur'),
+    text: N(
+      'The coach still plays himself. He has twice won the main section of the Ashkelon open championship without losing a game, in 2022 with 8 points out of 9, and he reached his best FIDE rating, 2254, in April 2024, at the age of forty. This position is the first one he gave the school’s pupils as homework in the game.',
+      'Тренер и сам продолжает играть. Он дважды без единого поражения выиграл основной турнир открытого чемпионата Ашкелона, в 2022 году с результатом 8 из 9, а своего лучшего рейтинга FIDE, 2254, достиг в апреле 2024 года, в сорок лет. Эта позиция стала первой, которую он задал ученикам школы в игре.',
+      'המאמן ממשיך לשחק בעצמו. פעמיים זכה בתחרות המרכזית של אליפות אשקלון הפתוחה בלי להפסיד משחק, ב־2022 עם 8 נקודות מתוך 9, ולמד הכושר הגבוה ביותר שלו בפיד״ה, 2254, הגיע באפריל 2024, בגיל ארבעים. העמדה הזו היא הראשונה שנתן לתלמידי בית הספר כשיעורי בית במשחק.',
+      'L’entraîneur joue toujours lui-même. Il a gagné deux fois le tournoi principal du championnat open d’Ashkelon sans perdre une partie, en 2022 avec 8 points sur 9, et a atteint son meilleur classement FIDE, 2254, en avril 2024, à quarante ans. Cette position est la première qu’il a donnée en devoir aux élèves de l’école dans le jeu.'),
+    source: {label: N('FIDE rating history', 'История рейтинга FIDE', 'היסטוריית מד הכושר בפיד״ה', 'Historique du classement FIDE'), url: 'https://chessstats.app/player/2807467'},
+    diagram: '4k3/8/4K3/8/8/8/R7/8 w - - 0 1',
+    diagramAlt: N('The first homework position: White gives mate in one move.', 'Первая позиция из домашних заданий: белые ставят мат в один ход.', 'העמדה הראשונה משיעורי הבית: הלבן נותן מט במסע אחד.', 'La première position des devoirs : les blancs font mat en un coup.'),
+    action: {kind: 'hw', label: 'hwOpen'}
   },
   {
     id: 'sarana',

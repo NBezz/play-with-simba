@@ -67,7 +67,7 @@ import bdWeek from './art/badge-week.webp?url';
 import {T, pick, prefix, PUZZLES, PLAYERS, STORIES, VOICE, DONATE, LANGS, OPENINGS, ARCHIVE_NAMES, PIECE_NAMES} from './content.js';
 
 const lang = LANGS.includes(document.documentElement.lang) ? document.documentElement.lang : 'en';
-const APP_VERSION = '159';
+const APP_VERSION = '160';
 // the last few script errors are kept in memory for the "report a problem" text (nothing is sent anywhere)
 const lastErrors = [];
 addEventListener('error', e => { lastErrors.push(String(e.message || e.error || 'error').slice(0, 160) + (e.lineno ? ' @' + e.lineno : '')); if (lastErrors.length > 8) lastErrors.shift(); });
@@ -1134,7 +1134,7 @@ function buildStories() {
     const a = s.action;
     const action = a.kind === 'link'
       ? h('a', {class: 'button primary', href: a.href(lang)}, t(a.label), ic('external'))
-      : h('button', {type: 'button', class: 'primary', onclick: () => a.kind === 'play' ? setMode('play') : setMode('puzzle', {puzzle: a.puzzle})}, t(a.label));
+      : h('button', {type: 'button', class: 'primary', onclick: () => a.kind === 'play' ? setMode('play') : a.kind === 'hw' ? setMode('hw') : setMode('puzzle', {puzzle: a.puzzle})}, t(a.label));
     const srcUrl = typeof s.source.url === 'function' ? s.source.url(lang) : s.source.url;
     track.append(h('li', {class: 'story', id: 'story-' + s.id, onpointermove: tiltCard, onpointerleave: untiltCard, 'aria-roledescription': 'slide', 'aria-label': t('cardOf', {n: i + 1, total: STORIES.length})},
       media,

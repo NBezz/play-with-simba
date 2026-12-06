@@ -61,12 +61,12 @@ ${LANGS.map(l => `<link rel="alternate" hreflang="${l}" href="${url(l)}">`).join
       <h1 id="title" aria-label="${t('pageTitle')}"><span class="t-a" aria-hidden="true">${t('titleA')}</span><span class="t-b" aria-hidden="true">${t('titleB')}</span></h1>
       <p class="lede">${t('lede')}</p>
       <div class="start-buttons">
+        <button type="button" class="start hw" data-start="hw"><span class="start-icon" aria-hidden="true"><svg viewBox="0 0 1000 1000"><use href="#pc-wk"/></svg></span><span><strong>${t('modeHw')}</strong><small>${t('modeHwSub')}</small></span></button>
         <button type="button" class="start play" data-start="play"><span class="start-icon" aria-hidden="true"><svg viewBox="0 0 1000 1000"><use href="#pc-wn"/></svg></span><span><strong>${t('modePlay')}</strong><small>${t('modePlaySub')}</small></span></button>
         <button type="button" class="start daily" data-start="daily"><span class="start-icon" aria-hidden="true"><svg viewBox="0 0 1000 1000"><use href="#pc-wp"/></svg></span><span><strong>${t('modeDaily')}</strong><small>${t('modeDailySub')}</small></span></button>
         <button type="button" class="start puzzle" data-start="puzzle"><span class="start-icon" aria-hidden="true"><svg viewBox="0 0 1000 1000"><use href="#pc-bq"/></svg></span><span><strong>${t('modePuzzle')}</strong><small>${t('modePuzzleSub')}</small></span></button>
         <button type="button" class="start games" data-start="games"><span class="start-icon" aria-hidden="true"><svg viewBox="0 0 1000 1000"><use href="#pc-wr"/></svg></span><span><strong>${t('modeGames')}</strong><small>${t('modeGamesSub')}</small></span></button>
         <button type="button" class="start learn" data-start="learn"><span class="start-icon" aria-hidden="true"><svg viewBox="0 0 1000 1000"><use href="#pc-wp"/></svg></span><span><strong>${t('modeLearn')}</strong><small>${t('modeLearnSub')}</small></span></button>
-        <button type="button" class="start hw" data-start="hw"><span class="start-icon" aria-hidden="true"><svg viewBox="0 0 1000 1000"><use href="#pc-wk"/></svg></span><span><strong>${t('modeHw')}</strong><small>${t('modeHwSub')}</small></span></button>
       </div>
     </div>
     <div class="hero-side">
