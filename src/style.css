@@ -1892,3 +1892,12 @@ html[data-theme=night] .city-svg [fill="#f3ecff"]{fill:#d9cdf2}
 .city-tool.nudge{animation:cityNudge 1.2s ease-in-out infinite}
 @keyframes cityNudge{50%{box-shadow:0 0 0 8px #ff3d8b44}}
 .city-svg .near{animation:cityBlink 1.4s ease-in-out infinite}
+/* v170: the mini games have their own small block under the main buttons */
+.mini-games{margin-top:1.1rem;max-width:38rem}
+.mini-title{font-size:.82rem;letter-spacing:.12em;text-transform:uppercase;opacity:.75;margin:0 0 .45rem;font-weight:800}
+.mini-game{position:relative;display:flex;align-items:center;gap:.8rem;width:100%;padding:.55rem .9rem;border:0;border-radius:18px;cursor:pointer;color:#fff;font:inherit;text-align:start;background:linear-gradient(135deg,#2ab3c8,#7a5cff 55%,#ff3d8b);box-shadow:0 6px 18px #1a0c3844}
+.mini-game .start-icon{flex:none;width:56px;height:56px;display:grid;place-items:center;border-radius:14px;background:#ffffff26}
+.mini-game .city-icon svg{width:50px;height:50px}
+.mini-game strong{display:block;font-size:1.08rem;letter-spacing:.02em}.mini-game small{display:block;opacity:.92}
+.mini-game .new-tag{position:absolute;top:-.5rem;inset-inline-end:.8rem;background:#ffd36b;color:#3b1d63;font-weight:800;font-size:.7rem;padding:.12rem .5rem;border-radius:999px;box-shadow:0 2px 8px #0003;text-transform:uppercase;letter-spacing:.04em}
+.mini-game:hover{filter:brightness(1.06)}

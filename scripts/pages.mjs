@@ -63,13 +63,16 @@ ${LANGS.map(l => `<link rel="alternate" hreflang="${l}" href="${url(l)}">`).join
       <p class="lede">${t('lede')}</p>
       <div class="start-buttons">
         <button type="button" class="start hw" data-start="hw"><span class="start-icon" aria-hidden="true"><svg viewBox="0 0 1000 1000"><use href="#pc-wk"/></svg></span><span><strong>${t('modeHw')}</strong><small>${t('modeHwSub')}</small></span></button>
-        <button type="button" class="start city" data-start="city"><span class="start-icon city-icon" aria-hidden="true"><svg viewBox="-62 -118 124 124">${CITY_ART.cafe(false)}</svg></span><span><strong>${t('cityTitle')}</strong><small>${t('cityStart')}</small></span><span class="new-tag">${t('cityNew')}</span></button>
+        <button type="button" class="start learn" data-start="learn"><span class="start-icon" aria-hidden="true"><svg viewBox="0 0 1000 1000"><use href="#pc-wp"/></svg></span><span><strong>${t('modeLearn')}</strong><small>${t('modeLearnSub')}</small></span></button>
         <button type="button" class="start play" data-start="play"><span class="start-icon" aria-hidden="true"><svg viewBox="0 0 1000 1000"><use href="#pc-wn"/></svg></span><span><strong>${t('modePlay')}</strong><small>${t('modePlaySub')}</small></span></button>
-        <button type="button" class="start daily" data-start="daily"><span class="start-icon" aria-hidden="true"><svg viewBox="0 0 1000 1000"><use href="#pc-wp"/></svg></span><span><strong>${t('modeDaily')}</strong><small>${t('modeDailySub')}</small></span></button>
         <button type="button" class="start puzzle" data-start="puzzle"><span class="start-icon" aria-hidden="true"><svg viewBox="0 0 1000 1000"><use href="#pc-bq"/></svg></span><span><strong>${t('modePuzzle')}</strong><small>${t('modePuzzleSub')}</small></span></button>
         <button type="button" class="start games" data-start="games"><span class="start-icon" aria-hidden="true"><svg viewBox="0 0 1000 1000"><use href="#pc-wr"/></svg></span><span><strong>${t('modeGames')}</strong><small>${t('modeGamesSub')}</small></span></button>
-        <button type="button" class="start learn" data-start="learn"><span class="start-icon" aria-hidden="true"><svg viewBox="0 0 1000 1000"><use href="#pc-wp"/></svg></span><span><strong>${t('modeLearn')}</strong><small>${t('modeLearnSub')}</small></span></button>
+        <button type="button" class="start daily" data-start="daily"><span class="start-icon" aria-hidden="true"><svg viewBox="0 0 1000 1000"><use href="#pc-wp"/></svg></span><span><strong>${t('modeDaily')}</strong><small>${t('modeDailySub')}</small></span></button>
       </div>
+      <section class="mini-games" aria-label="${t('miniGames')}">
+        <h2 class="mini-title">${t('miniGames')}</h2>
+          <button type="button" class="mini-game city" data-start="city"><span class="start-icon city-icon" aria-hidden="true"><svg viewBox="-62 -118 124 124">${CITY_ART.cafe(false)}</svg></span><span><strong>${t('cityTitle')}</strong><small>${t('cityStart')}</small></span><span class="new-tag">${t('cityNew')}</span></button>
+      </section>
     </div>
     <div class="hero-side">
       <div class="hero-demo board-host view-3d" aria-hidden="true">
