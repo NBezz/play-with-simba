@@ -1853,7 +1853,7 @@ html[data-theme=night] .city-svg .coord{fill:#cbb8ff}
 /* the home button of the city: the sea and the sunset, with a "new" tag */
 .start.city{position:relative;background:linear-gradient(135deg,#2ab3c8,#7a5cff 55%,#ff3d8b)!important;color:#fff}
 .start.city .city-icon svg{width:52px;height:52px}
-.start.city .new-tag{position:absolute;top:-.55rem;inset-inline-end:.8rem;background:#ffd36b;color:#3b1d63;font-weight:800;font-size:.72rem;padding:.15rem .55rem;border-radius:999px;box-shadow:0 2px 8px #0003;text-transform:uppercase;letter-spacing:.04em}
+.start.city .new-tag{position:absolute;top:.45rem;inset-inline-end:1.4rem;background:#ffd36b;color:#3b1d63;font-weight:800;font-size:.72rem;padding:.15rem .55rem;border-radius:999px;box-shadow:0 2px 8px #0003;text-transform:uppercase;letter-spacing:.04em}
 /* the city in the evening: its own colours for walls, paving and lawn (the windows light up in the drawings) */
 html[data-theme=night] .city-svg [fill="url(#cPave)"]{fill:url(#cPaveN)}
 html[data-theme=night] .city-svg [fill="url(#cLawn)"]{fill:url(#cLawnN)}
@@ -1883,3 +1883,12 @@ html[data-theme=night] .city-svg [fill="#f3ecff"]{fill:#d9cdf2}
 #simba-app[data-mode=city] .board-col,#simba-app[data-mode=city] .board-controls{min-width:0;max-width:100%}
 .city-kit.town{max-width:100%;width:100%;box-sizing:border-box}
 #simba-app[data-mode=city] .board-controls .puzzle-actions .ctl{flex:1 1 auto}
+/* v169: the city answers the player: a wave along the served squares, a jump of a house that became happy,
+   a pulsing hint on the first level */
+.city-svg .wave{transform-box:fill-box;transform-origin:50% 50%;animation:cityWave .7s ease-out both}
+@keyframes cityWave{0%{opacity:0;transform:scale(.3)}35%{opacity:.85}100%{opacity:0;transform:scale(1.15)}}
+.city-svg .joy{animation:cityJoy2 .7s cubic-bezier(.3,1.7,.5,1)}
+@keyframes cityJoy2{0%{transform:none}40%{transform:translateY(-14px) scale(1.06)}100%{transform:none}}
+.city-tool.nudge{animation:cityNudge 1.2s ease-in-out infinite}
+@keyframes cityNudge{50%{box-shadow:0 0 0 8px #ff3d8b44}}
+.city-svg .near{animation:cityBlink 1.4s ease-in-out infinite}

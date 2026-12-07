@@ -47,7 +47,14 @@
     check('the puzzle of the day', dok, dok ? '' : 'mode=' + q('#simba-app').dataset.mode + ' hash=' + location.hash + ' head=' + ((q('#panel-head') || {}).textContent || '').slice(0, 60) + ' errors=' + errors.slice(0, 2).join(' | '));
     await shot('daily');
     go('#learn-knight'); check('a lesson', await until(function () { return q('#board-host .square'); }, 20000)); await shot('lesson');
-    // the board's styles reached the squares (whether the phone really paints them, the screenshots show)
+    // «Город на доске»: the first level, solved with its own answer, on the phone's engine
+    go('#city-L1');
+    if (await until(function () { return q('.city-svg') && window.__simba.controller && window.__simba.controller.level; }, 20000)) {
+      var c = window.__simba.controller; c.level.answer.forEach(function (a) { c.pick(a[1]); c.press(a[0]); });
+      check('City on the Board: a level is won', await until(function () { return c.done; }, 5000));
+      await shot('city');
+    } else check('City on the Board: a level is won', false, 'the city did not open');
+        // the board's styles reached the squares (whether the phone really paints them, the screenshots show)
     var dark = q('#board-host .square.dark'), cs = dark ? getComputedStyle(dark) : null;
     check('the board squares have their colours', cs && (cs.backgroundImage !== 'none' || !/rgba\(0, 0, 0, 0\)|rgb\(0, 0, 0\)/.test(cs.backgroundColor)), cs ? cs.backgroundImage.slice(0, 60) : 'no dark square');
     check('no script errors', errors.length === 0, errors.slice(0, 3).join(' | '));

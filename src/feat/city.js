@@ -72,7 +72,7 @@ class CityController {
   destroy() { this.stage?.remove(); this.token = (this.token || 0) + 1; }
   hash() { return this.town ? '#city-town' : '#city-' + this.level.id; }
   start(k) {
-    this.town = false; this.k = k; this.level = LEVELS[k]; this.placed = []; this.hints = 0; this.done = false; this.mark = null; this.aim = null; this.confettiShown = false;
+    this.town = false; this.k = k; this.level = LEVELS[k]; this.placed = []; this.wasHappy = null; this.hints = 0; this.done = false; this.mark = null; this.aim = null; this.confettiShown = false;
     this.kit = {...this.level.kit};
     this.sel = Object.keys(this.kit)[0];
     history.replaceState(null, '', this.hash());
@@ -87,11 +87,12 @@ class CityController {
     $('#board-controls').replaceChildren(this.bar, this.actions);
     panel.replaceChildren(this.say, this.menu());
     this.ruleFor(this.sel);
+    if (k === 0 && !cityStore.get().stars[this.level.id]) this.say.append(h('br'), h('strong', {text: '👆 '}), t('cityFirst'));
     this.paint();
   }
   // ---------- «Мой город» ----------
   startTown() {
-    this.town = true; this.done = false; this.mark = null; this.aim = null; this.hints = 0;
+    this.town = true; this.done = false; this.mark = null; this.aim = null; this.hints = 0; this.wasHappy = null;
     this.all = stock();
     // what stands in the town, within what has been earned
     const left = {...this.all}; this.placed = [];
@@ -230,6 +231,22 @@ class CityController {
     if (this.mark?.hint != null) note += box(this.mark.hint, '#ffd36b', 'blink');
     if (this.mark?.wrong != null) note += box(this.mark.wrong, '#ff4d6d', 'blink');
     if (this.mark?.house != null) for (const [i, kind] of view.services) if ((sv.reach.get(i) || []).includes(this.mark.house)) note += box(i, KINDS[kind].colour);
+    // the wave from a building just put down: rings run over the squares it serves, nearest first (its move, shown)
+    let wave = '';
+    if (this.fresh != null && KINDS[things.get(this.fresh)?.kind] && !reduced()) {
+      const f0 = this.fresh % 8, r0 = this.fresh >> 3, col = KINDS[things.get(this.fresh).kind].colour;
+      for (const j of sv.reach.get(this.fresh) || []) {
+        const dist = Math.max(Math.abs(j % 8 - f0), Math.abs((j >> 3) - r0));
+        wave += `<rect class="wave" style="animation-delay:${dist * 70}ms" x="${SX + (j % 8) * S + 6}" y="${SY + (7 - (j >> 3)) * D + 6}" width="${S - 12}" height="${D - 12}" rx="14" fill="none" stroke="${col}" stroke-width="5"/>`;
+      }
+    }
+    // the first level teaches the gesture: the squares next to the houses pulse until the first building stands
+    if (!this.town && this.k === 0 && !this.placed.length && !this.done) {
+      const near = new Set(); for (const hs of lv.houses) for (const j of serves('cafe', hs, () => false)) if (!things.has(j)) near.add(j);
+      for (const j of near) wave += `<rect class="near" x="${SX + (j % 8) * S + 10}" y="${SY + (7 - (j >> 3)) * D + 10}" width="${S - 20}" height="${D - 20}" rx="12" fill="#ff8a3d" opacity=".22"/>`;
+    }
+    const was = this.wasHappy || new Set(), now = new Set(lv.houses.filter(hs => sv.happy.get(hs)));
+    this.wasHappy = now;
     // buildings, back rank first so that the nearer ones stand in front
     let world = ''; this.walkers = 0;
     for (let rank = 7; rank >= 0; rank--) for (let f = 0; f < 8; f++) {
@@ -237,7 +254,7 @@ class CityController {
       if (!th && !ghost) continue;
       const x = SX + f * S + S / 2, y = SY + (7 - rank) * D + D - 9;
       if (ghost) { world += `<g class="ghost" transform="translate(${x} ${y}) scale(${ZOOM})" opacity=".55">${ART[ghost](dark)}</g>`; continue; }
-      const kind = th.kind, cls = 'thing' + (th.placed ? ' placed' : '') + (i === this.fresh ? ' pop' : '') + (kind === 'house' ? (th.happy ? ' happy' : ' sad') : '');
+      const kind = th.kind, cls = 'thing' + (th.placed ? ' placed' : '') + (i === this.fresh ? ' pop' : '') + (kind === 'house' ? (th.happy ? ' happy' : ' sad') + (th.happy && !was.has(i) && this.fresh != null ? ' joy' : '') : '');
       let art = kind === 'house' ? ART.house(dark || th.happy, th.lvl) : ART[kind](dark);
       if (kind === 'house' && th.lvl < 4) art += th.happy ? `<g class="heart" transform="translate(22 -96)"><path d="M0 6C-8 0 -9 -6 -5 -9C-2 -11 0 -9 0 -7C0 -9 2 -11 5 -9C9 -6 8 0 0 6z" fill="#ff3d8b" stroke="#fff" stroke-width="1.6"/></g>` : this.bubble(i, sv);
       // the town's residents: two at most at each happy house's door
@@ -249,7 +266,7 @@ class CityController {
     // (the shared paints are on the page once; a page without them, as in tests of this part alone, gets its own)
     this.svg.classList.toggle('won', this.done);
     this.svg.innerHTML = (document.getElementById('cPave') ? '' : DEFS) +
-      `<g>${promenade(SX, SY, dark)}${boardFrame(SX, SY, dark)}${boardSquares(SX, SY, dark)}${aim}${note}${marks}${world}</g>` + (this.done && !this.confettiShown ? this.confetti() : '');
+      `<g>${promenade(SX, SY, dark)}${boardFrame(SX, SY, dark)}${boardSquares(SX, SY, dark)}${aim}${note}${marks}${wave}${world}</g>` + (this.done && !this.confettiShown ? this.confetti() : '');
     if (this.done) this.confettiShown = true;
     this.paintKit();
   }
@@ -273,7 +290,7 @@ class CityController {
   paintKit() {
     const kinds = this.town ? Object.keys(this.all).filter(k => this.all[k] > 0) : Object.keys(this.level.kit);
     this.bar.replaceChildren(...kinds.map(kind => {
-      const b = h('button', {type: 'button', class: 'city-tool' + (kind === this.sel ? ' on' : ''), 'aria-pressed': String(kind === this.sel), disabled: !this.kit[kind] || this.done, onclick: () => this.pick(kind)});
+      const b = h('button', {type: 'button', class: 'city-tool' + (kind === this.sel ? ' on' : '') + (!this.town && this.k === 0 && !this.placed.length && !this.done ? ' nudge' : ''), 'aria-pressed': String(kind === this.sel), disabled: !this.kit[kind] || this.done, onclick: () => this.pick(kind)});
       b.innerHTML = kind === 'lighthouse' ? `<svg viewBox="-50 -150 100 156" aria-hidden="true">${ART.lighthouse(false)}</svg>` : mini(kind);
       b.append(h('span', {class: 'city-tool-name', text: t('cityB_' + kind)}), h('span', {class: 'city-tool-n', text: '×' + this.kit[kind]}));
       return b;
