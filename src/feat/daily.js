@@ -1,7 +1,7 @@
 // Part of the game loaded on demand: daily (see PARTS in app.js). It imports nothing from the page:
 // everything shared comes in through X, and what the page needs back is returned at the end.
 export default X => {
-const {loadDailyAround, findDaily, loadTheme, $, Chess, MATES, app, badges, banner, board, catPop, explainText, h, head, hwEntry, ic, lang, learnEntry, loadThemes, mateStore, panel, pause, pick, pickDaily, pieceSVG, rating, repEntry, respect, setMode, sound, streak, t, themeDone, today, uciMove, winEntry} = X;
+const {cityEarn, loadDailyAround, findDaily, loadTheme, $, Chess, MATES, app, badges, banner, board, catPop, explainText, h, head, hwEntry, ic, lang, learnEntry, loadThemes, mateStore, panel, pause, pick, pickDaily, pieceSVG, rating, repEntry, respect, setMode, sound, streak, t, themeDone, today, uciMove, winEntry} = X;
 class DailyController {
   constructor() {
     app.dataset.phase = 'puzzle';
@@ -182,7 +182,7 @@ class DailyController {
     if (!this.replay && (this.practice || !this.rec.state)) rc = rating.update(this.p[3], clean ? 1 : 0, 'puzzle');
     if (!this.practice && !this.replay && !this.rec.state) {
       this.rec.state = how;
-      if (how === 'solved') { streak.solve(this.rec, this.day); if (this.rec.streak >= 7) badges.earn('week'); }
+      if (how === 'solved') { streak.solve(this.rec, this.day); cityEarn.add('day', this.day); if (this.rec.streak >= 7) badges.earn('week'); }
       else streak.save(this.rec);
       const gain = how === 'solved' ? 40 + 10 * Math.min(this.rec.streak, 7) : 10;
       respect.add(gain);

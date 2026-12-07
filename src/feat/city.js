@@ -6,15 +6,50 @@ import {ART, DEFS, S, D, ZOOM, KINDS, boardSquares, boardFrame, promenade} from 
 import {survey, serves, solve, sqName} from '../city-rules.js';
 import {LEVELS, CHAPTERS} from '../city-levels.js';
 export default X => {
-const {$, app, banner, h, head, ic, lang, panel, setMode, sound, t} = X;
+const {$, app, badges, banner, cityEarn, h, head, ic, lang, learnStore, panel, setMode, solvedCount, sound, streak, t} = X;
 const SX = 40, SY = 132, W = SX + 8 * S + 18, H = SY + 8 * D + 40;
 const reduced = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
 // progress: stars per level (3 without a hint, 2 with one, 1 with more), kept with the rest of the game's progress
 const cityStore = {
-  get() { try { const d = JSON.parse(localStorage.getItem('simba-city') || '{}'); return {stars: d.stars && typeof d.stars === 'object' ? d.stars : {}, last: typeof d.last === 'string' ? d.last : ''}; } catch { return {stars: {}, last: ''}; } },
+  get() { try { const d = JSON.parse(localStorage.getItem('simba-city') || '{}'); return {stars: d.stars && typeof d.stars === 'object' ? d.stars : {}, last: typeof d.last === 'string' ? d.last : '', town: Array.isArray(d.town) ? d.town.filter(p => Array.isArray(p) && Number.isInteger(p[0]) && p[0] >= 0 && p[0] < 64 && typeof p[1] === 'string') : []}; } catch { return {stars: {}, last: '', town: []}; } },
   save(d) { try { localStorage.setItem('simba-city', JSON.stringify(d)); } catch {} },
-  star(id, n) { const d = this.get(); d.stars[id] = Math.max(d.stars[id] || 0, n); d.last = id; this.save(d); }
+  star(id, n) { const d = this.get(); d.stars[id] = Math.max(d.stars[id] || 0, n); d.last = id; this.save(d); },
+  town(list) { const d = this.get(); d.town = list; this.save(d); }
 };
+// ---------- «Мой город»: the player's own town, built from what was earned ----------
+const SERVICES = ['cafe', 'tram', 'library', 'skate', 'stadium'];
+const LANDMARKS = ['lighthouse', 'wheel', 'statue', 'observatory', 'club'];
+// what Simba has given: landmarks for wins and homework, palms for lessons, residents for days of the puzzle of the day
+function earned() {
+  const e = cityEarn.get(), w = e.wins, won = l => (+w[l] || 0) > 0;
+  let hw = 0; try { hw = solvedCount().s; } catch {}
+  let best = 0; try { best = +streak.get().best || 0; } catch {}
+  return {
+    lighthouse: badges.has('firstWin') || Object.keys(w).length > 0,
+    wheel: ['club', 'expert', 'master', 'gm'].some(won) || badges.has('master'),
+    statue: badges.has('master') || won('master') || won('gm'),
+    observatory: badges.has('stockfish') || won('gm'),
+    club: hw > 0,
+    palms: learnStore.done(),
+    residents: Math.max(e.days.length, best)
+  };
+}
+// how to get each reward, and where in Simba to go for it
+const HOW = {lighthouse: ['cityHow_lighthouse', 'play'], wheel: ['cityHow_wheel', 'play'], statue: ['cityHow_statue', 'play'], observatory: ['cityHow_observatory', 'play'], club: ['cityHow_club', 'hw'], palm: ['cityHow_palm', 'learn'], resident: ['cityHow_resident', 'daily']};
+// what can stand in the town: a building of a kind for each level of its chapter, a house to start with three and one
+// more for each level, the landmarks once each, a palm for each lesson of the course
+function stock() {
+  const st = cityStore.get().stars, e = earned(), out = {house: 3};
+  for (const k of SERVICES) out[k] = 0;
+  for (const l of LEVELS) if (st[l.id]) { out.house++; if (SERVICES.includes(l.ch)) out[l.ch]++; else out.house++; }
+  for (const k of LANDMARKS) if (e[k]) out[k] = 1;
+  if (e.palms) out.palm = e.palms;
+  return out;
+}
+// a house grows with the number of different services it has (a stadium counts as a tram and a library);
+// on the eighth rank, with three or more, it becomes a villa: the pawn that reached the last rank
+const BASE = ['cafe', 'tram', 'library', 'skate'];
+const houseLevel = (i, got) => { const n = BASE.filter(k => got.has(k)).length; return n >= 3 && i >= 56 ? 4 : n >= 3 ? 3 : n === 2 ? 2 : 1; };
 // a level opens when the one before it has been done (the first one is always open)
 const isOpen = k => k === 0 || !!cityStore.get().stars[LEVELS[k - 1].id];
 const night = () => document.documentElement.dataset.theme === 'night';
@@ -32,12 +67,12 @@ class CityController {
     this.svg = this.stage.firstChild;
     $('#board-host').after(this.stage);
     this.bind();
-    this.start(isOpen(k) ? k : 0);
+    if (id === 'town') this.startTown(); else this.start(isOpen(k) ? k : 0);
   }
   destroy() { this.stage?.remove(); this.token = (this.token || 0) + 1; }
-  hash() { return '#city-' + this.level.id; }
+  hash() { return this.town ? '#city-town' : '#city-' + this.level.id; }
   start(k) {
-    this.k = k; this.level = LEVELS[k]; this.placed = []; this.hints = 0; this.done = false; this.mark = null; this.aim = null; this.confettiShown = false;
+    this.town = false; this.k = k; this.level = LEVELS[k]; this.placed = []; this.hints = 0; this.done = false; this.mark = null; this.aim = null; this.confettiShown = false;
     this.kit = {...this.level.kit};
     this.sel = Object.keys(this.kit)[0];
     history.replaceState(null, '', this.hash());
@@ -54,12 +89,69 @@ class CityController {
     this.ruleFor(this.sel);
     this.paint();
   }
+  // ---------- «Мой город» ----------
+  startTown() {
+    this.town = true; this.done = false; this.mark = null; this.aim = null; this.hints = 0;
+    this.all = stock();
+    // what stands in the town, within what has been earned
+    const left = {...this.all}; this.placed = [];
+    for (const [i, kind] of cityStore.get().town) if (left[kind] > 0 && !this.placed.some(p => p[0] === i)) { left[kind]--; this.placed.push([i, kind]); }
+    this.kit = left;
+    this.sel = Object.keys(this.kit).find(k => this.kit[k] > 0) || 'house';
+    history.replaceState(null, '', this.hash());
+    head.replaceChildren(
+      h('p', {class: 'kicker', text: t('cityTitle') + ' · ' + t('cityTown')}),
+      h('h2', {class: 'question', text: t('cityTownTask')}),
+      this.count = h('p', {class: 'meta city-count', role: 'status'}));
+    this.say = h('p', {class: 'theme-what city-rule'});
+    this.bar = h('div', {class: 'city-kit town', role: 'toolbar', 'aria-label': t('cityKit')});
+    this.actions = h('div', {class: 'puzzle-actions'});
+    $('#board-controls').replaceChildren(this.bar, this.actions);
+    panel.replaceChildren(this.say, this.gifts(), this.menu());
+    this.ruleFor(this.sel);
+    this.paint();
+  }
+  // the town as a level: its houses, the landmarks and palms in the way, and the service buildings
+  townView() {
+    const houses = [], blocks = {}, services = [];
+    for (const [i, kind] of this.placed) { if (kind === 'house') houses.push(i); else if (SERVICES.includes(kind)) services.push([i, kind]); else blocks[i] = kind; }
+    return {level: {houses, blocks, kit: {}}, services};
+  }
+  townPress(i) {
+    const at = this.placed.findIndex(p => p[0] === i);
+    const villas = () => { const v = this.townView(), sv = survey(v.level, v.services); return v.level.houses.filter(hs => houseLevel(hs, sv.got.get(hs)) === 4).length; };
+    const before = villas();
+    if (at >= 0) { const [, kind] = this.placed.splice(at, 1)[0]; this.kit[kind]++; this.sel = kind; this.ruleFor(kind); sound.play('capture'); }
+    else {
+      const kind = this.sel && this.kit[this.sel] ? this.sel : null;
+      if (!kind) return;
+      this.placed.push([i, kind]); this.kit[kind]--; this.fresh = i; sound.play('move');
+      if (!this.kit[kind]) this.sel = Object.keys(this.kit).find(k => this.kit[k] > 0) || kind;
+    }
+    cityStore.town(this.placed);
+    this.paint();
+    if (villas() > before) { sound.play('win'); this.toast(t('cityVilla')); }
+  }
+  // the gifts from Simba: what has come, and where to go for the rest
+  gifts() {
+    const e = earned(), list = [...LANDMARKS.map(k => [k, e[k]]), ['palm', e.palms > 0], ['resident', e.residents > 0]];
+    return h('section', {class: 'theme-train city-gifts'}, h('h3', {text: t('cityGifts')}), h('p', {class: 'fine', text: t('cityGiftsLead')}),
+      h('div', {class: 'city-gift-list'}, ...list.map(([k, got]) => {
+        const pic = h('span', {class: 'city-gift-pic'}); pic.innerHTML = `<svg viewBox="-50 -${k === 'lighthouse' ? 150 : 112} 100 ${k === 'lighthouse' ? 156 : 118}" aria-hidden="true">${k === 'resident' ? `<g transform="scale(2.4) translate(0 -2)">${ART.resident(false, 1)}</g>` : ART[k](false)}</svg>`;
+        const n = k === 'palm' ? e.palms : k === 'resident' ? e.residents : 0;
+        const [how, go] = HOW[k];
+        return h('div', {class: 'city-gift' + (got ? ' got' : '')}, pic,
+          h('span', {class: 'city-gift-txt'}, h('strong', {text: t('cityB_' + k) + (n ? ' × ' + n : '')}), h('small', {text: got ? t('cityGot') + ' · ' + t(how) : t(how)})),
+          h('button', {type: 'button', class: 'ctl small', onclick: () => setMode(go)}, t(got ? 'cityMore' : 'cityGo')));
+      })));
+  }
   // ---------- what the player does ----------
   pick(kind) { if (this.done || !this.kit[kind]) return; this.sel = kind; this.ruleFor(kind); this.paint(); }
-  ruleFor(kind) { this.say.replaceChildren(h('strong', {text: t('cityB_' + kind) + '. '}), t('cityRule_' + kind)); }
+  ruleFor(kind) { this.say.replaceChildren(h('strong', {text: t('cityB_' + kind) + '. '}), t(LANDMARKS.includes(kind) || kind === 'palm' ? 'cityRule_gift' : 'cityRule_' + kind)); }
   // a press on square i: lift a building that stands there, or put the chosen one there
   press(i) {
     if (this.done || i == null) return;
+    if (this.town) return this.townPress(i);
     const at = this.placed.findIndex(p => p[0] === i);
     if (at >= 0) { const [, kind] = this.placed.splice(at, 1)[0]; this.kit[kind]++; this.sel = kind; this.ruleFor(kind); sound.play('capture'); this.mark = null; this.paint(); return; }
     if (this.level.houses.includes(i)) { this.mark = {house: i}; this.paint(); return; }
@@ -93,28 +185,35 @@ class CityController {
     setTimeout(() => banner(t('cityDone'), '★'.repeat(stars) + '☆'.repeat(3 - stars), 'passed'), 450);
     this.paint();
     panel.replaceChildren(this.say, this.menu());
-    this.say.replaceChildren(h('strong', {text: t('cityDone') + ' '}), t('cityWhy'));
+    this.say.replaceChildren(h('strong', {text: t('cityDone') + ' '}), t('cityWhy') + ' ' + t('cityWonGift', {what: t('cityB_' + (SERVICES.includes(this.level.ch) ? this.level.ch : 'house'))}));
   }
   // ---------- the picture ----------
   paint() {
-    const lv = this.level, sv = survey(lv, this.placed), dark = night();
+    // in a level the houses and obstacles are given; in the town everything is the player's own
+    const view = this.town ? this.townView() : {level: this.level, services: this.placed};
+    const lv = view.level, sv = survey(lv, view.services), dark = night();
     const happy = [...sv.happy.values()].filter(Boolean).length;
-    this.count.textContent = t('cityHappy', {n: happy, m: lv.houses.length});
     const things = new Map();
-    for (const hs of lv.houses) things.set(hs, {kind: 'house', happy: sv.happy.get(hs)});
+    for (const hs of lv.houses) things.set(hs, {kind: 'house', happy: sv.happy.get(hs), lvl: this.town ? houseLevel(hs, sv.got.get(hs)) : (sv.happy.get(hs) ? 2 : 1)});
     for (const [i, kind] of Object.entries(lv.blocks || {})) things.set(+i, {kind});
-    for (const [i, kind] of this.placed) things.set(i, {kind, placed: true});
-    // the served squares of each building: a small dot of its colour (several buildings share a square side by side)
+    for (const [i, kind] of this.placed) things.set(i, {...(things.get(i) || {kind}), placed: true});
+    if (this.town) {
+      const e = earned(), villas = lv.houses.filter(hs => things.get(hs).lvl === 4).length;
+      this.residents = e.residents;
+      this.count.textContent = t('cityTownCount', {h: lv.houses.length, ok: happy, v: villas, r: Math.min(e.residents, happy * 2), all: e.residents});
+    } else this.count.textContent = t('cityHappy', {n: happy, m: lv.houses.length});
+    // the served squares of each building: a small dot of its colour (several buildings share a square side by side);
+    // in the town only on the houses, so that the picture stays a town
     let marks = '';
     const dots = new Map();
-    for (const [i, kind] of this.placed) for (const j of sv.reach.get(i) || []) { const list = dots.get(j) || []; list.push(KINDS[kind].colour); dots.set(j, list); }
+    for (const [i, kind] of view.services) for (const j of sv.reach.get(i) || []) { if (this.town && !lv.houses.includes(j)) continue; const list = dots.get(j) || []; list.push(KINDS[kind].colour); dots.set(j, list); }
     for (const [j, cols] of dots) {
       const x = SX + (j % 8) * S + S / 2, y = SY + (7 - (j >> 3)) * D + D / 2;
       cols.forEach((c, n) => { marks += `<circle cx="${x + (n - (cols.length - 1) / 2) * 14}" cy="${y + 14}" r="5.5" fill="${c}" stroke="#fff" stroke-width="1.6"/>`; });
     }
     // the preview while aiming: the squares the chosen building would serve, and its lines
     let aim = '';
-    if (this.aim != null && !this.done && this.sel && this.kit[this.sel] && !things.has(this.aim)) {
+    if (this.aim != null && !this.done && this.sel && this.kit[this.sel] && !things.has(this.aim) && KINDS[this.sel]) {
       const taken = j => things.has(j), list = serves(this.sel, this.aim, taken), col = KINDS[this.sel].colour;
       const cx = j => SX + (j % 8) * S + S / 2, cy = j => SY + (7 - (j >> 3)) * D + D / 2;
       for (const j of list) aim += `<rect x="${cx(j) - S / 2 + 5}" y="${cy(j) - D / 2 + 5}" width="${S - 10}" height="${D - 10}" rx="12" fill="${col}" opacity="${lv.houses.includes(j) ? .55 : .3}"/>`;
@@ -130,17 +229,19 @@ class CityController {
     const box = (j, col, cls = '') => `<rect class="${cls}" x="${SX + (j % 8) * S + 4}" y="${SY + (7 - (j >> 3)) * D + 4}" width="${S - 8}" height="${D - 8}" rx="12" fill="none" stroke="${col}" stroke-width="5"/>`;
     if (this.mark?.hint != null) note += box(this.mark.hint, '#ffd36b', 'blink');
     if (this.mark?.wrong != null) note += box(this.mark.wrong, '#ff4d6d', 'blink');
-    if (this.mark?.house != null) { const got = sv.got.get(this.mark.house); for (const [i, kind] of this.placed) if ((sv.reach.get(i) || []).includes(this.mark.house)) note += box(i, KINDS[kind].colour); }
+    if (this.mark?.house != null) for (const [i, kind] of view.services) if ((sv.reach.get(i) || []).includes(this.mark.house)) note += box(i, KINDS[kind].colour);
     // buildings, back rank first so that the nearer ones stand in front
-    let world = '';
+    let world = ''; this.walkers = 0;
     for (let rank = 7; rank >= 0; rank--) for (let f = 0; f < 8; f++) {
       const i = f + 8 * rank, th = things.get(i), ghost = th ? null : (i === this.aim && this.sel && this.kit[this.sel] && !this.done ? this.sel : null);
       if (!th && !ghost) continue;
       const x = SX + f * S + S / 2, y = SY + (7 - rank) * D + D - 9;
       if (ghost) { world += `<g class="ghost" transform="translate(${x} ${y}) scale(${ZOOM})" opacity=".55">${ART[ghost](dark)}</g>`; continue; }
       const kind = th.kind, cls = 'thing' + (th.placed ? ' placed' : '') + (i === this.fresh ? ' pop' : '') + (kind === 'house' ? (th.happy ? ' happy' : ' sad') : '');
-      let art = kind === 'house' ? ART.house(dark || th.happy, th.happy ? 2 : 1) : ART[kind](dark);
-      if (kind === 'house') art += th.happy ? `<g class="heart" transform="translate(22 -96)"><path d="M0 6C-8 0 -9 -6 -5 -9C-2 -11 0 -9 0 -7C0 -9 2 -11 5 -9C9 -6 8 0 0 6z" fill="#ff3d8b" stroke="#fff" stroke-width="1.6"/></g>` : this.bubble(i, sv);
+      let art = kind === 'house' ? ART.house(dark || th.happy, th.lvl) : ART[kind](dark);
+      if (kind === 'house' && th.lvl < 4) art += th.happy ? `<g class="heart" transform="translate(22 -96)"><path d="M0 6C-8 0 -9 -6 -5 -9C-2 -11 0 -9 0 -7C0 -9 2 -11 5 -9C9 -6 8 0 0 6z" fill="#ff3d8b" stroke="#fff" stroke-width="1.6"/></g>` : this.bubble(i, sv);
+      // the town's residents: two at most at each happy house's door
+      if (this.town && kind === 'house' && th.happy && this.walkers < this.residents) for (const dx of [-30, 30]) if (this.walkers < this.residents) art += `<g transform="translate(${dx} 6)">${ART.resident(dark, this.walkers++)}</g>`;
       // (the outer group places the drawing; the inner one is free for the little animations)
       world += `<g transform="translate(${x} ${y}) scale(${ZOOM})"><g class="${cls}">${art}</g></g>`;
     }
@@ -154,7 +255,7 @@ class CityController {
   }
   // what a house that is not yet happy is waiting for: the pieces of the buildings it needs, or a question mark
   bubble(i, sv) {
-    const need = this.level.needs?.[i], have = sv.got.get(i);
+    const need = this.town ? null : this.level.needs?.[i], have = sv.got.get(i);
     const want = need?.length ? need.filter(n => !have.has(n)) : [];
     const w = Math.max(30, 8 + want.length * 24);
     let s = `<g class="bubble" transform="translate(16 -104)"><rect x="${-w / 2}" y="-15" width="${w}" height="30" rx="15" fill="#fff" stroke="#3b2d55" stroke-opacity=".25"/><path d="M-6 14l-6 9 12 -9z" fill="#fff"/>`;
@@ -170,12 +271,18 @@ class CityController {
     return s + '</g>';
   }
   paintKit() {
-    this.bar.replaceChildren(...Object.keys(this.level.kit).map(kind => {
+    const kinds = this.town ? Object.keys(this.all).filter(k => this.all[k] > 0) : Object.keys(this.level.kit);
+    this.bar.replaceChildren(...kinds.map(kind => {
       const b = h('button', {type: 'button', class: 'city-tool' + (kind === this.sel ? ' on' : ''), 'aria-pressed': String(kind === this.sel), disabled: !this.kit[kind] || this.done, onclick: () => this.pick(kind)});
-      b.innerHTML = mini(kind);
+      b.innerHTML = kind === 'lighthouse' ? `<svg viewBox="-50 -150 100 156" aria-hidden="true">${ART.lighthouse(false)}</svg>` : mini(kind);
       b.append(h('span', {class: 'city-tool-name', text: t('cityB_' + kind)}), h('span', {class: 'city-tool-n', text: '×' + this.kit[kind]}));
       return b;
     }));
+    if (this.town) {
+      const k = Math.max(0, LEVELS.findIndex((l, x) => isOpen(x) && !cityStore.get().stars[l.id]));
+      this.actions.replaceChildren(h('button', {type: 'button', class: 'ctl strong', onclick: () => this.start(k)}, t('cityLevels'), ic('next')));
+      return;
+    }
     const next = LEVELS[this.k + 1];
     this.actions.replaceChildren(...[
       !this.done ? h('button', {type: 'button', class: 'ctl', onclick: () => this.hint()}, ic('hint'), t('hint')) : null,
@@ -188,7 +295,7 @@ class CityController {
     const svg = this.svg;
     const at = e => { const m = svg.getScreenCTM(); if (!m) return null; const p = new DOMPoint(e.clientX, e.clientY).matrixTransform(m.inverse()); const f = Math.floor((p.x - SX) / S), row = Math.floor((p.y - SY) / D); return f >= 0 && f < 8 && row >= 0 && row < 8 ? f + 8 * (7 - row) : null; };
     let down = false;
-    svg.onpointerdown = e => { if (e.button > 0) return; down = true; svg.setPointerCapture?.(e.pointerId); const i = at(e); const empty = i != null && !this.placed.some(p => p[0] === i) && !this.level.houses.includes(i) && this.level.blocks?.[i] == null; if (empty) { this.aim = i; this.paint(); } };
+    svg.onpointerdown = e => { if (e.button > 0) return; down = true; svg.setPointerCapture?.(e.pointerId); const i = at(e); const empty = i != null && !this.placed.some(p => p[0] === i) && (this.town || (!this.level.houses.includes(i) && this.level.blocks?.[i] == null)); if (empty) { this.aim = i; this.paint(); } };
     svg.onpointermove = e => { const i = at(e); if ((down || e.pointerType === 'mouse') && i !== this.aim) { this.aim = i; this.paint(); } };
     svg.onpointerup = e => { if (!down) return; down = false; const i = at(e); this.aim = e.pointerType === 'mouse' ? i : null; this.press(i); };
     svg.onpointerleave = () => { if (!down && this.aim != null) { this.aim = null; this.paint(); } };
@@ -197,7 +304,9 @@ class CityController {
   // ---------- the list of levels ----------
   menu() {
     const st = cityStore.get().stars;
-    return h('section', {class: 'theme-train city-menu'}, h('h3', {text: t('cityTitle')}), h('p', {class: 'fine', text: t('cityLead')}),
+    const town = h('button', {type: 'button', class: 'city-town-btn' + (this.town ? ' current' : ''), onclick: () => this.startTown()}, h('span', {class: 'city-ch-pic'}), h('span', {}, h('strong', {text: t('cityTown')}), h('small', {text: t('cityTownLead')})));
+    town.firstChild.innerHTML = mini('house', 4);
+    return h('section', {class: 'theme-train city-menu'}, h('h3', {text: t('cityTitle')}), h('p', {class: 'fine', text: t('cityLead')}), town,
       ...CHAPTERS.map(ch => h('div', {class: 'city-ch'},
         h('h4', {}, pic(ch), t('cityCh_' + ch), h('small', {text: ' ' + t('cityChPiece_' + ch)})),
         h('div', {class: 'city-levels'}, ...LEVELS.map((l, k) => [l, k]).filter(([l]) => l.ch === ch).map(([l, k]) => {

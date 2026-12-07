@@ -179,6 +179,63 @@ export const ART = {
   }
 };
 
+// ---------- the town's rewards from Simba: landmarks (they stand in the way of lines, as obstacles do) ----------
+Object.assign(ART, {
+  // the lighthouse: the first win against Simba
+  lighthouse(lit) {
+    let s = shadow(44, 30) + `<ellipse cx="0" cy="-6" rx="26" ry="8" fill="#9aa3ad"/><ellipse cx="-12" cy="-9" rx="9" ry="5" fill="#b6bec6"/>`;
+    s += `<path d="M-16 -8L-10 -112H10L16 -8z" fill="#fff" stroke="#3b2d55" stroke-opacity=".2"/>`;
+    for (const y of [-30, -62, -94]) s += `<path d="M${r(-14.4 + (y + 8) * -.06)} ${y}L${r(-13 + (y + 8) * -.06)} ${y - 14}H${r(13 - (y + 8) * -.06)}L${r(14.4 - (y + 8) * -.06)} ${y}z" fill="#e85b4b"/>`;
+    s += `<rect x="-13" y="-128" width="26" height="16" rx="3" fill="${lit ? '#fff3b0' : '#bfe8ff'}" stroke="#5b6573" stroke-width="2"/><path d="M-15 -128h30l-15 -14z" fill="#e85b4b"/>`;
+    if (lit) s += `<g class="beam"><path d="M0 -120L-70 -140V-100z" fill="#fff6c8" opacity=".45"/><circle cx="0" cy="-120" r="10" fill="#fff5c2" filter="url(#cGlow)"/></g>`;
+    return s;
+  },
+  // the Ferris wheel: a win against Simba at the club level or stronger
+  wheel(lit) {
+    let s = shadow(70, 34) + `<path d="M-30 -2L0 -62L30 -2" stroke="#7a5cff" stroke-width="5" fill="none" stroke-linecap="round"/>`;
+    s += `<g class="spin" style="transform-origin:0 -62px"><circle cx="0" cy="-62" r="40" fill="none" stroke="#ff3d8b" stroke-width="4"/><circle cx="0" cy="-62" r="34" fill="none" stroke="#ffd36b" stroke-width="1.6" stroke-dasharray="4 4"/>`;
+    for (let k = 0; k < 8; k++) { const a = k * Math.PI / 4, x = r(Math.cos(a) * 40), y = r(-62 + Math.sin(a) * 40); s += `<path d="M0 -62L${x} ${y}" stroke="#ff3d8b" stroke-width="1.6"/><rect x="${x - 6}" y="${y - 2}" width="12" height="10" rx="3" fill="${['#2ab3c8', '#ffd36b', '#58b96f', '#ff8a3d'][k % 4]}"/>`; }
+    s += `</g><circle cx="0" cy="-62" r="5" fill="#7a5cff"/>`;
+    if (lit) s += `<circle cx="0" cy="-62" r="44" fill="none" stroke="#ffe9a6" stroke-width="1.5" stroke-dasharray="1 6" opacity=".9"/>`;
+    return s;
+  },
+  // a golden statue of Simba, the club's cat: a win against Simba at the master level
+  statue(lit) {
+    let s = shadow(50, 30) + `<rect x="-22" y="-26" width="44" height="22" rx="3" fill="#e9e1d1" stroke="#3b2d55" stroke-opacity=".2"/><rect x="-26" y="-8" width="52" height="8" rx="2" fill="#d9cdb6"/>`;
+    s += `<g fill="url(#cGold)"><path d="M-14 -26c0 -22 6 -34 14 -34s14 12 14 34z"/><circle cx="0" cy="-66" r="13"/><path d="M-12 -74l-2 -14 10 8zM12 -74l2 -14 -10 8z"/>` +
+      `<path d="M13 -30c14 -2 18 -14 12 -24" stroke="url(#cGold)" stroke-width="5" fill="none" stroke-linecap="round"/></g>`;
+    s += `<path d="M-10 -68h20" stroke="#3b2d55" stroke-width="5" stroke-linecap="round"/><path d="M-3 -61l3 2 3 -2" stroke="#9a6a1c" stroke-width="1.4" fill="none"/>`;
+    s += `<g class="sparkle" fill="#fff6c8"><path d="M18 -84l1.6 4 4 1.6 -4 1.6 -1.6 4 -1.6 -4 -4 -1.6 4 -1.6z"/></g>`;
+    return s;
+  },
+  // the observatory: a win against Stockfish, the strongest level
+  observatory(lit) {
+    let s = shadow(64) + box(0, 64, 40, 18, '#eef1f6', '#f8fafc');
+    s += `<path d="M-26 -58a26 26 0 0 1 52 0z" fill="#c9d3df"/><path d="M-4 -82h8v24h-8z" fill="#5b6573"/><path d="M2 -70l22 -18" stroke="#3b2d55" stroke-width="5" stroke-linecap="round"/>`;
+    s += win(-24, -32, 12, 14, lit, null) + win(12, -32, 12, 14, lit, null) + `<path d="M-6 0v-18h12v18z" fill="#7a5cff"/>`;
+    s += `<g fill="#ffd36b"><circle cx="-30" cy="-90" r="2"/><circle cx="30" cy="-96" r="1.6"/><circle cx="16" cy="-104" r="1.4"/></g>`;
+    return s;
+  },
+  // the club's house, Tsameret-Duna: the coach's homework
+  club(lit) {
+    const w = 82, h = 64, d = 20;
+    let s = shadow(w + 6) + box(0, w, h, d, 'url(#cWall)', '#fffdf8');
+    for (let k = 0; k < 8; k++) s += `<rect x="${-w / 2 + k * w / 8}" y="${-h + 4}" width="${w / 8}" height="8" fill="${k % 2 ? '#3b1d63' : '#ffffff'}"/>`;
+    s += win(-30, -48, 14, 16, lit) + win(16, -48, 14, 16, lit) + `<path d="M-9 0v-26h18v26z" fill="#ff3d8b"/>`;
+    s += `<path d="M30 -${h + d}v-26" stroke="#666" stroke-width="2"/><path d="M30 -${h + d + 26}h22l-5 7 5 7h-22z" fill="#ff3d8b"/>` +
+      `<svg x="31" y="-${h + d + 25}" width="12" height="12" viewBox="0 0 1000 1000"><use href="#pc-wn"/></svg>`;
+    s += emblem(-16, -h - d / 2 - 4, 'wk', 18, '#ff3d8b');
+    return s;
+  },
+  // a resident walking near a happy house (n chooses the clothes)
+  resident(lit, n = 0) {
+    const shirt = ['#ff3d8b', '#2ab3c8', '#ffd36b', '#58b96f', '#9b6bff', '#ff8a3d'][n % 6], skin = ['#f1c79b', '#d9a066', '#a8714a', '#f6d7b8'][n % 4];
+    return `<g class="walker" style="animation-delay:-${(n * .37) % 2}s"><ellipse cx="0" cy="0" rx="6" ry="2" fill="#1b2a3a" opacity=".2"/>` +
+      `<path d="M-2.5 -1v-8M2.5 -1v-8" stroke="#2b4f7e" stroke-width="3" stroke-linecap="round"/><rect x="-5" y="-20" width="10" height="12" rx="4" fill="${shirt}"/>` +
+      `<circle cx="0" cy="-25" r="5" fill="${skin}"/>${n % 3 === 0 ? '<path d="M-5 -27a5 5 0 0 1 10 0z" fill="#3b2d55"/>' : ''}</g>`;
+  }
+});
+
 // what each building does on the board: the piece it moves like, its colour for the served squares
 export const KINDS = {
   cafe: {piece: 'wk', colour: '#ff8a3d', moves: 'king'},

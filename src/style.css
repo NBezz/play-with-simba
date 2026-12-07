@@ -1850,7 +1850,6 @@ html[data-theme=night] .city-svg .coord{fill:#cbb8ff}
 .city-lv strong{font-size:1.1rem}.city-lv small{font-size:.72rem;letter-spacing:.04em;color:#ffd36b}
 .city-lv.current{border-color:#ff3d8b}.city-lv.done{background:#58b96f22}
 .city-lv:disabled{opacity:.45;cursor:default}
-html[data-theme=beach] .city-tool,html[data-theme=beach] .city-lv{background:#fff;border-color:#e6d9ff}
 /* the home button of the city: the sea and the sunset, with a "new" tag */
 .start.city{position:relative;background:linear-gradient(135deg,#2ab3c8,#7a5cff 55%,#ff3d8b)!important;color:#fff}
 .start.city .city-icon svg{width:52px;height:52px}
@@ -1863,3 +1862,24 @@ html[data-theme=night] .city-svg [fill="url(#cStone)"]{fill:url(#cStoneN)}
 html[data-theme=night] .city-svg [fill="#fffdf8"],html[data-theme=night] .city-svg [fill="#fffaf2"],html[data-theme=night] .city-svg [fill="#fff4ea"],html[data-theme=night] .city-svg [fill="#fbf8ff"]{fill:#e3dcf6}
 html[data-theme=night] .city-svg [fill="#ffe7d6"]{fill:#e9cfe0}
 html[data-theme=night] .city-svg [fill="#f3ecff"]{fill:#d9cdf2}
+/* «Мой город»: the town button, the gifts list, the walkers and the turning wheel */
+.city-town-btn{display:flex;align-items:center;gap:.7rem;width:100%;margin:.6rem 0 .2rem;padding:.6rem .9rem;border-radius:16px;border:2px solid #ffd36b;background:linear-gradient(135deg,#ffd36b33,#ff3d8b22);color:inherit;font:inherit;text-align:start;cursor:pointer}
+.city-town-btn .city-ch-pic svg{width:44px;height:52px}
+.city-town-btn strong{display:block;font-size:1.08rem}.city-town-btn small{opacity:.8}
+.city-town-btn.current{box-shadow:0 0 0 3px #ffd36b55}
+.city-kit.town{flex-wrap:nowrap;overflow-x:auto;justify-content:flex-start;padding:.2rem .2rem .5rem;scroll-snap-type:x proximity}
+.city-kit.town .city-tool{flex:none;scroll-snap-align:start}
+.city-gift-list{display:grid;gap:.45rem}
+.city-gift{display:grid;grid-template-columns:auto 1fr auto;align-items:center;gap:.6rem;padding:.4rem .6rem;border-radius:14px;background:#ffffff10;border:1px solid #ffffff22}
+.city-gift.got{background:#58b96f1f;border-color:#58b96f66}
+.city-gift-pic svg{width:40px;height:48px;display:block}
+.city-gift-txt strong{display:block}.city-gift-txt small{opacity:.8}
+.city-svg .walker{animation:cityWalk 2.8s ease-in-out infinite}
+@keyframes cityWalk{0%,100%{transform:translateX(-4px)}50%{transform:translateX(4px) translateY(-1px)}}
+.city-svg .spin{animation:citySpin 14s linear infinite}
+@keyframes citySpin{to{transform:rotate(360deg)}}
+.city-svg .beam{animation:cityBeam 3s ease-in-out infinite;transform-origin:0 -120px}
+@keyframes cityBeam{0%,100%{transform:rotate(0)}50%{transform:scaleX(-1)}}
+#simba-app[data-mode=city] .board-col,#simba-app[data-mode=city] .board-controls{min-width:0;max-width:100%}
+.city-kit.town{max-width:100%;width:100%;box-sizing:border-box}
+#simba-app[data-mode=city] .board-controls .puzzle-actions .ctl{flex:1 1 auto}

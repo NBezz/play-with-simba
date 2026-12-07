@@ -64,6 +64,37 @@ async def main():
             else: print('  not won:', lv['id'], await pg.inner_text('.city-count')); break
         check(f'All {len(levels)} levels can be won with their answers, one after another', won == len(levels), won)
         check('No page errors while solving all levels', not errs, errs[:3])
+        # «Мой город» (v168): built from what was earned; houses grow; a villa on the eighth rank; gifts from Simba
+        pg = await b.new_page(viewport={'width': 1440, 'height': 900}); errs = []
+        pg.on('pageerror', lambda e: errs.append(str(e)))
+        await pg.goto(BASE + '/ru-play-with-simba'); await pg.evaluate('localStorage.clear()'); await pg.goto('about:blank')
+        await pg.goto(BASE + '/ru-play-with-simba#city-town'); await pg.wait_for_selector('.city-svg'); await pg.wait_for_timeout(600)
+        tools = await pg.evaluate("[...document.querySelectorAll('.city-tool')].map(b => b.textContent)")
+        check('A new town has three houses and nothing else', tools == ['Дом×3'], tools)
+        gifts = await pg.evaluate("[...document.querySelectorAll('.city-gift')].map(g => g.classList.contains('got'))")
+        check('Seven gifts from Simba, none yet', len(gifts) == 7 and not any(gifts), gifts)
+        await pg.click('.city-gift:first-child button'); await pg.wait_for_timeout(1500)
+        check('“How to get it” on the lighthouse opens a game against Simba', await pg.evaluate("document.querySelector('#simba-app').dataset.mode") == 'play')
+        # earned: all chapters done, wins, days, lessons, homework
+        stars = json.dumps({f'L{k}': 3 for k in range(1, 25)})
+        await pg.evaluate(f"""localStorage.setItem('simba-city', JSON.stringify({{stars: {stars}}}));
+          localStorage.setItem('simba-city-earn', JSON.stringify({{days: ['2026-12-01', '2026-12-02', '2026-12-03'], wins: {{club: 1}}}}));
+          localStorage.setItem('simba-badges', JSON.stringify(['firstWin']));""")
+        await pg.goto('about:blank'); await pg.goto(BASE + '/ru-play-with-simba#city-town'); await pg.wait_for_selector('.city-svg'); await pg.wait_for_timeout(600)
+        tools = await pg.evaluate("Object.fromEntries([...document.querySelectorAll('.city-tool')].map(b => [b.querySelector('.city-tool-name').textContent, b.querySelector('.city-tool-n').textContent]))")
+        check('Levels give buildings by chapter and houses; wins give the lighthouse and the wheel', tools.get('Дом') == '×32' and tools.get('Кафе') == '×4' and tools.get('Стадион') == '×3' and tools.get('Маяк') == '×1' and tools.get('Колесо обозрения') == '×1' and 'Золотой Симба' not in tools, tools)
+        # a villa: a house on c8 with a café (b7), a tram (c6... on the file) and a library (d7)
+        async def place(name, sqn):
+            await pg.click(f'.city-tool:has(.city-tool-name:text-is("{name}"))'); await press(pg, sqn)
+        await place('Дом', 'c8'); await place('Кафе', 'b7'); await place('Трамвай', 'c5'); await place('Библиотека', 'd7')
+        await pg.wait_for_timeout(400)
+        cnt = await pg.inner_text('.city-count')
+        check('A house on the eighth rank with three services becomes a villa', 'вилл: 1' in cnt, cnt)
+        check('…and the player is told why, as a pawn that promotes', 'виллой' in await pg.inner_text('.city-rule'), await pg.inner_text('.city-rule'))
+        check('Residents come out at the happy house', 'жителей на улицах: 2 из 3' in cnt, cnt)
+        await pg.goto('about:blank'); await pg.goto(BASE + '/ru-play-with-simba#city-town'); await pg.wait_for_selector('.city-svg'); await pg.wait_for_timeout(500)
+        check('The town is kept', 'вилл: 1' in await pg.inner_text('.city-count'), await pg.inner_text('.city-count'))
+        check('No page errors in the town', not errs, errs[:3])
         await b.close()
     print(f'{sum(res)}/{len(res)} passed')
     return all(res)
