@@ -67,7 +67,7 @@ import bdWeek from './art/badge-week.webp?url';
 import {T, pick, prefix, PUZZLES, PLAYERS, STORIES, VOICE, DONATE, LANGS, OPENINGS, ARCHIVE_NAMES, PIECE_NAMES} from './content.js';
 
 const lang = LANGS.includes(document.documentElement.lang) ? document.documentElement.lang : 'en';
-const APP_VERSION = '166';
+const APP_VERSION = '167';
 // the last few script errors are kept in memory for the "report a problem" text (nothing is sent anywhere)
 const lastErrors = [];
 addEventListener('error', e => { lastErrors.push(String(e.message || e.error || 'error').slice(0, 160) + (e.lineno ? ' @' + e.lineno : '')); if (lastErrors.length > 8) lastErrors.shift(); });
@@ -285,8 +285,8 @@ const loadDailyAround = async (r, reach = 200) => { const ks = []; for (let k = 
 const findDaily = async id => { for (let k = 0; k < DAILY_PARTS.length; k++) { const p = (await dailyBand(k)).find(x => x[0] === id); if (p) return p; } return null; };
 const F = {}, partLoads = {};
 const PARTS = {review: () => import('./feat/review.js'), games: () => import('./feat/games.js'), mate: () => import('./feat/mate.js'), play: () => import('./feat/play.js'), coach: () => import('./feat/coach.js'), hw: () => import('./feat/hw.js'),
-  learn: () => import('./feat/learn.js'), rep: () => import('./feat/rep.js'), daily: () => import('./feat/daily.js'), puzzle: () => import('./feat/puzzle.js')};
-const MODE_PART = {play: 'play', games: 'games', mate: 'mate', coach: 'coach', hw: 'hw', learn: 'learn', rep: 'rep', daily: 'daily', puzzle: 'puzzle'};
+  learn: () => import('./feat/learn.js'), rep: () => import('./feat/rep.js'), daily: () => import('./feat/daily.js'), puzzle: () => import('./feat/puzzle.js'), city: () => import('./feat/city.js')};
+const MODE_PART = {play: 'play', games: 'games', mate: 'mate', coach: 'coach', hw: 'hw', learn: 'learn', rep: 'rep', daily: 'daily', puzzle: 'puzzle', city: 'city'};
 const part = name => partLoads[name] ||= PARTS[name]().then(m => { Object.assign(F, m.default(X)); F['$' + name] = true; return F; }, e => { delete partLoads[name]; throw e; });
 // a function that lives in a part: the part is loaded on the first call
 const lazyFn = (name, fn) => (...args) => part(name).then(() => F[fn](...args));
@@ -327,7 +327,8 @@ function setModeNow(mode, {push = true, puzzle, game} = {}) {
   if (mode === 'coach') controller = new F.CoachController();
   if (mode === 'learn') controller = new F.LearnController(puzzle);
   if (mode === 'rep') controller = new F.RepController(puzzle);
-  const hash = mode === 'hw' || mode === 'learn' || mode === 'rep' ? controller.hash() : mode === 'coach' ? '#coach' : mode === 'play' ? '#play' : mode === 'daily' ? '#daily' : mode === 'mate' ? '#mate-' + (puzzle || 'q') : mode === 'games' ? (game ? '#game-' + game.id + (game.ply ? '-' + game.ply : '') : '#games') : '#position-' + ((puzzle ?? 0) + 1);
+  if (mode === 'city') controller = new F.CityController(puzzle);
+  const hash = mode === 'hw' || mode === 'learn' || mode === 'rep' || mode === 'city' ? controller.hash() : mode === 'coach' ? '#coach' : mode === 'play' ? '#play' : mode === 'daily' ? '#daily' : mode === 'mate' ? '#mate-' + (puzzle || 'q') : mode === 'games' ? (game ? '#game-' + game.id + (game.ply ? '-' + game.ply : '') : '#games') : '#position-' + ((puzzle ?? 0) + 1);
   if (push && location.hash !== hash) history.pushState(null, '', hash);
   if (push) $('.mode-tabs').scrollIntoView({block: 'start', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth'});
 }
@@ -337,6 +338,8 @@ function fromHash() {
   if (m && PUZZLES[+m[1] - 1]) return setMode('puzzle', {push: false, puzzle: +m[1] - 1});
   if (location.hash === '#play') return setMode('play', {push: false});
   if (location.hash === '#daily') return setMode('daily', {push: false});
+  const cy = /^#city(?:-(L\d+))?$/.exec(location.hash);
+  if (cy) return setMode('city', {push: false, puzzle: cy[1] || null});
   const hw = /^#hw(?:-([0-9a-z-]+))?$/.exec(location.hash);
   if (hw) return setMode('hw', {push: false, puzzle: hw[1] || null});
   const hl = /^#hw=([A-Za-z0-9_-]+)(?:\.([A-Za-z0-9_-]{80,90}))?$/.exec(location.hash);

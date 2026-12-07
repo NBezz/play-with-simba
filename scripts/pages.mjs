@@ -3,6 +3,7 @@
 import {writeFileSync} from 'node:fs';
 import {T, pick, LANGS, prefix} from '../src/content.js';
 import {simbaSVG} from '../src/mascot.js';
+import {ART as CITY_ART, DEFS as CITY_DEFS} from '../src/city-art.js';
 
 const DOMAIN = 'https://tsamerethashivyon.com';
 const SLUG = 'play-with-simba';
@@ -62,6 +63,7 @@ ${LANGS.map(l => `<link rel="alternate" hreflang="${l}" href="${url(l)}">`).join
       <p class="lede">${t('lede')}</p>
       <div class="start-buttons">
         <button type="button" class="start hw" data-start="hw"><span class="start-icon" aria-hidden="true"><svg viewBox="0 0 1000 1000"><use href="#pc-wk"/></svg></span><span><strong>${t('modeHw')}</strong><small>${t('modeHwSub')}</small></span></button>
+        <button type="button" class="start city" data-start="city"><span class="start-icon city-icon" aria-hidden="true"><svg viewBox="-62 -118 124 124">${CITY_ART.cafe(false)}</svg></span><span><strong>${t('cityTitle')}</strong><small>${t('cityStart')}</small></span><span class="new-tag">${t('cityNew')}</span></button>
         <button type="button" class="start play" data-start="play"><span class="start-icon" aria-hidden="true"><svg viewBox="0 0 1000 1000"><use href="#pc-wn"/></svg></span><span><strong>${t('modePlay')}</strong><small>${t('modePlaySub')}</small></span></button>
         <button type="button" class="start daily" data-start="daily"><span class="start-icon" aria-hidden="true"><svg viewBox="0 0 1000 1000"><use href="#pc-wp"/></svg></span><span><strong>${t('modeDaily')}</strong><small>${t('modeDailySub')}</small></span></button>
         <button type="button" class="start puzzle" data-start="puzzle"><span class="start-icon" aria-hidden="true"><svg viewBox="0 0 1000 1000"><use href="#pc-bq"/></svg></span><span><strong>${t('modePuzzle')}</strong><small>${t('modePuzzleSub')}</small></span></button>
@@ -92,6 +94,7 @@ ${LANGS.map(l => `<link rel="alternate" hreflang="${l}" href="${url(l)}">`).join
       <button type="button" id="talk-toggle" class="tool" aria-pressed="true"></button>
     </span>
   </nav>
+  <svg class="city-defs" width="0" height="0" aria-hidden="true" focusable="false">${CITY_DEFS}</svg>
   <section id="play-area" class="play-area" aria-label="${t('pageTitle')}">
     <div class="game-scene" aria-hidden="true"></div>
     <div class="board-col">
