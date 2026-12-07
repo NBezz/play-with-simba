@@ -1,0 +1,48 @@
+# «Город на доске»: решатель головоломок, сборка и проверка игры в WebKit (движок Safari) и Chromium.
+# Запускается только когда меняется папка gorod-na-doske.
+name: Город на доске
+
+on:
+  push:
+    paths:
+      - 'gorod-na-doske/**'
+      - '.github/workflows/gorod.yml'
+  pull_request:
+    paths:
+      - 'gorod-na-doske/**'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  game:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        browser: [webkit, chromium]
+    defaults:
+      run:
+        working-directory: gorod-na-doske
+    env:
+      BROWSER: ${{ matrix.browser }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: gorod-na-doske/package-lock.json
+      - run: npm ci
+      - run: npx playwright install --with-deps ${{ matrix.browser }}
+      - name: Головоломки решаются единственным способом
+        run: node tools/solver.js
+      - name: Сборка
+        run: node tools/build.js
+      - name: Проверка игры
+        run: |
+          nohup node tools/serve.js 8765 out > /tmp/serve.log 2>&1 &
+          for i in $(seq 1 20); do curl -sf http://127.0.0.1:8765/gorod-na-doske.html > /dev/null && break; sleep 1; done
+          node tools/test.js

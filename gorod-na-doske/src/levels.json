@@ -1,0 +1,7 @@
+[
+  {"id":1,"title":"Кафе для соседей","fixed":[{"k":"H","at":"c3"},{"k":"H","at":"e3"},{"k":"H","at":"c5"},{"k":"H","at":"e5"}],"tray":["K"],"goal":{"type":"all","min":1}},
+  {"id":2,"title":"Прыжок конём","fixed":[{"k":"H","at":"c2"},{"k":"H","at":"f3"},{"k":"H","at":"e6"},{"k":"H","at":"b5"}],"tray":["N"],"goal":{"type":"all","min":1}},
+  {"id":3,"title":"Длинные полки","fixed":[{"k":"H","at":"b2"},{"k":"H","at":"g7"},{"k":"H","at":"c7"},{"k":"H","at":"g3"}],"tray":["B"],"goal":{"type":"all","min":1}},
+  {"id":4,"title":"Башня и полки","fixed":[{"k":"H","at":"c1"},{"k":"H","at":"c8"},{"k":"H","at":"f6"},{"k":"H","at":"h7"},{"k":"H","at":"b2"},{"k":"H","at":"g1"},{"k":"T","at":"e4"},{"k":"T","at":"g5"}],"tray":["R","B"],"goal":{"type":"all","min":1}},
+  {"id":5,"title":"Пандус до моря","fixed":[{"k":"H","at":"a8","wc":true},{"k":"H","at":"g8"},{"k":"H","at":"c5"},{"k":"H","at":"d4"}],"tray":["K","N","B"],"ramps":1,"goal":{"type":"all","min":2}}
+]

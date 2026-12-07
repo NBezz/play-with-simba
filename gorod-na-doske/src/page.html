@@ -1,0 +1,485 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Город на доске</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Rubik:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE   уютная детская игра-диорама, тёплая и спокойная
+   IDEA    шахматная доска как квартал Ашдода: 8-я горизонталь выходит к пляжу и морю
+   PICTURE изометрическая доска-остров с домами-фигурами, море за 8-й горизонталью
+   COLOUR  песок и иерусалимский камень, бирюзовое море, коралловый акцент, цвета нужд
+   TYPE    Rubik 700 + Rubik 400 (кириллица и иврит, для будущих переводов)
+   LAYOUT  ноутбук: доска слева, панель справа; телефон: заголовок, доска, лоток, панель */
+:root{color-scheme:light;--bg:#fbf3e2;--ink:#1f2a30;--ink2:#5d6a70;--panel:#fffaf0;--panel2:#f1e5cc;--line:#e2d1ab;--acc:#e4572e;--ok:#2c9f52;--land:#cfe0a6;--beach:#f3d99c;--sea:#2bb0c4;--sea2:#1488a8;--t1:#f6e8c8;--t2:#d7ba88;--side1:#b8935c;--side2:#987548}
+:root[data-theme=dark]{color-scheme:dark;--bg:#0f1c24;--ink:#eef3ef;--ink2:#a8b8b8;--panel:#16272f;--panel2:#1f343d;--line:#2d4550;--acc:#ff7a52;--ok:#49c06e;--land:#2d4433;--beach:#6e6448;--sea:#12607a;--sea2:#0c4258;--t1:#5d6250;--t2:#434838;--side1:#2f2c22;--side2:#24221a}
+@media (prefers-color-scheme:dark){:root:not([data-theme=light]){color-scheme:dark;--bg:#0f1c24;--ink:#eef3ef;--ink2:#a8b8b8;--panel:#16272f;--panel2:#1f343d;--line:#2d4550;--acc:#ff7a52;--ok:#49c06e;--land:#2d4433;--beach:#6e6448;--sea:#12607a;--sea2:#0c4258;--t1:#5d6250;--t2:#434838;--side1:#2f2c22;--side2:#24221a}}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Rubik,system-ui,-apple-system,sans-serif;overflow-x:clip}
+button,input{font:inherit;color:inherit}
+button{cursor:pointer;-webkit-tap-highlight-color:transparent;touch-action:manipulation}
+button:focus-visible,input:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+h1,h2,h3{margin:0;line-height:1.1;letter-spacing:-.01em}
+p{margin:0}
+.muted{color:var(--ink2)}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+.top{max-width:1240px;margin:0 auto;padding:14px max(16px,env(safe-area-inset-right)) 4px max(16px,env(safe-area-inset-left));display:flex;align-items:center;gap:10px 14px;flex-wrap:wrap}
+.top h1{font-size:clamp(26px,4.2vw,36px);font-weight:700;letter-spacing:-.02em}
+.stats{margin-inline-start:auto;display:flex;gap:6px;flex-wrap:wrap}
+.pill{display:inline-flex;align-items:center;gap:6px;padding:5px 11px 5px 7px;border-radius:999px;background:var(--panel);border:1px solid var(--line);font-weight:500;white-space:nowrap;font-variant-numeric:tabular-nums}
+.pill svg{width:22px;height:22px;flex:none}
+.snd{display:flex;gap:6px}
+.snd button{width:40px;height:40px;border-radius:50%;border:1px solid var(--line);background:var(--panel);display:grid;place-items:center}
+.snd button svg{width:20px;height:20px}
+.snd button[aria-pressed=false]{opacity:.45}
+.tabs{max-width:1240px;margin:6px auto 0;padding:0 16px;display:flex}
+.tabs div{display:flex;gap:4px;padding:4px;background:var(--panel2);border-radius:14px;width:100%;max-width:560px}
+.tabs button{flex:1;min-height:44px;border:0;border-radius:10px;background:transparent;font-weight:500;padding:0 6px}
+.tabs button[aria-selected=true]{background:var(--panel);box-shadow:0 1px 3px rgba(0,0,0,.14)}
+.game{max-width:1240px;margin:0 auto;padding:12px 16px 28px;display:grid;gap:14px}
+@media (min-width:900px){.game{grid-template-columns:minmax(0,1.55fr) minmax(330px,1fr);align-items:start}.stage{position:sticky;top:10px}}
+.game[hidden]{display:none}
+.stage{position:relative;border-radius:20px;overflow:hidden;border:1px solid var(--line);background:linear-gradient(#bfe6ee,#2bb3c8);aspect-ratio:4/3}
+.stage canvas{position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:none;-webkit-tap-highlight-color:transparent;user-select:none;-webkit-user-select:none}
+.stagemsg{position:absolute;inset:auto 16px 50% 16px;text-align:center;font-weight:500;color:#1f2a30}
+.rothint{z-index:2;position:absolute;left:10px;bottom:10px;max-width:min(300px,calc(100% - 180px));margin:0;padding:6px 10px;border-radius:12px;background:rgba(255,253,246,.92);color:#1f2a30;font-size:13px;line-height:1.3;pointer-events:none;transition:opacity .6s}
+.stage::after{content:"";position:absolute;inset:0;pointer-events:none;background:radial-gradient(ellipse at 50% 45%,transparent 58%,rgba(10,30,40,.22))}
+.camctl{position:absolute;right:10px;bottom:10px;display:flex;gap:6px;z-index:2}
+.camctl button{width:44px;height:44px;border-radius:50%;border:0;background:rgba(255,253,246,.92);color:#1f2a30;display:grid;place-items:center;box-shadow:0 2px 6px rgba(0,0,0,.18)}
+.camctl svg{width:22px;height:22px}
+.panel{display:grid;gap:12px;align-content:start}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:14px 16px;display:grid;gap:10px}
+.card h2{font-size:24px;font-weight:700}
+.card h3{font-size:18px;font-weight:500}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.btn{min-height:44px;padding:0 14px;border-radius:12px;border:1.5px solid var(--line);background:var(--panel);font-weight:500;display:inline-flex;align-items:center;gap:6px}
+.btn:disabled{opacity:.45;cursor:default}
+.btn.pri{background:var(--acc);border-color:var(--acc);color:#fff}
+.lvls{display:flex;gap:6px;flex-wrap:wrap}
+.lvls button{width:44px;height:44px;border-radius:12px;border:1.5px solid var(--line);background:var(--panel);font-weight:700;position:relative}
+.lvls button[aria-current=true]{border-color:var(--acc);box-shadow:inset 0 0 0 1.5px var(--acc)}
+.lvls button.done::after{content:"✓";position:absolute;right:-5px;top:-7px;width:18px;height:18px;border-radius:50%;background:var(--ok);color:#fff;font-size:12px;line-height:18px}
+.goal{display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;padding:8px 12px;border-radius:12px;background:var(--panel2);font-weight:500}
+.win{background:color-mix(in srgb,var(--ok) 16%,var(--panel));border-color:var(--ok)}
+.tray{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px}
+.tool{display:flex;align-items:center;gap:8px;min-height:52px;padding:6px 10px;border-radius:12px;border:1.5px solid var(--line);background:var(--panel);text-align:start;line-height:1.15}
+.tool[aria-pressed=true]{border-color:var(--acc);box-shadow:inset 0 0 0 1.5px var(--acc);background:color-mix(in srgb,var(--acc) 8%,var(--panel))}
+.tool:disabled{opacity:.42;cursor:default}
+.tool small{display:block;color:var(--ink2);font-size:13px}
+.ic{width:34px;height:34px;flex:none}
+.msg{min-height:1.5em;font-weight:500}
+.chips{display:flex;gap:6px;flex-wrap:wrap}
+.chip{display:inline-flex;align-items:center;gap:6px;padding:3px 10px;border-radius:999px;background:var(--panel2);font-size:14px;white-space:nowrap}
+.chip i{width:10px;height:10px;border-radius:50%;flex:none}
+.chip.off{opacity:.45;text-decoration:line-through}
+.selh{display:flex;gap:10px;align-items:center}
+.selh .ic{width:42px;height:42px}
+.styles{display:flex;gap:6px;flex-wrap:wrap}
+.styles button{min-height:40px;padding:0 10px 0 6px;border-radius:999px;border:1.5px solid var(--line);background:var(--panel);display:inline-flex;align-items:center;gap:6px;font-size:14px}
+.styles button[aria-pressed=true]{border-color:var(--acc)}
+.sw{width:24px;height:24px;border-radius:50%;border:1px solid rgba(0,0,0,.2);flex:none}
+.meter{height:10px;border-radius:99px;background:var(--panel2);overflow:hidden}
+.meter i{display:block;height:100%;background:var(--ok);border-radius:99px}
+.big{font-size:40px;font-weight:700;line-height:1;display:flex;align-items:center;gap:10px}
+.big svg{width:40px;height:40px}
+details.card summary{cursor:pointer;font-weight:500;min-height:28px}
+details.card ul{margin:6px 0 0;padding-inline-start:20px;display:grid;gap:6px}
+.mlist{display:grid;gap:6px}
+.mlist button{display:flex;justify-content:space-between;align-items:center;gap:10px;min-height:46px;padding:4px 12px;border-radius:12px;border:1.5px solid var(--line);background:var(--panel);text-align:start}
+.mlist button[aria-current=true]{border-color:var(--acc)}
+.mlist .ok{color:var(--ok);font-weight:700}
+.cb{display:grid;grid-template-columns:repeat(8,minmax(0,1fr));grid-template-rows:repeat(8,minmax(0,1fr));aspect-ratio:1;width:100%;max-width:540px;border-radius:12px;overflow:hidden;border:3px solid #7b5a37;justify-self:center}
+.cb button{border:0;padding:0;margin:0;min-height:0;overflow:hidden;position:relative;display:grid;place-items:center;font-size:clamp(28px,8.2vw,52px);line-height:1;font-family:"Apple Symbols","Segoe UI Symbol","Noto Sans Symbols 2","DejaVu Sans",serif}
+.cb .l{background:#f0dfbd}.cb .d{background:#b88b5b}
+.cb .pw{color:#1b1b1b;text-shadow:0 0 2px #fff,0 0 4px #fff}
+.cb .pb{color:#1b1b1b;text-shadow:0 1px 0 rgba(255,255,255,.25)}
+.cb .co{position:absolute;font:500 11px Rubik,sans-serif;color:rgba(40,25,10,.6);left:3px;top:2px}
+.cb .cf{left:auto;top:auto;right:3px;bottom:1px}
+.cb .sel{box-shadow:inset 0 0 0 4px var(--acc)}
+.cb .last{background:#e8c66a}
+.cb .tg::after{content:"";position:absolute;width:30%;height:30%;border-radius:50%;background:rgba(228,87,46,.6)}
+.cb .tg.cap::after{width:86%;height:86%;background:none;border:4px solid rgba(228,87,46,.7)}
+.codef input{min-height:48px;border-radius:12px;border:1.5px solid var(--line);background:var(--bg);padding:0 12px;font-size:17px;letter-spacing:.04em;flex:1 1 180px;text-transform:uppercase}
+.foot{max-width:1240px;margin:0 auto;padding:0 16px 28px;color:var(--ink2);font-size:14px;display:flex;gap:12px;flex-wrap:wrap;justify-content:space-between;align-items:center}
+.foot button{background:none;border:0;color:var(--ink2);text-decoration:underline;min-height:44px}
+@media (max-width:899px){.stage{position:sticky;top:0;z-index:3;margin:0 -16px;border-radius:0 0 18px 18px;border-width:0 0 1px;box-shadow:0 4px 12px rgba(0,0,0,.12);aspect-ratio:auto;height:min(92vw,54svh)}.trayc{order:-3}.selc{order:-2}.stylec{order:-1}}
+.tabs .sm{display:none}
+@media (max-width:440px){.tabs .lg{display:none}.tabs .sm{display:inline}}
+@media (max-width:600px){.card{padding:12px 14px}.tray{grid-template-columns:repeat(2,minmax(0,1fr))}.card h2{font-size:22px}}
+</style>
+</head>
+<body>
+<header class="top">
+  <h1>Город на доске</h1>
+  <div class="stats" id="stats" aria-live="polite"></div>
+  <div class="snd"><button type="button" id="bfx" aria-pressed="true" aria-label="Звуки"><svg viewBox="0 0 24 24"><path d="M4 9h4l5-4v14l-5-4H4z" fill="currentColor"/><path d="M16 9a4 4 0 0 1 0 6M18.5 6.5a7.5 7.5 0 0 1 0 11" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></button><button type="button" id="bmus" aria-pressed="true" aria-label="Музыка"><svg viewBox="0 0 24 24"><path d="M9 17V5l11-2v12" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/><circle cx="6.5" cy="17.5" r="2.8" fill="currentColor"/><circle cx="17.5" cy="15" r="2.8" fill="currentColor"/></svg></button></div>
+</header>
+<nav class="tabs" aria-label="Режимы"><div role="tablist" id="tabs">
+  <button role="tab" data-tab="puzzle">Головоломки</button>
+  <button role="tab" data-tab="free"><span class="lg">Свободный квартал</span><span class="sm">Квартал</span></button>
+  <button role="tab" data-tab="ideas">Идеи Симбы</button>
+</div></nav>
+<main class="game" id="main">
+  <div class="stage" id="stage">
+    <canvas id="cv" aria-label="Квартал 8 на 8 у моря в 3D. Нажми клетку, чтобы поставить здание. Проведи пальцем, чтобы повернуть."></canvas>
+    <p class="stagemsg" id="stagemsg">Загружаю 3D-город…</p>
+    <p class="rothint" id="rothint" hidden>Проведи пальцем, чтобы повернуть город. Двумя пальцами можно приблизить.</p>
+    <div class="camctl" id="camctl">
+      <button type="button" data-cam="l" aria-label="Повернуть влево"><svg viewBox="0 0 24 24"><path d="M9 7H4V2M4.6 7A8 8 0 1 1 4 12" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+      <button type="button" data-cam="0" aria-label="Вернуть вид"><svg viewBox="0 0 24 24"><path d="M4 11l8-7 8 7v9h-5v-6H9v6H4z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg></button>
+      <button type="button" data-cam="r" aria-label="Повернуть вправо"><svg viewBox="0 0 24 24"><path d="M15 7h5V2M19.4 7A8 8 0 1 0 20 12" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+    </div>
+  </div>
+  <div class="panel" id="panel"></div>
+</main>
+<main class="game" id="ideas" hidden></main>
+<footer class="foot"><span>Прототип 0.4 · прогресс хранится только в этом браузере, без регистрации · модели окружения: KayKit City Builder Bits + EXTRA (Kay Lousberg), лодки и жители: Kenney Watercraft, Mini Characters; звуки и музыка: Kenney — всё CC0</span><button id="wipe" type="button">Начать всё заново</button></footer>
+
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <defs>
+    <symbol id="wc" viewBox="0 0 20 20"><rect width="20" height="20" rx="4.5" fill="#1d6fd6"/><circle cx="10.5" cy="4.3" r="1.9" fill="#fff"/><path d="M10 7v5.2h3.6l2 3.8" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/><path d="M7.6 9.3a4.3 4.3 0 1 0 6 5.9" fill="none" stroke="#fff" stroke-width="1.8" stroke-linecap="round"/></symbol>
+    <symbol id="coin" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10" fill="#f2c230" stroke="#b8860b" stroke-width="1.5"/><circle cx="12" cy="12" r="6.3" fill="none" stroke="#b8860b" stroke-width="1.3"/><path d="M12 8.5v7" stroke="#b8860b" stroke-width="1.8" stroke-linecap="round"/></symbol>
+    <symbol id="paw" viewBox="0 0 24 24"><circle cx="12" cy="12" r="11" fill="#ffe2b3" stroke="#d98a2b" stroke-width="1.2"/><ellipse cx="12" cy="15" rx="4.6" ry="3.8" fill="#c96a1b"/><circle cx="6.8" cy="10.2" r="1.9" fill="#c96a1b"/><circle cx="9.9" cy="7.2" r="1.9" fill="#c96a1b"/><circle cx="14.1" cy="7.2" r="1.9" fill="#c96a1b"/><circle cx="17.2" cy="10.2" r="1.9" fill="#c96a1b"/></symbol>
+    <symbol id="star" viewBox="0 0 24 24"><circle cx="12" cy="12" r="11" fill="#1d6fd6"/><path d="M12 4.6l2.2 4.6 5 .6-3.7 3.4 1 4.9L12 15.6l-4.5 2.5 1-4.9-3.7-3.4 5-.6z" fill="#ffd34d"/></symbol>
+  </defs>
+</svg>
+
+<script src="https://cdn.jsdelivr.net/npm/three@0.147.0/build/three.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.147.0/examples/js/loaders/GLTFLoader.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.147.0/examples/js/utils/SkeletonUtils.js"></script>
+<script>
+/*@LOGIC@*/
+</script>
+<script>
+/*@ENGINE@*/
+</script>
+<script>
+{
+const BC = window.BC;
+const LEVELS = /*@LEVELS@*/[];
+const MATES = /*@MATES@*/[];
+const TXT = {
+  1: { desc: 'Кафе ходит как король: кормит соседей на всех восьми клетках вокруг. Поставь одно кафе так, чтобы поели все четыре дома.', sol: ['Kd4'] },
+  2: { desc: 'Скейт-площадка ходит как конь, буквой «Г», и перепрыгивает через всё на пути. Найди клетку, откуда конь достаёт до всех четырёх домов.', sol: ['Nd4'] },
+  3: { desc: 'Библиотека ходит как слон: по диагоналям, до первого занятого поля. Одна библиотека должна дотянуться до всех четырёх домов.', sol: ['Be5'] },
+  4: { desc: 'Скалодром ходит как ладья, по прямым. Деревья и дома загораживают путь, как фигуры на доске. Шесть домов и два здания.', sol: ['Rc7', 'Bd4'] },
+  5: { desc: 'На a8 живёт сосед на коляске: ему засчитываются только здания с пандусом, а пандус всего один. Дома у моря уже получают +1. Нужно по 2 очка у каждого дома.', sol: ['Kc4', 'Nb3', 'Bd5r'] }
+};
+const GL = { H: '♙', K: '♔', N: '♘', B: '♗', R: '♖', Q: '♕' };
+const PIECE = { K: 'король', N: 'конь', B: 'слон', R: 'ладья', Q: 'ферзь' };
+const NEED = { food: ['еда', '#ef8a2a'], sport: ['спорт', '#1e88e5'], know: ['знания', '#7c5bd6'], fest: ['праздник', '#d9a400'], sea: ['море', '#139cb0'] };
+const STYLES = {
+  med: { name: 'Средиземноморский', wall: '#fbfaf6', roof: '#d1663b', win: '#2f6fb3' },
+  stone: { name: 'Иерусалимский камень', wall: '#e9d6ad', top: '#d6bf8e', win: '#5b4631' },
+  bauhaus: { name: 'Баухаус', wall: '#f6f4ee', top: '#dedad0', win: '#34424f' },
+  brick: { name: 'Кирпич', wall: '#b9573f', roof: '#5a4a45', win: '#f3e2b8' },
+  wood: { name: 'Дерево', wall: '#b98650', roof: '#6b4024', win: '#f5e3b3' }
+};
+const PZSTYLE = ['med', 'stone', 'bauhaus', 'brick', 'wood', 'stone'];
+const FT = {
+  H: { name: 'Дом', cost: 5 }, Hw: { name: 'Дом', sub: 'житель на коляске', cost: 5 }, K: { name: 'Кафе', cost: 8 },
+  N: { name: 'Скейт-площадка', cost: 10 }, B: { name: 'Библиотека', cost: 12 }, R: { name: 'Скалодром', cost: 14 },
+  Q: { name: 'Стадион', ideas: 3 }, T: { name: 'Дерево', cost: 0 }, ramp: { name: 'Пандус', cost: 3 }
+};
+const CAP = 5, CHK = 'ABCDEFGHJK', KEY = 'gorod-na-doske-v1', VS = '︎';
+const TW = 64, TH = 32;
+
+const sqn = s => ({ x: s.charCodeAt(0) - 97, y: +s[1] - 1 });
+const cell = (x, y) => String.fromCharCode(97 + x) + (y + 1);
+const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const plural = (n, f) => { const a = n % 10, b = n % 100; return f[(a === 1 && b !== 11) ? 0 : (a >= 2 && a <= 4 && (b < 12 || b > 14)) ? 1 : 2]; };
+const today = () => { const d = new Date(); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); };
+const codeOk = c => { const m = /^SIMBA-(\d{4})-([A-Z])$/.exec(String(c).trim().toUpperCase()); if (!m) return false; const d = m[1].split('').map(Number); return CHK[(d[0] * 3 + d[1] * 5 + d[2] * 7 + d[3] * 9) % 10] === m[2]; };
+
+function sampleFree() {
+  return { coins: 26, day: 3, style: 'med', showAll: false, board: [
+    { k: 'H', x: 2, y: 7, style: 'med' }, { k: 'H', x: 4, y: 7, style: 'bauhaus' }, { k: 'K', x: 3, y: 6 },
+    { k: 'H', x: 2, y: 5, style: 'stone' }, { k: 'H', x: 4, y: 5, style: 'brick', wc: true }, { k: 'N', x: 3, y: 3 },
+    { k: 'H', x: 5, y: 2, style: 'wood' }, { k: 'T', x: 0, y: 0 }, { k: 'T', x: 7, y: 4 }, { k: 'T', x: 1, y: 3 }, { k: 'T', x: 6, y: 7 }
+  ] };
+}
+const fresh = () => ({ tab: 'puzzle', lvl: 0, solved: [], pz: {}, free: sampleFree(), ideas: { n: 0, code: '', done: [], day: today(), got: 0 }, mate: 0 });
+let S = fresh();
+const U = { tool: null, prev: null, sel: null, swap: false, msg: '', hint: null, msel: null, mwon: false, wipe: false };
+
+function save() { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) { } }
+function rollDay() { const t = today(); if (S.ideas.day !== t) { S.ideas.day = t; S.ideas.got = 0; } }
+
+/* ---------- модель ---------- */
+const L = () => LEVELS[S.lvl];
+const placed = () => (S.pz[L().id] = S.pz[L().id] || []);
+function objs() {
+  if (S.tab === 'puzzle') return L().fixed.map((o, i) => Object.assign({ k: o.k, wc: !!o.wc, fixed: true, style: PZSTYLE[i % PZSTYLE.length] }, sqn(o.at))).concat(placed());
+  return S.free.board;
+}
+const objAt = (x, y) => objs().find(o => o.x === x && o.y === y);
+const kindOf = t => t === 'Hw' ? 'H' : t;
+const goalMin = () => S.tab === 'puzzle' ? L().goal.min : 2;
+function trayLeft() { const c = {}; L().tray.forEach(k => c[k] = (c[k] || 0) + 1); placed().forEach(o => c[o.k]--); return c; }
+const rampsLeft = () => (L().ramps || 0) - placed().filter(o => o.ramp).length;
+function evalMap(list) { const m = new Map(); BC.evaluate(BC.boardFrom(list)).forEach(h => m.set(BC.key(h.x, h.y), h)); return m; }
+const income = () => BC.evaluate(BC.boardFrom(S.free.board)).reduce((s, h) => s + h.happy + 1, 0);
+function freeStar() { const wc = BC.evaluate(BC.boardFrom(S.free.board)).filter(h => h.wc); return wc.length > 0 && wc.every(h => h.happy >= 2); }
+const refund = o => o.k === 'Q' ? 0 : Math.floor(BC.KINDS[o.k].cost / 2) + (o.ramp ? 1 : 0);
+
+/* ---------- данные для 3D-сцены ---------- */
+function sceneData() {
+  const list = objs(), ev = evalMap(list);
+  let ghost = null;
+  if (U.tool && U.tool !== 'ramp' && U.prev && !objAt(U.prev.x, U.prev.y)) ghost = { k: kindOf(U.tool), x: U.prev.x, y: U.prev.y, wc: U.tool === 'Hw', style: S.free.style };
+  const listG = ghost ? list.concat([ghost]) : list, evG = ghost ? evalMap(listG) : ev, bmG = BC.boardFrom(listG);
+  const focus = ghost || (U.sel && objAt(U.sel.x, U.sel.y));
+  const cover = focus && BC.KINDS[focus.k].need ? { need: BC.KINDS[focus.k].need, cells: BC.cover(bmG, focus) } : null;
+  let all = null;
+  if (S.tab === 'free' && S.free.showAll) { all = new Map(); for (const b of list) { const n = BC.KINDS[b.k].need; if (!n) continue; for (const [x, y] of BC.cover(bmG, b)) { const k = BC.key(x, y); if (!all.has(k)) all.set(k, new Set()); all.get(k).add(n); } } }
+  const houses = []; for (const [k, hv] of evG) houses.push({ x: hv.x, y: hv.y, happy: hv.happy, delta: ghost ? hv.happy - ((ev.get(k) || { happy: 0 }).happy) : 0 });
+  const nH = houses.length;
+  return { list, ev, ghost, cover, all, sel: U.sel, hint: U.hint, need: goalMin(), houses, walkers: S.tab === 'free' ? Math.min(8, nH + 2) : 3, wc: Math.min(3, list.filter(o => o.k === 'H' && o.wc).length) };
+}
+
+/* ---------- иконки ---------- */
+function icon(k, wc) {
+  if (k === 'T') return `<svg class="ic" viewBox="0 0 34 34"><circle cx="17" cy="17" r="16" fill="#e3f0d2"/><rect x="15.5" y="18" width="3" height="9" fill="#7a5230"/><circle cx="17" cy="14" r="8" fill="#4f9a3c"/></svg>`;
+  if (k === 'ramp') return `<svg class="ic" viewBox="0 0 34 34"><use href="#wc" x="5" y="5" width="24" height="24"/></svg>`;
+  const col = k === 'H' ? '#8a8f98' : NEED[BC.KINDS[k].need][1];
+  return `<svg class="ic" viewBox="0 0 34 34"><circle cx="17" cy="17" r="15.5" fill="#fffdf6" stroke="${col}" stroke-width="2.4"/><text x="17" y="24.5" text-anchor="middle" font-size="21" style="font-family:'Apple Symbols','Segoe UI Symbol','DejaVu Sans',serif" fill="#1f2a30">${GL[k] + VS}</text>${wc ? '<use href="#wc" x="20" y="20" width="13" height="13"/>' : ''}</svg>`;
+}
+const chip = (n, off) => `<span class="chip${off ? ' off' : ''}"><i style="background:${NEED[n][1]}"></i>${NEED[n][0]}</span>`;
+
+/* ---------- панели ---------- */
+function selHTML() {
+  const o = U.sel && objAt(U.sel.x, U.sel.y); if (!o) return '';
+  const K = BC.KINDS[o.k], bm = BC.boardFrom(objs()), hv = evalMap(objs()).get(BC.key(o.x, o.y));
+  let sub = o.k === 'T' ? 'Загораживает путь слону, ладье и ферзю.' : o.k === 'H' ? 'Ходит как пешка: растёт до трёх этажей.' : `Ходит как ${PIECE[o.k]}, даёт соседям: ${NEED[K.need][0]}.`;
+  let h = `<div class="card selc"><div class="selh">${icon(o.k, o.wc)}<div><h3>${K.name} на ${cell(o.x, o.y)}</h3><p class="muted">${sub}</p></div></div>`;
+  if (hv) {
+    h += `<div class="chips">${['food', 'sport', 'know'].map(n => chip(n, !hv.needs.includes(n))).join('')}${chip('fest', !hv.fest)}${chip('sea', !hv.sea)}</div>`;
+    h += `<p>Счастье: <b>${hv.happy}</b> · этажей: <b>${hv.level}</b>${hv.happy < goalMin() ? ` · нужно ${goalMin()}` : ''}</p>`;
+    if (o.wc) h += `<p class="muted">Жителю на коляске засчитываются только здания с пандусом.</p>`;
+  } else if (K.need) {
+    const n = BC.cover(bm, o).filter(([x, y]) => { const t = bm.get(BC.key(x, y)); return t && t.k === 'H'; }).length;
+    h += `<p>Радует домов: <b>${n}</b>${o.ramp ? ' · с пандусом' : ''}</p>`;
+  }
+  const acts = [];
+  if (S.tab === 'puzzle' && !o.fixed) {
+    acts.push(`<button class="btn" data-act="remove">Убрать в лоток</button>`);
+    if (L().ramps && K.need) acts.push(`<button class="btn" data-act="ramp">${o.ramp ? 'Снять пандус' : 'Поставить пандус'}</button>`);
+    h += `<p class="muted">Нажми пустую клетку, чтобы переставить.</p>`;
+  }
+  if (S.tab === 'free') {
+    acts.push(`<button class="btn" data-act="remove">Снести · вернётся ${refund(o)}</button>`);
+    if (K.need) acts.push(`<button class="btn" data-act="ramp">${o.ramp ? 'Снять пандус' : 'Пандус · 3 монеты'}</button>`);
+    if (o.k !== 'T') acts.push(`<button class="btn" data-act="swap" ${S.ideas.n < 1 ? 'disabled' : ''}>Рокировка · 1 идея</button>`);
+  }
+  if (acts.length) h += `<div class="row">${acts.join('')}</div>`;
+  return h + '</div>';
+}
+
+const RULES = `<details class="card"><summary>Как играть</summary><ul>
+<li>Каждое здание радует соседние дома так, как ходит его фигура. Слон, ладья и ферзь бьют до первого занятого поля.</li>
+<li>Счастье дома: разные нужды (еда, спорт, знания) + праздник + море. 2 очка дают второй этаж, 3 и больше дают третий.</li>
+<li>Дом на 8-й горизонтали видит море: +1, как превращение пешки.</li>
+<li>Жителю на коляске засчитываются только здания с пандусом.</li>
+<li>Выбери здание и нажми клетку: подсветятся поля, которые оно радует. Нажми ту же клетку ещё раз, и здание встанет.</li></ul></details>`;
+
+function puzzlePanel() {
+  const l = L(), t = TXT[l.id], list = objs(), ev = BC.evaluate(BC.boardFrom(list)), happy = ev.filter(h => h.happy >= l.goal.min).length, won = BC.goalMet(l, BC.boardFrom(list));
+  const left = trayLeft();
+  let h = `<div class="card${won ? ' win' : ''}"><div class="lvls">${LEVELS.map((v, i) => `<button data-act="lvl" data-i="${i}" aria-current="${i === S.lvl}" class="${S.solved.includes(v.id) ? 'done' : ''}" aria-label="Головоломка ${i + 1}">${i + 1}</button>`).join('')}</div>`;
+  h += `<h2>${l.title}</h2><p>${t.desc}</p><div class="goal"><span>Цель: у каждого дома ${l.goal.min} ${plural(l.goal.min, ['очко', 'очка', 'очков'])}</span><span>довольны ${happy} из ${ev.length}</span></div>`;
+  if (won) h += `<p class="msg">Решено! Все жители довольны.</p><div class="row">${S.lvl < LEVELS.length - 1 ? '<button class="btn pri" data-act="next">Следующая головоломка</button>' : '<button class="btn pri" data-act="tab" data-t="free">Все пять решены. В свободный квартал</button>'}</div>`;
+  h += '</div>';
+  const tools = Object.keys(left).filter(k => left[k] > 0 || l.tray.includes(k)).map(k => `<button class="tool" data-act="tool" data-t="${k}" aria-pressed="${U.tool === k}" ${left[k] ? '' : 'disabled'}>${icon(k)}<span>${BC.KINDS[k].name}<small>${PIECE[k]} · осталось ${left[k]}</small></span></button>`);
+  if (l.ramps) tools.push(`<button class="tool" data-act="tool" data-t="ramp" aria-pressed="${U.tool === 'ramp'}">${icon('ramp')}<span>Пандус<small>осталось ${rampsLeft()} · нажми на здание</small></span></button>`);
+  h += `<div class="card trayc"><h3>Поставь здания</h3><div class="tray">${tools.join('')}</div><p class="msg" aria-live="polite">${esc(U.msg)}</p><div class="row"><button class="btn" data-act="reset">Сначала</button><button class="btn" data-act="hint">Подсказка</button></div></div>`;
+  return h + selHTML() + RULES;
+}
+
+function freePanel() {
+  const f = S.free, ev = BC.evaluate(BC.boardFrom(f.board)), wc = ev.filter(h => h.wc), star = freeStar();
+  let h = `<div class="card"><h2>Свободный квартал</h2><p class="muted">День ${f.day}. Дома платят монеты за счастье, когда начинается новый день. Таймеров нет.</p>`;
+  h += `<div class="chips"><span class="chip">домов: ${ev.length}</span><span class="chip">довольны: ${ev.filter(x => x.happy >= 2).length}</span><span class="chip">третий этаж: ${ev.filter(x => x.level === 3).length}</span></div>`;
+  h += `<p>${star ? 'Звезда доступности получена: все жители на коляске довольны.' : wc.length ? `Звезда доступности: довольны ${wc.filter(x => x.happy >= 2).length} из ${wc.length} жителей на коляске.` : 'Поставь дом для жителя на коляске и сделай его счастливым, чтобы получить звезду доступности.'}</p>`;
+  h += `<div class="row"><button class="btn pri" data-act="day">Следующий день · +${income()} ${plural(income(), ['монета', 'монеты', 'монет'])}</button></div></div>`;
+  const tools = Object.keys(FT).map(t => { const v = FT[t], k = kindOf(t); const cant = v.ideas ? S.ideas.n < v.ideas : f.coins < v.cost; const price = v.ideas ? `${v.ideas} идеи Симбы` : v.cost ? `${v.cost} ${plural(v.cost, ['монета', 'монеты', 'монет'])}` : 'бесплатно'; return `<button class="tool" data-act="tool" data-t="${t}" aria-pressed="${U.tool === t}" ${cant ? 'disabled' : ''}>${icon(k === 'ramp' ? 'ramp' : k, t === 'Hw')}<span>${v.name}<small>${v.sub ? v.sub + ' · ' : ''}${price}</small></span></button>`; });
+  h += `<div class="card trayc"><h3>Строить</h3><div class="tray">${tools.join('')}</div><p class="msg" aria-live="polite">${esc(U.msg)}</p></div><div class="card stylec">`;
+  h += `<p class="muted">Стиль домов (и выбранного дома):</p><div class="styles">${Object.entries(STYLES).map(([id, v]) => `<button data-act="style" data-s="${id}" aria-pressed="${f.style === id}"><span class="sw" style="background:linear-gradient(135deg,${v.wall} 55%,${v.roof || v.top} 55%)"></span>${v.name}</button>`).join('')}</div>`;
+  h += `<div class="row"><button class="btn" data-act="all" aria-pressed="${f.showAll}">${f.showAll ? 'Скрыть ходы всех зданий' : 'Показать ходы всех зданий'}</button></div></div>`;
+  return h + selHTML() + RULES + `<p class="muted">Квартал на старте поставлен для примера: его можно снести и строить своё.</p>`;
+}
+
+function ideasHTML() {
+  rollDay(); const I = S.ideas;
+  let left;
+  if (!I.code) {
+    left = `<div class="card"><h2>Идеи Симбы</h2><p>Идеи дают за решённые шахматные задачи. Они открывают стадион-ферзя и рокировку в свободном квартале. Это бонус для учеников школы и подписчиков Симбы: введи код от тренера, имя не нужно.</p>
+    <form id="codef" class="codef" autocomplete="off"><label for="code">Код ученика</label><div class="row"><input id="code" name="code" autocapitalize="characters" autocorrect="off" spellcheck="false" placeholder="SIMBA-0000-X"><button class="btn pri" type="submit">Открыть</button></div></form><p class="msg" aria-live="polite">${esc(U.msg)}</p></div>`;
+  } else {
+    const M = MATES[S.mate], pos = fen(M.fen), done = I.done.includes(M.id);
+    let last = [];
+    if (U.mwon) { const m = M.mates[0]; if (U.mwon !== true) last = [U.mwon.slice(0, 2), U.mwon.slice(2, 4)]; const mv = U.mwon === true ? m : U.mwon; const p = pos[mv.slice(0, 2)]; delete pos[mv.slice(0, 2)]; pos[mv.slice(2, 4)] = (p === 'P' && mv[3] === '8') ? 'Q' : p; last = [mv.slice(0, 2), mv.slice(2, 4)]; }
+    const tg = U.msel ? M.legal.filter(m => m.startsWith(U.msel)).map(m => m.slice(2, 4)) : [];
+    let sq = '';
+    for (let r = 7; r >= 0; r--) for (let f = 0; f < 8; f++) {
+      const id = cell(f, r), p = pos[id], cls = [(f + r) % 2 ? 'l' : 'd'];
+      if (U.msel === id) cls.push('sel'); if (tg.includes(id)) cls.push('tg', p ? 'cap' : ''); if (last.includes(id)) cls.push('last');
+      const w = p && p === p.toUpperCase(), g = p ? `<span class="${w ? 'pw' : 'pb'}">${(w ? '♔♕♖♗♘♙' : '♚♛♜♝♞♟')['KQRBNP'.indexOf(p.toUpperCase())] + VS}</span>` : '';
+      const co = (f === 0 ? `<span class="co">${r + 1}</span>` : '') + (r === 0 ? `<span class="co cf">${String.fromCharCode(97 + f)}</span>` : '');
+      sq += `<button data-act="sq" data-q="${id}" class="${cls.join(' ')}" aria-label="${id}${p ? ' ' + p : ''}">${g}${co}</button>`;
+    }
+    left = `<div class="card"><div class="row" style="justify-content:space-between"><h2>${M.title}</h2><span class="chip">+${M.ideas} ${plural(M.ideas, ['идея', 'идеи', 'идей'])}${done ? ' · решено' : ''}</span></div>
+    <p class="muted">Ход белых. Поставь мат в один ход: нажми свою фигуру, потом клетку.</p><div class="cb">${sq}</div><p class="msg" aria-live="polite">${esc(U.msg)}</p>
+    <div class="row"><button class="btn" data-act="mgo" data-i="${(S.mate + MATES.length - 1) % MATES.length}">Предыдущая</button><button class="btn" data-act="mreset">Заново</button><button class="btn pri" data-act="mgo" data-i="${(S.mate + 1) % MATES.length}">Следующая</button></div></div>`;
+  }
+  let right = `<div class="card"><div class="big"><svg><use href="#paw"/></svg>${I.n}</div><p>${plural(I.n, ['идея', 'идеи', 'идей'])} Симбы. Сегодня получено ${I.got} из ${CAP}.</p><div class="meter"><i style="width:${I.got / CAP * 100}%"></i></div>`;
+  if (I.code) right += `<div class="row"><span class="muted">Код ученика принят</span><button class="btn" data-act="logout">Сменить код</button></div>`;
+  right += '</div>';
+  if (I.code) right += `<div class="card"><h3>Задачи «мат в 1»</h3><div class="mlist">${MATES.map((m, i) => `<button data-act="mgo" data-i="${i}" aria-current="${i === S.mate}"><span>${i + 1}. ${m.title}</span><span class="${I.done.includes(m.id) ? 'ok' : 'muted'}">${I.done.includes(m.id) ? '✓' : '+' + m.ideas}</span></button>`).join('')}</div></div>`;
+  right += `<div class="card"><h3>На что тратить</h3><p>Стадион-ферзь: 3 идеи. Радует праздником по всем линиям ферзя.</p><p>Рокировка: 1 идея. Меняет два здания местами.</p><p class="muted">Чем сложнее задача, тем больше идей. В день можно получить ${CAP}. QR-штамп тренера за занятие появится в следующей версии.</p></div>`;
+  return left + `<div class="panel">${right}</div>`;
+}
+function fen(f) { const pos = {}; f.split(' ')[0].split('/').forEach((row, i) => { let x = 0; for (const c of row) { if (/\d/.test(c)) x += +c; else { pos[cell(x, 7 - i)] = c; x++; } } }); return pos; }
+
+/* ---------- действия ---------- */
+function say(m) { U.msg = m; render(); }
+function afterChange() {
+  if (S.tab === 'puzzle') { const l = L(); if (BC.goalMet(l, BC.boardFrom(objs())) && !S.solved.includes(l.id)) { S.solved.push(l.id); U.tool = null; U.msg = ''; sfx('win'); setTimeout(() => G && G.cheer(), 450); } }
+  save(); render();
+}
+function placeAt(x, y) {
+  const t = U.tool, k = kindOf(t);
+  if (S.tab === 'puzzle') { if (!(trayLeft()[k] > 0)) return say('Таких зданий больше нет.'); placed().push({ k, x, y }); if (!(trayLeft()[k] > 0)) U.tool = null; }
+  else {
+    const f = S.free, v = FT[t];
+    if (v.ideas) { if (S.ideas.n < v.ideas) return say('Стадиону нужны 3 идеи Симбы. Их дают за шахматные задачи.'); S.ideas.n -= v.ideas; }
+    else { if (f.coins < v.cost) return say(`Не хватает монет: нужно ${v.cost}, есть ${f.coins}.`); f.coins -= v.cost; }
+    const o = { k, x, y }; if (k === 'H') { o.style = f.style; if (t === 'Hw') o.wc = true; } f.board.push(o);
+  }
+  U.prev = null; U.sel = { x, y }; U.msg = ''; sfx('place'); afterChange();
+}
+function toggleRamp(o) {
+  if (!BC.KINDS[o.k].need) return say('Пандус ставят на кафе, площадку, библиотеку, скалодром или стадион.');
+  if (S.tab === 'puzzle') {
+    if (o.fixed) return; if (!o.ramp && rampsLeft() < 1) return say('Пандусов больше нет: сними его с другого здания.');
+    o.ramp = !o.ramp;
+  } else {
+    if (o.ramp) { o.ramp = false; S.free.coins += 1; } else { if (S.free.coins < 3) return say('Пандус стоит 3 монеты.'); S.free.coins -= 3; o.ramp = true; }
+  }
+  U.sel = { x: o.x, y: o.y }; U.msg = o.ramp ? 'Пандус готов: теперь здание радует и жителей на коляске.' : ''; afterChange();
+}
+function onTile(x, y) {
+  U.hint = null; const o = objAt(x, y);
+  if (U.swap) {
+    const a = U.sel && objAt(U.sel.x, U.sel.y); U.swap = false;
+    if (o && a && o !== a && S.ideas.n >= 1) { const ax = a.x, ay = a.y; a.x = o.x; a.y = o.y; o.x = ax; o.y = ay; S.ideas.n -= 1; U.sel = { x: a.x, y: a.y }; U.msg = 'Рокировка! Здания поменялись местами.'; return afterChange(); }
+    return say('Рокировка отменена.');
+  }
+  if (U.tool === 'ramp') return o ? toggleRamp(o) : say('Нажми на здание, чтобы поставить на него пандус.');
+  if (U.tool) {
+    if (!o) { if (U.prev && U.prev.x === x && U.prev.y === y) return placeAt(x, y); U.prev = { x, y }; U.sel = null; return say(`Нажми ${cell(x, y)} ещё раз, чтобы поставить.`); }
+    U.prev = null; U.sel = { x, y }; return say('');
+  }
+  if (o) { U.sel = (U.sel && U.sel.x === x && U.sel.y === y) ? null : { x, y }; return say(''); }
+  if (S.tab === 'puzzle' && U.sel) { const s = objAt(U.sel.x, U.sel.y); if (s && !s.fixed) { s.x = x; s.y = y; U.sel = { x, y }; U.msg = ''; return afterChange(); } }
+  U.sel = null; say('');
+}
+function onSquare(q) {
+  const M = MATES[S.mate], pos = fen(M.fen); if (U.mwon) return;
+  const p = pos[q];
+  if (p && p === p.toUpperCase()) { U.msel = M.legal.some(m => m.startsWith(q)) ? q : null; return say(U.msel ? '' : 'Этой фигуре некуда ходить.'); }
+  if (!U.msel) return say('Сначала нажми белую фигуру.');
+  const mv = U.msel + q; U.msel = null;
+  if (!M.legal.includes(mv)) { sfx('error'); return say('Так эта фигура не ходит.'); }
+  if (!M.mates.some(m => m.startsWith(mv))) { sfx('error'); return say('Такой ход есть, но это ещё не мат. Попробуй другой.'); }
+  U.mwon = mv; sfx('mate'); rollDay(); const I = S.ideas;
+  if (I.done.includes(M.id)) U.msg = 'Мат! Идеи за эту задачу ты уже получил.';
+  else { const gain = Math.min(M.ideas, CAP - I.got); if (gain > 0) { I.n += gain; I.got += gain; I.done.push(M.id); U.msg = `Мат! +${gain} ${plural(gain, ['идея', 'идеи', 'идей'])} Симбы.`; } else U.msg = `Мат! Но сегодня уже получено ${CAP} идей. Реши её завтра, и идеи засчитаются.`; }
+  save(); render();
+}
+
+/* ---------- отрисовка ---------- */
+const main = document.getElementById('main'), ideasEl = document.getElementById('ideas'), panelEl = document.getElementById('panel');
+let G = null;
+const SND = {}, sndOn = () => S.snd || (S.snd = { fx: true, mus: true });
+['place', 'click', 'error', 'coin', 'win', 'mate'].forEach(n => { try { SND[n] = new Audio('audio/' + n + '.mp3'); SND[n].preload = 'auto'; SND[n].volume = n === 'win' || n === 'mate' ? 0.7 : 0.55; } catch (e) { } });
+let music = null; try { music = new Audio('audio/music.mp3'); music.loop = true; music.volume = 0.28; } catch (e) { }
+function sfx(n) { if (!sndOn().fx || !SND[n]) return; try { const a = SND[n].cloneNode(); a.volume = SND[n].volume; a.play().catch(() => { }); } catch (e) { } }
+function syncMusic() { if (!music) return; if (sndOn().mus && audioUnlocked) music.play().catch(() => { }); else music.pause(); }
+let audioUnlocked = false;
+document.addEventListener('pointerdown', () => { if (!audioUnlocked) { audioUnlocked = true; syncMusic(); } }, { capture: true });
+document.getElementById('bfx').addEventListener('click', () => { sndOn().fx = !sndOn().fx; save(); paintSnd(); sfx('click'); });
+document.getElementById('bmus').addEventListener('click', () => { sndOn().mus = !sndOn().mus; save(); paintSnd(); syncMusic(); });
+function paintSnd() { document.getElementById('bfx').setAttribute('aria-pressed', sndOn().fx); document.getElementById('bmus').setAttribute('aria-pressed', sndOn().mus); }
+try { G = window.makeCity3D && window.makeCity3D({ stage: document.getElementById('stage'), canvas: document.getElementById('cv'), KINDS: BC.KINDS, GL, onPick: (x, y) => onTile(x, y), onRotate: () => { if (!S.rot) { S.rot = true; save(); document.getElementById('rothint').hidden = true; } } }); } catch (e) { console.error(e); G = null; }
+document.getElementById('stagemsg').textContent = G ? '' : 'Не получилось включить 3D. Проверь интернет и обнови страницу.';
+document.getElementById('stagemsg').hidden = !!G;
+setTimeout(() => { if (!S.rot) { S.rot = true; save(); document.getElementById('rothint').hidden = true; } }, 9000);
+const darkQ = window.matchMedia ? matchMedia('(prefers-color-scheme: dark)') : null;
+const isDark = () => { const t = document.documentElement.getAttribute('data-theme'); return t ? t === 'dark' : !!(darkQ && darkQ.matches); };
+if (G) fetch('assets.json').then(r => r.ok ? r.json() : null).then(d => { if (d) G.assets(d); }).catch(() => {});
+if (G) fetch('people.json').then(r => r.ok ? r.json() : null).then(d => { if (d) G.people(d); }).catch(() => {});
+if (G) { G.setTheme(isDark()); new MutationObserver(() => G.setTheme(isDark())).observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] }); darkQ && darkQ.addEventListener && darkQ.addEventListener('change', () => G.setTheme(isDark())); }
+window.cityDebug = { tap: (x, y) => onTile(x, y), screenOf: (x, y) => G && G.screenOf(x, y), view: (yw, z) => G && G.view(yw, z), stats: () => G && G.stats() };
+document.getElementById('camctl').addEventListener('click', e => { const b = e.target.closest('button'); if (!b || !G) return; if (b.dataset.cam === 'l') G.rotate(-1); else if (b.dataset.cam === 'r') G.rotate(1); else G.reset(); });
+function render() {
+  document.querySelectorAll('#tabs button').forEach(b => b.setAttribute('aria-selected', b.dataset.tab === S.tab));
+  document.getElementById('stats').innerHTML = `<span class="pill" title="Монеты"><svg><use href="#coin"/></svg>${S.free.coins}</span><span class="pill" title="Идеи Симбы"><svg><use href="#paw"/></svg>${S.ideas.n}</span>${freeStar() ? '<span class="pill" title="Звезда доступности"><svg><use href="#star"/></svg>доступность</span>' : ''}`;
+  const isI = S.tab === 'ideas'; main.hidden = isI; ideasEl.hidden = !isI;
+  if (isI) ideasEl.innerHTML = ideasHTML();
+  else { panelEl.innerHTML = S.tab === 'puzzle' ? puzzlePanel() : freePanel(); if (G) G.sync(sceneData()); }
+  document.getElementById('rothint').hidden = !!S.rot || !G;
+  document.getElementById('wipe').textContent = U.wipe ? 'Точно стереть весь прогресс? Нажми ещё раз' : 'Начать всё заново';
+}
+function clearUI() { Object.assign(U, { tool: null, prev: null, sel: null, swap: false, msg: '', hint: null, msel: null, mwon: false }); }
+
+document.getElementById('tabs').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; S.tab = b.dataset.tab; clearUI(); save(); render(); });
+document.getElementById('wipe').addEventListener('click', () => { if (!U.wipe) { U.wipe = true; return render(); } U.wipe = false; S = fresh(); clearUI(); save(); render(); });
+document.addEventListener('submit', e => {
+  e.preventDefault(); const v = document.getElementById('code').value;
+  if (codeOk(v)) { S.ideas.code = v.trim().toUpperCase(); U.msg = 'Код принят. Выбирай задачу.'; save(); } else U.msg = 'Код не подходит. Проверь буквы и цифры или спроси тренера.';
+  render();
+});
+document.addEventListener('click', e => {
+  const t = e.target.closest('[data-act]'); if (!t || !(main.contains(t) || ideasEl.contains(t))) return;
+  const a = t.dataset.act, sel = U.sel && objAt(U.sel.x, U.sel.y);
+  if (a === 'tool') { sfx('click'); U.tool = U.tool === t.dataset.t ? null : t.dataset.t; U.prev = null; U.swap = false; U.hint = null; return say(U.tool ? (U.tool === 'ramp' ? 'Нажми на здание, чтобы поставить пандус.' : 'Нажми пустую клетку: увидишь, кого здание порадует.') : ''); }
+  if (a === 'lvl') { S.lvl = +t.dataset.i; clearUI(); save(); return render(); }
+  if (a === 'next') { S.lvl = Math.min(S.lvl + 1, LEVELS.length - 1); clearUI(); save(); return render(); }
+  if (a === 'tab') { S.tab = t.dataset.t; clearUI(); save(); return render(); }
+  if (a === 'reset') { S.pz[L().id] = []; clearUI(); save(); return render(); }
+  if (a === 'hint') {
+    const sol = TXT[L().id].sol.map(s => ({ k: s[0], ...sqn(s.slice(1, 3)), ramp: s[3] === 'r' }));
+    const miss = sol.find(s => !placed().some(p => p.k === s.k && p.x === s.x && p.y === s.y)) || sol.find(s => s.ramp && !placed().some(p => p.ramp && p.x === s.x && p.y === s.y));
+    if (!miss) return say('Всё стоит правильно.');
+    U.hint = { x: miss.x, y: miss.y }; return say(`Попробуй поставить: ${BC.KINDS[miss.k].name.toLowerCase()} на ${cell(miss.x, miss.y)}${miss.ramp ? ', с пандусом' : ''}.`);
+  }
+  if (a === 'remove' && sel && !sel.fixed) {
+    if (S.tab === 'puzzle') S.pz[L().id] = placed().filter(p => p !== sel); else { S.free.coins += refund(sel); S.free.board = S.free.board.filter(p => p !== sel); }
+    U.sel = null; U.msg = ''; return afterChange();
+  }
+  if (a === 'ramp' && sel) return toggleRamp(sel);
+  if (a === 'swap' && sel) { U.swap = true; U.tool = null; return say('Рокировка: нажми второе здание.'); }
+  if (a === 'style') { S.free.style = t.dataset.s; if (sel && sel.k === 'H') sel.style = t.dataset.s; save(); return render(); }
+  if (a === 'all') { S.free.showAll = !S.free.showAll; save(); return render(); }
+  if (a === 'day') { sfx('coin'); const n = income(); S.free.coins += n; S.free.day += 1; U.msg = `Наступил день ${S.free.day}. Жители заплатили ${n} ${plural(n, ['монету', 'монеты', 'монет'])}.`; return afterChange(); }
+  if (a === 'sq') return onSquare(t.dataset.q);
+  if (a === 'mgo') { S.mate = +t.dataset.i; U.msel = null; U.mwon = false; U.msg = ''; save(); return render(); }
+  if (a === 'mreset') { U.msel = null; U.mwon = false; return say(''); }
+  if (a === 'logout') { S.ideas.code = ''; U.msg = ''; save(); return render(); }
+});
+
+function start(data) {
+  let saved = null; try { saved = JSON.parse(localStorage.getItem(KEY) || 'null'); } catch (e) { }
+  const src = data && data.free ? data : saved;
+  if (src && typeof src === 'object') { const f = fresh(); S = Object.assign(f, src); S.free = Object.assign(f.free, src.free); S.ideas = Object.assign(fresh().ideas, src.ideas); S.pz = src.pz || {}; S.solved = src.solved || []; if (!LEVELS[S.lvl]) S.lvl = 0; if (!MATES[S.mate]) S.mate = 0; }
+  paintSnd(); render();
+}
+window.claude?.hot?.snapshot?.(() => S);
+if (window.claude?.hot?.ready) window.claude.hot.ready(start); else start(window.claude?.hot?.data ?? {});
+}
+</script>
+</body>
+</html>

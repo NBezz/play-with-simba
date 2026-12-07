@@ -1,0 +1,17 @@
+const fs = require('fs'), path = require('path');
+const src = p => fs.readFileSync(path.join(__dirname, '../src', p), 'utf8');
+let html = src('page.html');
+const logic = src('logic.js');
+const levels = JSON.parse(src('levels.json'));
+const mates = JSON.parse(src('mates.json')).map(({ id, title, fen, ideas, mates, legal }) => ({ id, title, fen, ideas, mates, legal }));
+const rep = (h, tag, val) => { if (!h.includes(tag)) throw new Error('нет метки ' + tag); return h.split(tag).join(val); };
+html = rep(html, '/*@LOGIC@*/', logic);
+html = rep(html, '/*@ENGINE@*/', src('engine3d.js'));
+html = rep(html, '/*@LEVELS@*/[]', JSON.stringify(levels));
+html = rep(html, '/*@MATES@*/[]', JSON.stringify(mates));
+fs.mkdirSync(path.join(__dirname, '../out'), { recursive: true });
+fs.writeFileSync(path.join(__dirname, '../out/gorod-na-doske.html'), html);
+for (const f of ['assets.json', 'people.json']) fs.copyFileSync(path.join(__dirname, '../assets', f), path.join(__dirname, '../out', f));
+fs.mkdirSync(path.join(__dirname, '../out/audio'), { recursive: true });
+for (const f of fs.readdirSync(path.join(__dirname, '../assets/audio')).filter((f) => f.endsWith('.mp3'))) fs.copyFileSync(path.join(__dirname, '../assets/audio', f), path.join(__dirname, '../out/audio', f));
+console.log('собрано', (html.length / 1024).toFixed(1), 'КБ');
