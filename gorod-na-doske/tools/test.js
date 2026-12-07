@@ -97,23 +97,27 @@ const sq = s => ({ x: s.charCodeAt(0) - 97, y: +s[1] - 1 });
   await page.reload(); await page.waitForTimeout(1200);
   console.log('после перезагрузки вкладка:', await page.locator('#tabs [aria-selected=true]').innerText(), '| монеты', await page.locator('.pill').first().innerText());
 
+  // горизонтальная прокрутка на телефоне; затем закрываем телефон, чтобы программный WebGL в CI не делил процессор на три вкладки
+  const sw = await page.evaluate(() => document.documentElement.scrollWidth);
+  console.log('ширина документа на телефоне:', sw, '(экран 393)');
+  await ctx.close();
+  const GO = { waitUntil: 'domcontentloaded', timeout: 90000 };
+
   // ширина ноутбука и тёмная тема
   const d = await browser.newContext({ viewport: { width: 1280, height: 860 }, colorScheme: 'dark' });
   const p2 = await d.newPage(); await p2.route(/fonts\./, r => r.abort()); await route3(p2);
   p2.on('pageerror', e => errors.push('desk pageerror: ' + e.message));
-  await p2.goto(URL); await p2.locator('#tabs button[data-tab="free"]').click(); await p2.waitForTimeout(1500);
+  await p2.goto(URL, GO); await p2.locator('#tabs button[data-tab="free"]').click(); await p2.waitForTimeout(1500);
   await p2.screenshot({ path: OUT + '/8-desk-dark-free.png' });
+  await d.close();
   const l2 = await browser.newContext({ viewport: { width: 1280, height: 860 } });
-  const p3 = await l2.newPage(); await p3.route(/fonts\./, r => r.abort()); await route3(p3); await p3.goto(URL);
+  const p3 = await l2.newPage(); await p3.route(/fonts\./, r => r.abort()); await route3(p3); await p3.goto(URL, GO);
   p3.on('pageerror', e => errors.push('desk3 pageerror: ' + e.message));
   await p3.locator('#tabs button[data-tab="free"]').click(); await p3.waitForTimeout(1500);
   await p3.screenshot({ path: OUT + '/9-desk-free.png' });
   await p3.locator('#camctl [data-cam="r"]').click(); await p3.waitForTimeout(1200);
   await p3.screenshot({ path: OUT + '/9b-desk-free-rotated.png' });
   console.log('webgl:', await p3.evaluate(() => { const c = document.createElement('canvas'); const g = c.getContext('webgl2') || c.getContext('webgl'); return g ? g.getParameter(g.RENDERER) : 'нет'; }));
-  // горизонтальная прокрутка на телефоне
-  const sw = await page.evaluate(() => document.documentElement.scrollWidth);
-  console.log('ширина документа на телефоне:', sw, '(экран 393)');
   const real = errors.filter((e) => !/ERR_FAILED|Failed to load resource|GPU stall|fonts\./.test(e));
   console.log(real.length ? 'ОШИБКИ:\n' + real.join('\n') : 'ошибок в консоли нет'); real.forEach((e) => check(false, e));
   check(sw <= 393, 'ширина документа ' + sw);
