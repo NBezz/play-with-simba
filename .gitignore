@@ -17,3 +17,7 @@ __pycache__/
 /he-play-with-simba.html
 /fr-play-with-simba.html
 store-shots/
+scripts/city-render/node_modules/
+scripts/city-render/out/
+scripts/city-render/tex/
+scripts/city-render/package*.json

@@ -1,0 +1,61 @@
+<!doctype html>
+<!-- Renders the city's 3D models to pictures with three.js; driven by shoot.py (see README.md). --><html><head><meta charset="utf-8">
+<style>html,body{margin:0;background:transparent}canvas{display:block}</style>
+<script type="importmap">{"imports":{"three":"./node_modules/three/build/three.module.js","three/addons/":"./node_modules/three/examples/jsm/"}}</script>
+</head><body>
+<script type="module">
+import * as THREE from 'three';
+import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
+const S = 1024;
+const renderer = new THREE.WebGLRenderer({antialias: true, alpha: true, preserveDrawingBuffer: true});
+renderer.setPixelRatio(1); renderer.setSize(S, S); renderer.setClearColor(0x000000, 0);
+renderer.outputColorSpace = THREE.SRGBColorSpace;
+renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+document.body.appendChild(renderer.domElement);
+const loader = new GLTFLoader();
+const cache = {}, ems = {};
+const emTex = n => { if (!ems[n]) { const t = new THREE.TextureLoader().load('./tex/' + n + '.png'); t.flipY = false; t.colorSpace = THREE.SRGBColorSpace; ems[n] = t; } return ems[n]; };
+async function load(name) { if (!cache[name]) cache[name] = await loader.loadAsync('../../art/kaykit/' + name + '.gltf'); return cache[name].scene.clone(true); }
+window.renderModel = async (names, o = {}) => {
+  const az = (o.az ?? 30) * Math.PI / 180, el = (o.el ?? 30) * Math.PI / 180;
+  const scene = new THREE.Scene();
+  const group = new THREE.Group(); scene.add(group);
+  for (const n of [].concat(names)) {
+    const [name, x = 0, z = 0, rot = 0, sc = 1, flip = 1] = Array.isArray(n) ? n : [n];
+    const m = await load(name); m.position.set(x, 0, z); m.rotation.y = rot * Math.PI / 180; m.scale.set(sc * flip, sc, sc);
+    m.traverse(c => { if (c.isMesh) { c.castShadow = true; c.receiveShadow = true; if (o.pal && c.material) { c.material = c.material.clone(); c.material.map = emTex(o.pal); }
+      if ((o.night || o.em) && c.material) { c.material = c.material.clone(); if (o.em) { c.material.emissiveMap = emTex(o.em); c.material.emissive = new THREE.Color(0xffffff); c.material.emissiveIntensity = o.emI ?? 1.2; } } } });
+    group.add(m);
+  }
+  if (o.duds) {
+    group.updateMatrixWorld(true); const ray = new THREE.Raycaster();
+    const mat = (c, r = .6, m = 0) => new THREE.MeshStandardMaterial({color: c, roughness: r, metalness: m, flatShading: true});
+    for (const [x, z] of o.duds) {
+      ray.set(new THREE.Vector3(x, 20, z), new THREE.Vector3(0, -1, 0));
+      const hit = ray.intersectObject(group, true)[0]; if (!hit) continue;
+      const d = new THREE.Group(); d.position.set(x, hit.point.y, z);
+      const panel = new THREE.Mesh(new THREE.BoxGeometry(.34, .02, .26), mat(0x2b4f7e, .3, .2)); panel.rotation.x = -.5; panel.position.set(0, .09, .04);
+      const frame = new THREE.Mesh(new THREE.BoxGeometry(.36, .012, .28), mat(0xd8dde3)); frame.rotation.x = -.5; frame.position.set(0, .082, .042);
+      const tank = new THREE.Mesh(new THREE.CylinderGeometry(.065, .065, .38, 14), mat(0xf6f6f2, .5)); tank.rotation.z = Math.PI / 2; tank.position.set(0, .2, -.1);
+      for (const lx of [-.14, .14]) { const leg = new THREE.Mesh(new THREE.BoxGeometry(.02, .16, .02), mat(0x9aa3ad)); leg.position.set(lx, .08, -.1); d.add(leg); }
+      d.add(panel, frame, tank); d.traverse(c => { if (c.isMesh) { c.castShadow = true; c.receiveShadow = true; } }); group.add(d);
+    }
+  }
+  const box = new THREE.Box3().setFromObject(group), size = box.getSize(new THREE.Vector3()), ctr = box.getCenter(new THREE.Vector3());
+  const R = size.length() / 2;
+  const hemi = new THREE.HemisphereLight(o.night ? 0xdcd4ff : 0xffffff, o.night ? 0x6a5c9e : 0xb9a37a, o.night ? 2.3 : (o.hemi ?? 2.0)); scene.add(hemi);
+  const sun = new THREE.DirectionalLight(o.night ? 0xd6dcff : 0xfff3e0, o.night ? 1.1 : (o.sun ?? 2.1));
+  sun.position.set(ctr.x - R * 0.9, ctr.y + R * 3.4, ctr.z + R * 1.6); sun.target.position.copy(ctr); scene.add(sun, sun.target);
+  sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048); const sc = sun.shadow.camera; sc.left = sc.bottom = -R * 2; sc.right = sc.top = R * 2; sc.near = 0.1; sc.far = R * 8; sun.shadow.bias = -0.0005; sun.shadow.radius = 4;
+  if (o.ground !== false) { const g = new THREE.Mesh(new THREE.PlaneGeometry(R * 6, R * 6), new THREE.ShadowMaterial({opacity: o.night ? 0.28 : 0.18})); g.rotation.x = -Math.PI / 2; g.position.y = box.min.y + 0.001; g.receiveShadow = true; scene.add(g); }
+  const F = o.F ?? 2.4, look = new THREE.Vector3(0, o.lookY ?? 1.3, 0);
+  const cam = new THREE.OrthographicCamera(-F, F, F, -F, 0.01, 100);
+  const d = 30; cam.position.set(look.x + d * Math.cos(el) * Math.sin(az), look.y + d * Math.sin(el), look.z + d * Math.cos(el) * Math.cos(az)); cam.lookAt(look);
+  cam.updateMatrixWorld(); cam.updateProjectionMatrix();
+  renderer.render(scene, cam);
+  const a = new THREE.Vector3(0, 0, 0).project(cam);
+  return {url: renderer.domElement.toDataURL('image/png'), anchor: [(a.x + 1) / 2 * S, (1 - a.y) / 2 * S]};
+};
+window.preload = async (names) => { for (const n of names) await new Promise(r => { const t = new THREE.TextureLoader().load('./tex/' + n + '.png', r); t.flipY = false; t.colorSpace = THREE.SRGBColorSpace; ems[n] = t; }); return true; };
+window.ready = true;
+</script></body></html>

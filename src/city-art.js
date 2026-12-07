@@ -65,12 +65,36 @@ export function promenade(sx, sy, night) {
   return out;
 }
 
+// ---------- the rendered pictures ----------
+// The houses are pictures rendered from 3D models (src/city-sprites.js). The part that draws the board hands them in
+// with useSprites(); without them (the start page, tests of this file alone) the vector drawings below are used.
+let SPR = null;
+export const useSprites = s => { SPR = s; };
+const UNIT = S * .92 / ZOOM / 2;            // drawing units for one unit of the models: a square (2 units) nearly fills its width
+const MID = -(D / 2 - 9) / ZOOM + 13;       // where the middle of the model's square goes: a little below the middle of the
+                                            // board's square, so that the house's front stands on its own square
+const houseKey = (lvl, v, night, lit) => `house-${Math.min(3, lvl)}${v ? 'b' : 'a'}-${night ? 'n' : 'd'}${lit ? 'l' : ''}`;
+// the picture's top edge (with the water heaters), so that the bubble and the heart sit on the roof
+export const houseTop = (lvl = 1, v = 0) => {
+  const p = SPR && lvl < 4 && SPR[houseKey(lvl, v, false, false)];
+  return p ? r(MID - p[4] * UNIT / 100) : -104;
+};
+const sprite = key => {
+  const [url, w, h, ax, ay] = SPR[key], k = UNIT / 100;
+  return `<image href="${url}" x="${r(-ax * k)}" y="${r(MID - ay * k)}" width="${r(w * k)}" height="${r(h * k)}" preserveAspectRatio="none"/>`;
+};
+// the addresses of the pictures a board needs in daylight or at night, to fetch them before they are shown
+export const spriteUrls = night => SPR ? Object.entries(SPR).filter(([k]) => k.includes(night ? '-n' : '-d')).map(([, p]) => p[0]) : [];
+
 // ---------- the buildings ----------
 // each returns the drawing for one square; lit: windows glow (evening), lvl: the house's size, ghost: a pale preview
 export const ART = {
-  // a house, the pawn: grows from a small white house to a tall Ashdod block; on the last rank it becomes a villa
-  house(lit, lvl = 1) {
+  // a house, the pawn: grows from a small house to a tall Ashdod block; on the last rank it becomes a villa.
+  // o: {night, happy, v} for the pictures: the time of day, lights in the windows of a happy house, and which of the
+  // two looks this square gets
+  house(lit, lvl = 1, o) {
     if (lvl >= 4) return ART.villa(lit);
+    if (SPR) return sprite(houseKey(lvl, o?.v || 0, !!o?.night, o ? !!o.happy : false));
     const floors = lvl === 1 ? 1 : lvl === 2 ? 2 : 4, fh = lvl === 3 ? 27 : 32, h = 18 + floors * fh, w = lvl === 3 ? 66 : 74, d = 22;
     let s = shadow(w) + box(0, w, h, d, 'url(#cWall)', '#fffdf8') + `<rect x="${-w / 2}" y="${-h - d - 4}" width="${w}" height="5" rx="2" fill="#e8e1d4"/>`;
     for (let k = 0; k < floors; k++) {

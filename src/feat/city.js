@@ -2,13 +2,16 @@
 // and every building serves the squares its chess piece would attack: the café like a king, the tram like a rook, the
 // library like a bishop, the skate park like a knight, the stadium like a queen. Each level asks to place a few
 // buildings so that every house is happy. It imports nothing from the page: what is shared comes in through X.
-import {ART, DEFS, S, D, ZOOM, KINDS, boardSquares, boardFrame, promenade} from '../city-art.js';
+import {ART, DEFS, S, D, ZOOM, KINDS, boardSquares, boardFrame, promenade, useSprites, houseTop, spriteUrls} from '../city-art.js';
+import {SPRITES} from '../city-sprites.js';
+useSprites(SPRITES);
 import {survey, serves, solve, sqName} from '../city-rules.js';
 import {LEVELS, CHAPTERS} from '../city-levels.js';
 export default X => {
 const {$, app, badges, banner, cityEarn, h, head, ic, lang, learnStore, panel, setMode, solvedCount, sound, streak, t} = X;
 const SX = 40, SY = 132, W = SX + 8 * S + 18, H = SY + 8 * D + 40;
 const reduced = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
+let warmed = null;   // the time of day whose pictures were already asked for
 // progress: stars per level (3 without a hint, 2 with one, 1 with more), kept with the rest of the game's progress
 const cityStore = {
   get() { try { const d = JSON.parse(localStorage.getItem('simba-city') || '{}'); return {stars: d.stars && typeof d.stars === 'object' ? d.stars : {}, last: typeof d.last === 'string' ? d.last : '', town: Array.isArray(d.town) ? d.town.filter(p => Array.isArray(p) && Number.isInteger(p[0]) && p[0] >= 0 && p[0] < 64 && typeof p[1] === 'string') : []}; } catch { return {stars: {}, last: '', town: []}; } },
@@ -54,7 +57,7 @@ const houseLevel = (i, got) => { const n = BASE.filter(k => got.has(k)).length; 
 const isOpen = k => k === 0 || !!cityStore.get().stars[LEVELS[k - 1].id];
 const night = () => document.documentElement.dataset.theme === 'night';
 // a small picture of a building for the buttons
-const mini = (kind, lvl) => `<svg viewBox="-50 -112 100 118" aria-hidden="true">${ART[kind](false, lvl)}</svg>`;
+const mini = (kind, lvl) => `<svg viewBox="${kind === 'house' ? '-62 -150 124 152' : '-50 -112 100 118'}" aria-hidden="true">${ART[kind](false, lvl)}</svg>`;
 const pic = ch => { const s = h('span', {class: 'city-ch-pic'}); s.innerHTML = mini(ch === 'mix' ? 'house' : ch, ch === 'mix' ? 3 : undefined); return s; };
 
 class CityController {
@@ -193,6 +196,7 @@ class CityController {
     // in a level the houses and obstacles are given; in the town everything is the player's own
     const view = this.town ? this.townView() : {level: this.level, services: this.placed};
     const lv = view.level, sv = survey(lv, view.services), dark = night();
+    if (warmed !== dark) { warmed = dark; for (const u of spriteUrls(dark)) { const im = new Image(); im.src = u; } }
     const happy = [...sv.happy.values()].filter(Boolean).length;
     const things = new Map();
     for (const hs of lv.houses) things.set(hs, {kind: 'house', happy: sv.happy.get(hs), lvl: this.town ? houseLevel(hs, sv.got.get(hs)) : (sv.happy.get(hs) ? 2 : 1)});
@@ -255,8 +259,9 @@ class CityController {
       const x = SX + f * S + S / 2, y = SY + (7 - rank) * D + D - 9;
       if (ghost) { world += `<g class="ghost" transform="translate(${x} ${y}) scale(${ZOOM})" opacity=".55">${ART[ghost](dark)}</g>`; continue; }
       const kind = th.kind, cls = 'thing' + (th.placed ? ' placed' : '') + (i === this.fresh ? ' pop' : '') + (kind === 'house' ? (th.happy ? ' happy' : ' sad') + (th.happy && !was.has(i) && this.fresh != null ? ' joy' : '') : '');
-      let art = kind === 'house' ? ART.house(dark || th.happy, th.lvl) : ART[kind](dark);
-      if (kind === 'house' && th.lvl < 4) art += th.happy ? `<g class="heart" transform="translate(22 -96)"><path d="M0 6C-8 0 -9 -6 -5 -9C-2 -11 0 -9 0 -7C0 -9 2 -11 5 -9C9 -6 8 0 0 6z" fill="#ff3d8b" stroke="#fff" stroke-width="1.6"/></g>` : this.bubble(i, sv);
+      const v = (f * 3 + rank * 5) % 4 < 2 ? 0 : 1, top = kind === 'house' ? houseTop(th.lvl, v) : -104;
+      let art = kind === 'house' ? ART.house(dark || th.happy, th.lvl, {night: dark, happy: th.happy, v}) : ART[kind](dark);
+      if (kind === 'house' && th.lvl < 4) art += th.happy ? `<g class="heart" transform="translate(22 ${top + 6})"><path d="M0 6C-8 0 -9 -6 -5 -9C-2 -11 0 -9 0 -7C0 -9 2 -11 5 -9C9 -6 8 0 0 6z" fill="#ff3d8b" stroke="#fff" stroke-width="1.6"/></g>` : this.bubble(i, sv, top + 2);
       // the town's residents: two at most at each happy house's door
       if (this.town && kind === 'house' && th.happy && this.walkers < this.residents) for (const dx of [-30, 30]) if (this.walkers < this.residents) art += `<g transform="translate(${dx} 6)">${ART.resident(dark, this.walkers++)}</g>`;
       // (the outer group places the drawing; the inner one is free for the little animations)
@@ -271,11 +276,11 @@ class CityController {
     this.paintKit();
   }
   // what a house that is not yet happy is waiting for: the pieces of the buildings it needs, or a question mark
-  bubble(i, sv) {
+  bubble(i, sv, top = -104) {
     const need = this.town ? null : this.level.needs?.[i], have = sv.got.get(i);
     const want = need?.length ? need.filter(n => !have.has(n)) : [];
     const w = Math.max(30, 8 + want.length * 24);
-    let s = `<g class="bubble" transform="translate(16 -104)"><rect x="${-w / 2}" y="-15" width="${w}" height="30" rx="15" fill="#fff" stroke="#3b2d55" stroke-opacity=".25"/><path d="M-6 14l-6 9 12 -9z" fill="#fff"/>`;
+    let s = `<g class="bubble" transform="translate(16 ${top})"><rect x="${-w / 2}" y="-15" width="${w}" height="30" rx="15" fill="#fff" stroke="#3b2d55" stroke-opacity=".25"/><path d="M-6 14l-6 9 12 -9z" fill="#fff"/>`;
     if (!want.length) s += `<text y="7" text-anchor="middle" font-size="22" font-weight="800" fill="#9b6bff">?</text>`;
     else want.forEach((n, k) => { const x = -w / 2 + 6 + k * 24; s += `<svg x="${x}" y="-11" width="22" height="22" viewBox="0 0 1000 1000"><use href="#pc-${KINDS[n].piece}"/></svg>`; });
     return s + '</g>';
