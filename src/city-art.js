@@ -37,6 +37,7 @@ export function boardSquares(sx, sy, night) {
   for (let f = 0; f < 8; f++) for (let row = 0; row < 8; row++) {
     const x = sx + f * S, y = sy + row * D, light = (f + row) % 2 === 0;
     out += `<rect class="sq" data-sq="${'abcdefgh'[f]}${8 - row}" x="${x}" y="${y}" width="${S}" height="${D}" fill="${light ? 'url(#cPave)' : 'url(#cLawn)'}"/>`;
+    if (TIL) { out += `<image href="${TIL[`${light ? 'pave' : 'lawn'}${(f * 3 + row * 5) % 3 === 0 ? 1 : 0}-${night ? 'n' : 'd'}`]}" x="${x}" y="${y}" width="${S}" height="${D}" preserveAspectRatio="none" pointer-events="none"/>`; continue; }
     if (light) out += `<path d="M${x} ${y + D / 2}h${S}M${x + S / 2} ${y}v${D}" stroke="${night ? '#00000010' : '#c7b48f33'}" stroke-width="1"/>`;
     else out += `<g fill="${night ? '#2f6b3a' : '#6fbf62'}" opacity=".55"><circle cx="${x + 22}" cy="${y + 18}" r="2"/><circle cx="${x + 70}" cy="${y + 44}" r="2.2"/><circle cx="${x + 46}" cy="${y + 30}" r="1.6"/></g>`;
   }
@@ -68,9 +69,9 @@ export function promenade(sx, sy, night) {
 // ---------- the rendered pictures ----------
 // The houses are pictures rendered from 3D models (src/city-sprites.js). The part that draws the board hands them in
 // with useSprites(); without them (the start page, tests of this file alone) the vector drawings below are used.
-let SPR = null;
-export const useSprites = s => { SPR = s; };
-const UNIT = S * .92 / ZOOM / 2;            // drawing units for one unit of the models: a square (2 units) nearly fills its width
+let SPR = null, TIL = null;
+export const useSprites = (s, t) => { SPR = s; TIL = t || null; };
+const UNIT = S * .86 / ZOOM / 2;            // drawing units for one unit of the models: a square (2 units) nearly fills its width
 const MID = -(D / 2 - 9) / ZOOM + 13;       // where the middle of the model's square goes: a little below the middle of the
                                             // board's square, so that the house's front stands on its own square
 const houseKey = (lvl, v, night, lit) => `house-${Math.min(3, lvl)}${v ? 'b' : 'a'}-${night ? 'n' : 'd'}${lit ? 'l' : ''}`;

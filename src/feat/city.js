@@ -4,7 +4,8 @@
 // buildings so that every house is happy. It imports nothing from the page: what is shared comes in through X.
 import {ART, DEFS, S, D, ZOOM, KINDS, boardSquares, boardFrame, promenade, useSprites, houseTop, spriteUrls, holiday} from '../city-art.js';
 import {SPRITES} from '../city-sprites.js';
-useSprites(SPRITES);
+import {TILES} from '../city-tiles.js';
+useSprites(SPRITES, TILES);
 import {survey, serves, solve, sqName} from '../city-rules.js';
 import {LEVELS, CHAPTERS} from '../city-levels.js';
 export default X => {
