@@ -450,6 +450,70 @@ window.makeCity3D = function (opt) {
   }
   function onPieces(f) { if (pieceImgs) f(pieceImgs); else pieceCbs.push(f); }
 
+
+  /* ---------- праздники: ханукия на набережной (число свечей = вечер Хануки) ---------- */
+  // первый вечер Хануки по годам (25 Кислева); свечи меняются вечером, до 16:00 горят вчерашние
+  const HANUKKAH = { 2026: '2026-12-04', 2027: '2027-12-24', 2028: '2028-12-12', 2029: '2029-12-01', 2030: '2030-12-20', 2031: '2031-12-09', 2032: '2032-11-27' };
+  function hanukkahNight(now = new Date()) {
+    try { const q = new URLSearchParams(location.search).get('hanukkah'); if (q !== null) return Math.max(0, Math.min(8, +q | 0)); } catch (e) { }
+    const p = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Jerusalem', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', hour12: false }).formatToParts(now);
+    const v = (t) => +p.find((x) => x.type === t).value, h = v('hour') % 24;
+    let day = Date.UTC(v('year'), v('month') - 1, v('day')); if (h < 16) day -= 864e5;
+    for (const y of [v('year') - 1, v('year')]) { const st = HANUKKAH[y]; if (!st) continue; const n = Math.round((day - Date.parse(st + 'T00:00:00Z')) / 864e5) + 1; if (n >= 1 && n <= 8) return n; }
+    return 0;
+  }
+  const flames = [], hanuN = hanukkahNight();
+  if (hanuN) {
+    const g = new T.Group(), b = mk(g, true), gold = '#d7a83a';
+    b.box(1.3, 0.06, 0.24, '#7b5a37', 0, 0.03, 0); b.box(0.12, 0.55, 0.12, gold, 0, 0.32, 0); b.box(1.24, 0.05, 0.08, gold, 0, 0.6, 0);
+    const xs = [-0.58, -0.43, -0.28, -0.13, 0.13, 0.28, 0.43, 0.58];
+    xs.forEach((x) => b.box(0.05, 0.08, 0.05, gold, x, 0.66, 0)); b.box(0.06, 0.24, 0.06, gold, 0, 0.75, 0);
+    // свечи ставят справа налево: n-й вечер — n самых правых
+    const cand = [];
+    xs.forEach((x, i) => { if (7 - i < hanuN) cand.push([x, 0.7]); });
+    cand.push([0, 0.87]); // шамаш
+    const colors = ['#5b8def', '#ffffff', '#5b8def', '#ffffff', '#5b8def', '#ffffff', '#5b8def', '#ffffff', '#f2c230'];
+    cand.forEach(([x, y], i) => b.box(0.035, 0.12, 0.035, colors[i % 9], x, y + 0.06, 0));
+    bake(g);
+    const fm = new T.MeshBasicMaterial({ color: 0xffc04a }), fg = new T.ConeGeometry(0.022, 0.07, 6); fg.translate(0, 0.035, 0);
+    cand.forEach(([x, y]) => { const f = new T.Mesh(fg, fm); f.position.set(x, y + 0.13, 0); g.add(f); flames.push(f); const hs = new T.Sprite(haloMat); hs.scale.set(0.22, 0.22, 1); hs.position.set(x, y + 0.17, 0); g.add(hs); f.userData.halo = hs; });
+    g.position.set(3.6, 0, -6.25); g.rotation.y = 0; g.scale.setScalar(1.15); world.add(g);
+  }
+  /* ---------- чайки над морем ---------- */
+  const gulls = [];
+  { const wm = new T.MeshStandardMaterial({ color: 0xf6f3ec, roughness: 0.8, side: T.DoubleSide }), bm = new T.MeshStandardMaterial({ color: 0xeeeeee, roughness: 0.8 });
+    const wg = new T.PlaneGeometry(0.22, 0.07); wg.translate(0.11, 0, 0); wg.rotateX(-PI / 2);
+    for (let i = 0; i < 5; i++) { const g = new T.Group(); const body = new T.Mesh(new T.CapsuleGeometry(0.025, 0.09, 2, 6), bm); body.rotation.z = PI / 2; body.rotation.y = PI / 2; g.add(body);
+      const L = new T.Mesh(wg, wm), Rw = new T.Mesh(wg, wm); Rw.rotation.y = PI; g.add(L, Rw);
+      g.userData = { L, R: Rw, r: 3 + i * 1.3, h: 2.2 + (i % 3) * 0.5, sp: 0.18 + i * 0.03, ph: i * 1.7, cx: (i - 2) * 2.2, cz: -12 - (i % 2) * 2.5 };
+      world.add(g); gulls.push(g); } }
+  function stepGulls(t) {
+    for (const g of gulls) { const u = g.userData, a = t * u.sp + u.ph, x = u.cx + Math.cos(a) * u.r, z = u.cz + Math.sin(a) * u.r * 0.5;
+      g.position.set(x, u.h + Math.sin(t * 0.7 + u.ph) * 0.15, z); g.rotation.y = -a - PI / 2 + (u.sp < 0 ? PI : 0);
+      const w = Math.sin(t * 7 + u.ph) * 0.55; u.L.rotation.z = w; u.R.rotation.z = -w; }
+  }
+  /* ---------- салют при победе ---------- */
+  const fw = [], dotTex = tex(cnv(32, 32, (g) => { const q = g.createRadialGradient(16, 16, 0, 16, 16, 16); q.addColorStop(0, 'rgba(255,255,255,1)'); q.addColorStop(0.45, 'rgba(255,255,255,.9)'); q.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = q; g.fillRect(0, 0, 32, 32); }));
+  function fireworks(n = 5) {
+    const cols = [0xff5a5a, 0xffd23f, 0x5bd1ff, 0x9cff6b, 0xff8ae2, 0xffffff];
+    for (let k = 0; k < n; k++) {
+      const N = 70, pos = new Float32Array(N * 3), vel = [], c = new T.Color(cols[(Math.random() * cols.length) | 0]);
+      const cx = (Math.random() - 0.5) * 5, cy = 2.6 + Math.random() * 1.1, cz = -2.5 + Math.random() * 3;
+      for (let i = 0; i < N; i++) { const th = Math.random() * PI * 2, ph = Math.acos(2 * Math.random() - 1), sp = 1.1 + Math.random() * 0.5; vel.push(Math.sin(ph) * Math.cos(th) * sp, Math.cos(ph) * sp, Math.sin(ph) * Math.sin(th) * sp); pos.set([cx, cy, cz], i * 3); }
+      const geo = new T.BufferGeometry(); geo.setAttribute('position', new T.BufferAttribute(pos, 3));
+      const m = new T.Points(geo, new T.PointsMaterial({ color: c, size: 0.34, map: dotTex, transparent: true, depthWrite: false, blending: night ? T.AdditiveBlending : T.NormalBlending }));
+      m.visible = false; world.add(m); fw.push({ m, vel, t: -k * 0.35, life: 1.8 });
+    }
+    poke();
+  }
+  function stepFw(dt) {
+    for (let i = fw.length - 1; i >= 0; i--) { const f = fw[i]; f.t += dt; if (f.t < 0) continue; f.m.visible = true;
+      const a = f.m.geometry.attributes.position, k = Math.min(dt, 0.05);
+      for (let j = 0; j < f.vel.length / 3; j++) { f.vel[j * 3 + 1] -= 1.4 * k; a.array[j * 3] += f.vel[j * 3] * k; a.array[j * 3 + 1] += f.vel[j * 3 + 1] * k; a.array[j * 3 + 2] += f.vel[j * 3 + 2] * k; f.vel[j * 3] *= 0.985; f.vel[j * 3 + 2] *= 0.985; }
+      a.needsUpdate = true; f.m.material.opacity = Math.max(0, 1 - f.t / f.life);
+      if (f.t > f.life) { world.remove(f.m); f.m.geometry.dispose(); f.m.material.dispose(); fw.splice(i, 1); } }
+  }
+
   /* ---------- монеты и флажок из KayKit Board Game Bits (CC0) ---------- */
   let FX = null, flagOn = false, flagM = null; const fly = [];
   function coinMesh(gold) { const e = FX.G[gold ? 'coin_gold' : 'coin_silver']; if (!e) return null; const m = new T.Mesh(e.geo, FX.MATS[e.pk]); m.castShadow = false; world.add(m); return m; }
@@ -744,7 +808,7 @@ window.makeCity3D = function (opt) {
   function loop(now) {
     requestAnimationFrame(loop); frames++;
     if (document.hidden || !stage.offsetParent) { last = now; skipped++; return; }
-    const busy = fly.length || pops.length || puffs.length || Math.abs(cam.yawT - cam.yaw) > 0.002 || Math.abs(cam.zoomT - cam.zoom) > 0.002;
+    const busy = fly.length || fw.length || pops.length || puffs.length || Math.abs(cam.yawT - cam.yaw) > 0.002 || Math.abs(cam.zoomT - cam.zoom) > 0.002;
     const idle = !busy && now - lastPoke > 20000;
     if (idle) { odd = !odd; if (odd) { skipped++; return; } } else { odd = false; if (!fT0) fT0 = now; if (now - last < 200) adapt(now - last); }
     if (batchWant && !pops.length && now > batchWant) { batchWant = 0; batchBlds(); markShadow(); }
@@ -764,7 +828,8 @@ window.makeCity3D = function (opt) {
     frameM.hint.opacity = frameM.ghost.opacity = 0.55 + 0.4 * Math.sin(t * 5); hintPlate.opacity = 0.2 + 0.2 * Math.sin(t * 5);
     if (ghostG.children[0]) ghostG.children[0].position.y = 0.04 + 0.03 * Math.sin(t * 4);
     for (const w of walkers) stepWalker(w, dt);
-    stepFx(dt, t);
+    stepFx(dt, t); stepGulls(t); stepFw(dt);
+    for (let i = 0; i < flames.length; i++) { const f = flames[i], k = 0.85 + 0.15 * Math.sin(t * 13 + i * 2.1) + 0.08 * Math.sin(t * 29 + i); f.scale.set(1, k, 1); f.userData.halo.material.opacity = 1; }
     renderer.render(scene, camera);
   }
   requestAnimationFrame(loop);
@@ -772,7 +837,7 @@ window.makeCity3D = function (opt) {
   setTheme(false);
 
   return {
-    sync, setTheme, assets, people, cheer, onPieces, coins, flag, setSigns,
+    sync, setTheme, assets, people, cheer, onPieces, coins, flag, setSigns, fireworks, hanukkah: hanuN,
     rotate(dir) { cam.yawT += (dir * PI) / 2; },
     reset() { const k = Math.round((cam.yawT - PI / 4) / (2 * PI)); cam.yawT = PI / 4 + k * 2 * PI; cam.zoomT = 1; },
     screenOf(x, y) { placeCamera(); camera.updateMatrixWorld(); const p = cellPos(x, y); p.y = Y0; p.project(camera); const r = canvas.getBoundingClientRect(); return { x: r.left + ((p.x + 1) / 2) * r.width, y: r.top + ((1 - p.y) / 2) * r.height }; },

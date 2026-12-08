@@ -66,6 +66,8 @@ const sq = s => ({ x: s.charCodeAt(0) - 97, y: +s[1] - 1 });
   await tool('B'); await tile('f6'); await tile('f6');
   await page.locator('[data-act="day"]').click();
   console.log('свободный: монеты', coins0, '→', await page.locator('.pill').first().innerText(), '|', await page.locator('.msg').first().innerText());
+  const qDone = await page.locator('.ql li.ok').count(), qAll = await page.locator('.ql li').count();
+  console.log('задания квартала:', qDone, 'из', qAll); check(qAll >= 7 && qDone >= 1, 'задания квартала ' + qDone + '/' + qAll);
   await page.locator('[data-act="all"]').click();
   await page.waitForTimeout(500); await page.screenshot({ path: OUT + '/5-phone-free-all.png' });
 

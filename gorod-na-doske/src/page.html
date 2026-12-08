@@ -32,6 +32,13 @@ p{margin:0}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 .top{max-width:1240px;margin:0 auto;padding:14px max(16px,env(safe-area-inset-right)) 4px max(16px,env(safe-area-inset-left));display:flex;align-items:center;gap:10px 14px;flex-wrap:wrap}
 .top h1{font-size:clamp(26px,4.2vw,36px);font-weight:700;letter-spacing:-.02em}
+.quests summary{display:flex;align-items:center;gap:8px}
+.ql{list-style:none;padding:0;margin:8px 0 0;display:grid;gap:6px}
+.ql li{display:grid;grid-template-columns:44px 1fr auto;gap:8px;align-items:center;font-size:14px}
+.ql .qm{font-weight:700;color:var(--mut,#7a6a55);text-align:center;font-variant-numeric:tabular-nums}
+.ql li.ok{opacity:.65}.ql li.ok .qm{color:#2e9d4f}
+.ql .qr{font-weight:700;color:#b8860b}
+.holiday{margin:6px 0 0;font-weight:500;color:#2f5fb3}
 .lang{display:flex;gap:2px;padding:3px;border-radius:999px;background:var(--panel2,rgba(0,0,0,.05))}
 .lang button{border:0;background:none;font:600 13px Rubik,system-ui,sans-serif;padding:6px 9px;border-radius:999px;color:inherit;cursor:pointer;min-width:34px}
 .lang button[aria-pressed=true]{background:var(--card,#fff);box-shadow:0 1px 3px rgba(0,0,0,.12)}
@@ -333,6 +340,7 @@ function puzzlePanel() {
 function freePanel() {
   const f = S.free, ev = BC.evaluate(BC.boardFrom(f.board)), wc = ev.filter(h => h.wc), star = freeStar();
   let h = `<div class="card"><h2>${tr('freeT')}</h2><p class="muted">${tr('freeDay', f.day)}</p>`;
+  if (G && G.hanukkah) h += `<p class="holiday">${tr('hanukkah', G.hanukkah)}</p>`;
   h += `<div class="chips"><span class="chip">${tr('cHouses', ev.length)}</span><span class="chip">${tr('cHappy', ev.filter(x => x.happy >= 2).length)}</span><span class="chip">${tr('cThird', ev.filter(x => x.level === 3).length)}</span></div>`;
   h += `<p>${star ? tr('starGot') : wc.length ? tr('starProg', wc.filter(x => x.happy >= 2).length, wc.length) : tr('starHow')}</p>`;
   h += `<div class="row"><button class="btn pri" data-act="day">${tr('nextDay', income())}</button></div></div>`;
@@ -340,7 +348,7 @@ function freePanel() {
   h += `<div class="card trayc"><h3>${tr('build')}</h3><div class="tray">${tools.join('')}</div><p class="msg" aria-live="polite">${esc(U.msg)}</p></div><div class="card stylec">`;
   h += `<p class="muted">${tr('styleQ')}</p><div class="styles">${Object.entries(STYLES).map(([id, v]) => `<button data-act="style" data-s="${id}" aria-pressed="${f.style === id}"><span class="sw" style="background:linear-gradient(135deg,${v.wall} 55%,${v.roof || v.top} 55%)"></span>${v.name}</button>`).join('')}</div>`;
   h += `<div class="row"><button class="btn" data-act="all" aria-pressed="${f.showAll}">${f.showAll ? tr('allHide') : tr('allShow')}</button></div></div>`;
-  return h + selHTML() + RULES() + `<p class="muted">${tr('sampleNote')}</p>`;
+  return h + questCard() + selHTML() + RULES() + `<p class="muted">${tr('sampleNote')}</p>`;
 }
 
 function ideasHTML() {
@@ -411,8 +419,33 @@ function pullSimba() { const g = claimSimba(); if (g > 0) { U.msg = tr('brGain',
 /* ---------- действия ---------- */
 function say(m) { U.msg = m; render(); }
 function afterChange() {
-  if (S.tab === 'puzzle') { const l = L(); if (BC.goalMet(l, BC.boardFrom(objs())) && !S.solved.includes(l.id)) { S.solved.push(l.id); U.tool = null; U.msg = ''; sfx('win'); setTimeout(() => G && G.cheer(), 450); if (G && G.coins) G.coins(); } }
+  if (S.tab === 'puzzle') { const l = L(); if (BC.goalMet(l, BC.boardFrom(objs())) && !S.solved.includes(l.id)) { S.solved.push(l.id); U.tool = null; U.msg = ''; sfx('win'); setTimeout(() => G && G.cheer(), 450); if (G && G.coins) G.coins(); if (G && G.fireworks) G.fireworks(); } }
+  if (S.tab === 'free') checkQuests();
   save(); render();
+}
+/* ---------- задания квартала: цели свободного режима с наградой монетами ---------- */
+const QUESTS = [
+  { id: 'trio', reward: 10, prog: (b, ev) => [['K', 'N', 'B'].filter(k => b.some(o => o.k === k)).length, 3] },
+  { id: 'third', reward: 15, prog: (b, ev) => [Math.min(3, ev.filter(h => h.level === 3).length), 3] },
+  { id: 'sea', reward: 8, prog: (b, ev) => [Math.min(4, ev.filter(h => h.y === 7 && h.happy >= 2).length), 4] },
+  { id: 'star', reward: 12, prog: (b, ev) => [freeStar() ? 1 : 0, 1] },
+  { id: 'ten', reward: 20, prog: (b, ev) => [Math.min(10, ev.filter(h => h.happy >= 2).length), 10] },
+  { id: 'rook', reward: 10, prog: (b, ev) => [Math.min(2, b.filter(o => o.k === 'R').length), 2] },
+  { id: 'queen', reward: 25, prog: (b, ev) => [b.some(o => o.k === 'Q') ? 1 : 0, 1] }
+];
+function questState() { const b = S.free.board, ev = BC.evaluate(BC.boardFrom(b)); return QUESTS.map(q => { const [a, n] = q.prog(b, ev); return { q, a, n, done: (S.free.quests || []).includes(q.id) }; }); }
+function checkQuests() {
+  const got = questState().filter(x => !x.done && x.a >= x.n); if (!got.length) return;
+  S.free.quests = (S.free.quests || []).concat(got.map(x => x.q.id));
+  const sum = got.reduce((t, x) => t + x.q.reward, 0); S.free.coins += sum;
+  U.msg = got.map(x => tr('qDone', tr('q_' + x.q.id), x.q.reward)).join(' '); sfx('win');
+  if (G && G.coins) G.coins(); if (G && G.fireworks) G.fireworks(3);
+}
+function questCard() {
+  const st = questState(), left = st.filter(x => !x.done);
+  let h = `<details class="card quests"${left.length ? ' open' : ''}><summary>${tr('qT')} <span class="chip">${st.length - left.length}/${st.length}</span></summary><ul class="ql">`;
+  for (const x of st) h += `<li class="${x.done ? 'ok' : ''}"><span class="qm">${x.done ? '✓' : `${Math.min(x.a, x.n)}/${x.n}`}</span><span>${tr('q_' + x.q.id)}</span><span class="qr">+${x.q.reward}</span></li>`;
+  return h + `</ul>${left.length ? '' : `<p class="msg">${tr('qAll')}</p>`}</details>`;
 }
 function placeAt(x, y) {
   const t = U.tool, k = kindOf(t);
@@ -499,7 +532,7 @@ if (G) fetch('assets.json').then(r => r.ok ? r.json() : null).then(d => { if (d)
 if (G) fetch('people.json').then(r => r.ok ? r.json() : null).then(d => { if (d) G.people(d); }).catch(() => {});
 if (G) { G.setTheme(isDark()); new MutationObserver(() => G.setTheme(isDark())).observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] }); darkQ && darkQ.addEventListener && darkQ.addEventListener('change', () => G.setTheme(isDark())); }
 if (G && G.onPieces) G.onPieces((m) => { PIECES = m; if (S.tab === 'ideas') render(); });
-window.cityDebug = { sol: (id) => (TXT[id] || {}).sol, levels: () => LEVELS.map(l => l.id), coins: (s) => G && G.coins && G.coins(s), tap: (x, y) => onTile(x, y), screenOf: (x, y) => G && G.screenOf(x, y), view: (yw, z) => G && G.view(yw, z), stats: () => G && G.stats() };
+window.cityDebug = { fw: () => G && G.fireworks && G.fireworks(), sol: (id) => (TXT[id] || {}).sol, levels: () => LEVELS.map(l => l.id), coins: (s) => G && G.coins && G.coins(s), tap: (x, y) => onTile(x, y), screenOf: (x, y) => G && G.screenOf(x, y), view: (yw, z) => G && G.view(yw, z), stats: () => G && G.stats() };
 document.getElementById('camctl').addEventListener('click', e => { const b = e.target.closest('button'); if (!b || !G) return; if (b.dataset.cam === 'l') G.rotate(-1); else if (b.dataset.cam === 'r') G.rotate(1); else G.reset(); });
 function render() {
   document.querySelectorAll('#tabs button').forEach(b => b.setAttribute('aria-selected', b.dataset.tab === S.tab));
