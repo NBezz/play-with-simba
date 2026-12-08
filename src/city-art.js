@@ -84,7 +84,19 @@ const sprite = key => {
   return `<image href="${url}" x="${r(-ax * k)}" y="${r(MID - ay * k)}" width="${r(w * k)}" height="${r(h * k)}" preserveAspectRatio="none"/>`;
 };
 // the addresses of the pictures a board needs in daylight or at night, to fetch them before they are shown
-export const spriteUrls = night => SPR ? Object.entries(SPR).filter(([k]) => k.includes(night ? '-n' : '-d')).map(([, p]) => p[0]) : [];
+export const spriteUrls = night => SPR ? Object.entries(SPR).filter(([k]) => k.startsWith('house-') && k.includes(night ? '-n' : '-d')).map(([, p]) => p[0]) : [];
+// a picture placed by its anchor at (x, y) on the board, w board units wide
+const placed = (key, x, y, w) => {
+  const [url, pw, ph, ax, ay] = SPR[key], k = w / pw;
+  return `<image href="${url}" x="${r(x - ax * k)}" y="${r(y - ay * k)}" width="${r(w)}" height="${r(ph * k)}" preserveAspectRatio="none"/>`;
+};
+// Hanukkah on the promenade: the lamp with tonight's candles (n = 1…8) and two dreidels; nothing on other days
+export function holiday(sx, sy, night, n) {
+  if (!SPR || !n) return '';
+  const t = night ? 'n' : 'd';
+  return `<g class="city-hanukkah">${placed(`dreidel-${t}`, sx + 3.05 * S, sy - 14, 20)}${placed(`dreidel-${t}`, sx + 3.4 * S, sy - 18, 16)}` +
+    `${placed(`hanukkiah-${Math.min(8, n)}-${t}`, sx + 6.3 * S, sy - 12, 104)}</g>`;
+}
 
 // ---------- the buildings ----------
 // each returns the drawing for one square; lit: windows glow (evening), lvl: the house's size, ghost: a pale preview

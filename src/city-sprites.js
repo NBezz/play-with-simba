@@ -2,6 +2,24 @@
 // scripts/city-render (an Ashdod palette, solar water heaters on the roofs, windows that light up). Written by
 // scripts/city-render/export.py; each entry: [address, width, height, x, y of the middle of the square in the
 // picture], 100 px for each unit of the models (a square is 2 units).
+import dreidel_d from './art/city/city-dreidel-d.webp?url';
+import dreidel_n from './art/city/city-dreidel-n.webp?url';
+import hanukkiah_1_d from './art/city/city-hanukkiah-1-d.webp?url';
+import hanukkiah_1_n from './art/city/city-hanukkiah-1-n.webp?url';
+import hanukkiah_2_d from './art/city/city-hanukkiah-2-d.webp?url';
+import hanukkiah_2_n from './art/city/city-hanukkiah-2-n.webp?url';
+import hanukkiah_3_d from './art/city/city-hanukkiah-3-d.webp?url';
+import hanukkiah_3_n from './art/city/city-hanukkiah-3-n.webp?url';
+import hanukkiah_4_d from './art/city/city-hanukkiah-4-d.webp?url';
+import hanukkiah_4_n from './art/city/city-hanukkiah-4-n.webp?url';
+import hanukkiah_5_d from './art/city/city-hanukkiah-5-d.webp?url';
+import hanukkiah_5_n from './art/city/city-hanukkiah-5-n.webp?url';
+import hanukkiah_6_d from './art/city/city-hanukkiah-6-d.webp?url';
+import hanukkiah_6_n from './art/city/city-hanukkiah-6-n.webp?url';
+import hanukkiah_7_d from './art/city/city-hanukkiah-7-d.webp?url';
+import hanukkiah_7_n from './art/city/city-hanukkiah-7-n.webp?url';
+import hanukkiah_8_d from './art/city/city-hanukkiah-8-d.webp?url';
+import hanukkiah_8_n from './art/city/city-hanukkiah-8-n.webp?url';
 import h1a_d from './art/city/city-house-1a-d.webp?url';
 import h1a_dl from './art/city/city-house-1a-dl.webp?url';
 import h1a_n from './art/city/city-house-1a-n.webp?url';
@@ -27,6 +45,24 @@ import h3b_dl from './art/city/city-house-3b-dl.webp?url';
 import h3b_n from './art/city/city-house-3b-n.webp?url';
 import h3b_nl from './art/city/city-house-3b-nl.webp?url';
 export const SPRITES = {
+  'dreidel-d': [dreidel_d, 90, 113, 32.3, 99.8],
+  'dreidel-n': [dreidel_n, 90, 113, 32.3, 99.8],
+  'hanukkiah-1-d': [hanukkiah_1_d, 172, 144, 67.5, 134.1],
+  'hanukkiah-1-n': [hanukkiah_1_n, 172, 144, 67.5, 134.1],
+  'hanukkiah-2-d': [hanukkiah_2_d, 172, 144, 67.5, 134.1],
+  'hanukkiah-2-n': [hanukkiah_2_n, 172, 144, 67.5, 134.1],
+  'hanukkiah-3-d': [hanukkiah_3_d, 172, 144, 67.5, 134.1],
+  'hanukkiah-3-n': [hanukkiah_3_n, 172, 144, 67.5, 134.1],
+  'hanukkiah-4-d': [hanukkiah_4_d, 172, 144, 67.5, 134.1],
+  'hanukkiah-4-n': [hanukkiah_4_n, 172, 144, 67.5, 134.1],
+  'hanukkiah-5-d': [hanukkiah_5_d, 172, 144, 67.5, 134.1],
+  'hanukkiah-5-n': [hanukkiah_5_n, 172, 144, 67.5, 134.1],
+  'hanukkiah-6-d': [hanukkiah_6_d, 172, 144, 67.5, 134.1],
+  'hanukkiah-6-n': [hanukkiah_6_n, 172, 144, 67.5, 134.1],
+  'hanukkiah-7-d': [hanukkiah_7_d, 172, 144, 67.5, 134.1],
+  'hanukkiah-7-n': [hanukkiah_7_n, 172, 144, 67.5, 134.1],
+  'hanukkiah-8-d': [hanukkiah_8_d, 180, 144, 74.5, 134.1],
+  'hanukkiah-8-n': [hanukkiah_8_n, 180, 144, 74.5, 134.1],
   'house-1a-d': [h1a_d, 258, 225, 97.5, 186.5],
   'house-1a-dl': [h1a_dl, 258, 225, 97.5, 186.5],
   'house-1a-n': [h1a_n, 259, 225, 97.5, 186.5],

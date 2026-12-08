@@ -1901,3 +1901,6 @@ html[data-theme=night] .city-svg [fill="#f3ecff"]{fill:#d9cdf2}
 .mini-game strong{display:block;font-size:1.08rem;letter-spacing:.02em}.mini-game small{display:block;opacity:.92}
 .mini-game .new-tag{position:absolute;top:-.5rem;inset-inline-end:.8rem;background:#ffd36b;color:#3b1d63;font-weight:800;font-size:.7rem;padding:.12rem .5rem;border-radius:999px;box-shadow:0 2px 8px #0003;text-transform:uppercase;letter-spacing:.04em}
 .mini-game:hover{filter:brightness(1.06)}
+
+/* v172: in the city the lamp stands on the promenade, so the one over the board steps aside */
+#simba-app[data-mode=city] .menorah.on-board{display:none}

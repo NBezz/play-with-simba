@@ -2,7 +2,7 @@
 // and every building serves the squares its chess piece would attack: the café like a king, the tram like a rook, the
 // library like a bishop, the skate park like a knight, the stadium like a queen. Each level asks to place a few
 // buildings so that every house is happy. It imports nothing from the page: what is shared comes in through X.
-import {ART, DEFS, S, D, ZOOM, KINDS, boardSquares, boardFrame, promenade, useSprites, houseTop, spriteUrls} from '../city-art.js';
+import {ART, DEFS, S, D, ZOOM, KINDS, boardSquares, boardFrame, promenade, useSprites, houseTop, spriteUrls, holiday} from '../city-art.js';
 import {SPRITES} from '../city-sprites.js';
 useSprites(SPRITES);
 import {survey, serves, solve, sqName} from '../city-rules.js';
@@ -271,7 +271,7 @@ class CityController {
     // (the shared paints are on the page once; a page without them, as in tests of this part alone, gets its own)
     this.svg.classList.toggle('won', this.done);
     this.svg.innerHTML = (document.getElementById('cPave') ? '' : DEFS) +
-      `<g>${promenade(SX, SY, dark)}${boardFrame(SX, SY, dark)}${boardSquares(SX, SY, dark)}${aim}${note}${marks}${wave}${world}</g>` + (this.done && !this.confettiShown ? this.confetti() : '');
+      `<g>${promenade(SX, SY, dark)}${holiday(SX, SY, dark, +document.documentElement.dataset.hanukkahNight || 0)}${boardFrame(SX, SY, dark)}${boardSquares(SX, SY, dark)}${aim}${note}${marks}${wave}${world}</g>` + (this.done && !this.confettiShown ? this.confetti() : '');
     if (this.done) this.confettiShown = true;
     this.paintKit();
   }

@@ -15,7 +15,41 @@ document.body.appendChild(renderer.domElement);
 const loader = new GLTFLoader();
 const cache = {}, ems = {};
 const emTex = n => { if (!ems[n]) { const t = new THREE.TextureLoader().load('./tex/' + n + '.png'); t.flipY = false; t.colorSpace = THREE.SRGBColorSpace; ems[n] = t; } return ems[n]; };
-async function load(name) { if (!cache[name]) cache[name] = await loader.loadAsync('../../art/kaykit/' + name + '.gltf'); return cache[name].scene.clone(true); }
+// models made here rather than loaded: a Hanukkah lamp (8 lamps in a row and the raised shammash), n candles lit
+function hanukkiah(n) {
+  const g = new THREE.Group(), mat = (c, o = {}) => new THREE.MeshStandardMaterial({color: c, roughness: .45, metalness: .15, flatShading: true, ...o});
+  const gold = mat(0xf2bd3c, {emissive: 0x3a2200, emissiveIntensity: .4}), add = (geo, m, x, y, z, rz = 0) => { const k = new THREE.Mesh(geo, m); k.position.set(x, y, z); k.rotation.z = rz; g.add(k); return k; };
+  add(new THREE.CylinderGeometry(.2, .26, .07, 8), gold, 0, .035, 0);
+  add(new THREE.CylinderGeometry(.11, .15, .05, 8), gold, 0, .095, 0);
+  add(new THREE.CylinderGeometry(.035, .045, .62, 8), gold, 0, .43, 0);
+  add(new THREE.BoxGeometry(1.36, .06, .07), gold, 0, .74, 0);
+  const xs = [-.64, -.48, -.32, -.16, .16, .32, .48, .64];
+  const flame = (x, y) => {
+    add(new THREE.ConeGeometry(.032, .11, 8), mat(0xffa21f, {emissive: 0xff8a00, emissiveIntensity: 2.2, metalness: 0}), x, y + .055, 0);
+    add(new THREE.SphereGeometry(.024, 8, 6), mat(0xfff3a0, {emissive: 0xfff0a0, emissiveIntensity: 2.5, metalness: 0}), x, y + .03, 0);
+    const halo = new THREE.Sprite(new THREE.SpriteMaterial({map: glowTex(), color: 0xffb040, transparent: true, opacity: .55, depthWrite: false, blending: THREE.AdditiveBlending}));
+    halo.scale.set(.34, .34, 1); halo.position.set(x, y + .05, .02); g.add(halo);
+  };
+  const candle = (x, base, i, lit, h = .26) => {
+    add(new THREE.CylinderGeometry(.05, .04, .05, 8), gold, x, base + .025, 0);
+    add(new THREE.CylinderGeometry(.026, .026, h, 8), mat(i % 2 ? 0x8fb8ff : 0xf4f6ff, {metalness: 0, roughness: .6}), x, base + .05 + h / 2, 0);
+    if (lit) flame(x, base + .05 + h);
+  };
+  xs.forEach((x, i) => candle(x, .77, i, i >= 8 - n));
+  add(new THREE.CylinderGeometry(.03, .03, .2, 8), gold, 0, .87, 0);
+  candle(0, .97, 1, true);
+  g.traverse(c => { if (c.isMesh) { c.castShadow = true; c.receiveShadow = true; } });
+  return g;
+}
+let glow = null;
+function glowTex() {
+  if (glow) return glow;
+  const c = document.createElement('canvas'); c.width = c.height = 64; const x = c.getContext('2d');
+  const gr = x.createRadialGradient(32, 32, 0, 32, 32, 32); gr.addColorStop(0, 'rgba(255,255,255,1)'); gr.addColorStop(1, 'rgba(255,255,255,0)');
+  x.fillStyle = gr; x.fillRect(0, 0, 64, 64); return (glow = new THREE.CanvasTexture(c));
+}
+async function load(name) {
+  if (name.startsWith('proc:hanukkiah:')) return hanukkiah(+name.split(':')[2]); if (!cache[name]) cache[name] = await loader.loadAsync(name.includes('/') ? '../../art/' + name : '../../art/kaykit/' + name + '.gltf'); return cache[name].scene.clone(true); }
 window.renderModel = async (names, o = {}) => {
   const az = (o.az ?? 30) * Math.PI / 180, el = (o.el ?? 30) * Math.PI / 180;
   const scene = new THREE.Scene();
@@ -26,6 +60,11 @@ window.renderModel = async (names, o = {}) => {
     m.traverse(c => { if (c.isMesh) { c.castShadow = true; c.receiveShadow = true; if (o.pal && c.material) { c.material = c.material.clone(); c.material.map = emTex(o.pal); }
       if ((o.night || o.em) && c.material) { c.material = c.material.clone(); if (o.em) { c.material.emissiveMap = emTex(o.em); c.material.emissive = new THREE.Color(0xffffff); c.material.emissiveIntensity = o.emI ?? 1.2; } } } });
     group.add(m);
+  }
+  if (o.fit) {
+    const b0 = new THREE.Box3().setFromObject(group), sz = b0.getSize(new THREE.Vector3()), c0 = b0.getCenter(new THREE.Vector3());
+    const k = o.fit / Math.max(sz.x, sz.z); group.scale.multiplyScalar(k);
+    group.position.set(-c0.x * k, -b0.min.y * k, -c0.z * k);
   }
   if (o.duds) {
     group.updateMatrixWorld(true); const ray = new THREE.Raycaster();
