@@ -9,7 +9,12 @@ window.makeCity3D = function (opt) {
   const BR = opt.brand || { org: 'Цамерет аШивьон', club: 'Цамерет-Дюна', school: 'Цамерет', city: 'Ашдод' };
   let renderer;
   try { renderer = new T.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' }); } catch (e) { return null; }
-  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+  /* качество: 0 — полное; 1–3 — ниже чёткость и карта теней. Понижается само, если кадры медленные. ?q=0..3 задаёт вручную */
+  const qForced = (() => { try { const v = new URLSearchParams(location.search).get('q'); return v === null ? null : Math.max(0, Math.min(3, +v | 0)); } catch (e) { return null; } })();
+  const DPR = Math.min(window.devicePixelRatio || 1, 2), QDPR = [DPR, Math.min(DPR, 1.5), Math.min(DPR, 1.25), 1];
+  let quality = qForced ?? 0;
+  renderer.setPixelRatio(QDPR[quality]);
+  renderer.shadowMap.autoUpdate = false; let shadowDirty = true; const markShadow = () => { shadowDirty = true; };
   renderer.outputEncoding = T.sRGBEncoding;
   renderer.toneMapping = T.ACESFilmicToneMapping;
   renderer.toneMappingExposure = 0.92;
@@ -21,7 +26,7 @@ window.makeCity3D = function (opt) {
   const hemi = new T.HemisphereLight(0xe3f2ff, 0xe9d6a6, 0.62);
   const sun = new T.DirectionalLight(0xfff1da, 1.75);
   sun.castShadow = true;
-  sun.shadow.mapSize.set(2048, 2048);
+  sun.shadow.mapSize.set(quality >= 2 ? 1024 : 2048, quality >= 2 ? 1024 : 2048);
   Object.assign(sun.shadow.camera, { left: -10, right: 10, top: 10, bottom: -10, near: 1, far: 45 });
   sun.shadow.camera.updateProjectionMatrix();
   sun.shadow.bias = -0.0004; sun.shadow.normalBias = 0.02;
@@ -358,6 +363,9 @@ window.makeCity3D = function (opt) {
   { const p = wGeo.attributes.position, col = new Float32Array(p.count * 3), c0 = new T.Color('#7fe0d6'), c1 = new T.Color('#25aec6'), c2 = new T.Color('#136d9c'), c = new T.Color();
     for (let i = 0; i < p.count; i++) { const x = p.getX(i), z = p.getZ(i); const dx = Math.max(0, Math.abs(x) - 8.5), dz = z < -7.0 ? -7.0 - z : z > 9.5 ? z - 9.5 : 0; const d = Math.hypot(dx, dz); if (d < 2) c.copy(c0).lerp(c1, d / 2); else c.copy(c1).lerp(c2, Math.min(1, (d - 2) / 9)); col.set([c.r, c.g, c.b], i * 3); }
     wGeo.setAttribute('color', new T.BufferAttribute(col, 3)); }
+  // волны считает видеокарта: та же формула, что раньше на процессоре
+  const waterU = { uTime: { value: 0 } };
+  waterMat.onBeforeCompile = (sh) => { sh.uniforms.uTime = waterU.uTime; sh.vertexShader = 'uniform float uTime;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n  transformed.y += 0.05 * sin(position.x * 0.55 + uTime * 1.2) + 0.04 * sin(position.z * 0.7 - uTime * 0.9) + 0.02 * sin((position.x + position.z) * 1.3 + uTime * 2.0);'); };
   const water = new T.Mesh(wGeo, waterMat); water.position.y = -0.2; world.add(water);
   const wPos = wGeo.attributes.position, wBase = Float32Array.from(wPos.array);
   const foamMat = new T.MeshBasicMaterial({ color: '#ffffff', transparent: true, opacity: 0.5, depthWrite: false });
@@ -409,7 +417,7 @@ window.makeCity3D = function (opt) {
           const list = parts.map((p) => { const g = new T.BufferGeometry(); g.setAttribute('position', new T.BufferAttribute(dec(p.p, Float32Array), 3)); g.setAttribute('normal', new T.BufferAttribute(dec(p.n, Float32Array), 3)); g.setAttribute('uv', new T.BufferAttribute(dec(p.u, Float32Array), 2)); if (p.i) g.setIndex(new T.BufferAttribute(dec(p.i, p.i32 ? Uint32Array : Uint16Array), 1)); return g.index ? g.toNonIndexed() : g; });
           G[name] = { geo: mergeG(list), pk };
         }
-        if (--left === 0) { place(G, MATS); bakePieces(G, MATS); FX = { G, MATS }; if (flagOn) flag(true); }
+        if (--left === 0) { place(G, MATS); bakePieces(G, MATS); FX = { G, MATS }; if (flagOn) flag(true); markShadow(); }
       };
       img.src = pack.texture;
     }
@@ -444,9 +452,10 @@ window.makeCity3D = function (opt) {
 
   /* ---------- монеты и флажок из KayKit Board Game Bits (CC0) ---------- */
   let FX = null, flagOn = false, flagM = null; const fly = [];
-  function coinMesh(gold) { const e = FX.G[gold ? 'coin_gold' : 'coin_silver']; if (!e) return null; const m = new T.Mesh(e.geo, FX.MATS[e.pk]); m.castShadow = true; world.add(m); return m; }
+  function coinMesh(gold) { const e = FX.G[gold ? 'coin_gold' : 'coin_silver']; if (!e) return null; const m = new T.Mesh(e.geo, FX.MATS[e.pk]); m.castShadow = false; world.add(m); return m; }
   // дождь монет над доской (победа) или монеты над домами (конец дня)
   function coins(spots) {
+    poke();
     if (!FX || !FX.G.coin_gold) return;
     if (!spots) for (let i = 0; i < 30; i++) { const m = coinMesh(i % 3 !== 0); if (!m) return; m.position.set((Math.random() - 0.5) * 6.4, 2.6 + Math.random() * 2.4, (Math.random() - 0.5) * 6.4); m.scale.setScalar(0.3); fly.push({ m, vy: -Math.random(), sx: 3 + Math.random() * 5, sz: 2 + Math.random() * 4, t: 0, life: 2.8 + Math.random() * 0.5, rain: true }); }
     else spots.forEach((c, i) => { for (let j = 0; j < Math.min(3, c.n || 1); j++) { const m = coinMesh(true), p = cellPos(c.x, c.y); m.position.set(p.x + (j - 1) * 0.26, Y0 + 0.7, p.z); m.scale.setScalar(0.001); fly.push({ m, vy: 2.3 + j * 0.25, t: -i * 0.07 - j * 0.12, life: 1.25, pop: true, y0: Y0 + 0.7 }); } });
@@ -469,7 +478,7 @@ window.makeCity3D = function (opt) {
   // флажок на углу доски у решённой головоломки
   function flag(on) {
     flagOn = on; if (!FX) return;
-    if (on && !flagM) { const e = FX.G.flag_A_yellow; if (!e) return; flagM = new T.Mesh(e.geo, FX.MATS[e.pk]); flagM.castShadow = true; flagM.position.set(-4.45, 0.27, -4.45); flagM.userData.s = 0; world.add(flagM); }
+    if (on && !flagM) { const e = FX.G.flag_A_yellow; if (!e) return; flagM = new T.Mesh(e.geo, FX.MATS[e.pk]); flagM.castShadow = false; blob(flagM, 0.9, 0.01); flagM.position.set(-4.45, 0.27, -4.45); flagM.userData.s = 0; world.add(flagM); }
     if (!on && flagM) { world.remove(flagM); flagM = null; }
   }
   function place(G, MATS) {
@@ -516,8 +525,8 @@ window.makeCity3D = function (opt) {
     for (const [x, z] of [[-6.3, 6.3], [6.3, 6.3], [6.35, -2.4], [-6.35, 2.4]]) put('firehydrant', x, z, 0, 0.8, 0);
     for (const [x, z] of [[-6.25, -1.2], [6.25, 3.6], [-3.6, 6.3], [2.4, 6.3]]) put('trash_A', x, z, 0, 1.2, 0);
     // машины на кольце
-    ['car_taxi', 'car_sedan', 'car_hatchback', 'car_police', 'car_stationwagon'].forEach((n, i) => { const m = put(n, 0, 0, 0, 0.55, 0.08, kitG); if (m) cars.push({ m, d: i * 9.5, v: 0.55 + (i % 3) * 0.12, dir: i % 2 ? -1 : 1 }); });
-    bake(stat); kitG.add(stat);
+    ['car_taxi', 'car_sedan', 'car_hatchback', 'car_police', 'car_stationwagon'].forEach((n, i) => { const m = put(n, 0, 0, 0, 0.55, 0.08, kitG); if (m) { m.castShadow = false; m.traverse((o) => { o.castShadow = false; }); } if (m) cars.push({ m, d: i * 9.5, v: 0.55 + (i % 3) * 0.12, dir: i % 2 ? -1 : 1 }); });
+    bake(stat); kitG.add(stat); markShadow();
     // лодки Kenney вместо самодельных
     if (G['boat-sail-a']) {
       boats.forEach((b) => { if (b.own) b.g.visible = false; });
@@ -540,6 +549,22 @@ window.makeCity3D = function (opt) {
   /* ---------- слои игры ---------- */
   const bldG = new T.Group(), ghostG = new T.Group(), ovG = new T.Group(), sprG = new T.Group(), fxG = new T.Group(), walkG = new T.Group();
   world.add(bldG, ghostG, ovG, sprG, fxG, walkG);
+  /* склейка зданий: когда ничего не растёт, части всех зданий с одним материалом рисуются одним вызовом */
+  const batchG = new T.Group(); world.add(batchG); let batchWant = 0, batched = [];
+  function unbatch() { for (const c of [...batchG.children]) { batchG.remove(c); c.geometry.dispose(); } for (const m of batched) m.visible = true; batched = []; }
+  function batchBlds() {
+    unbatch(); const buckets = new Map(), inv = new T.Matrix4().copy(world.matrixWorld).invert(); bldG.updateMatrixWorld(true);
+    for (const g of bldG.children) {
+      const skip = new Set(); if (g.userData.sway) g.userData.sway.traverse((o) => skip.add(o));
+      g.traverse((o) => {
+        if (!o.isMesh || skip.has(o) || !o.visible || o.material.transparent || o.userData.keep) return;
+        const gm = (o.geometry.index ? o.geometry.toNonIndexed() : o.geometry.clone()).applyMatrix4(new T.Matrix4().multiplyMatrices(inv, o.matrixWorld));
+        const k = o.material.uuid; if (!buckets.has(k)) buckets.set(k, { m: o.material, list: [], cast: o.castShadow }); buckets.get(k).list.push(gm); batched.push(o);
+      });
+    }
+    for (const { m, list, cast } of buckets.values()) { const me = new T.Mesh(mergeG(list), m); me.castShadow = cast; me.receiveShadow = true; batchG.add(me); list.forEach((x) => x.dispose()); }
+    for (const o of batched) o.visible = false;
+  }
   const blds = new Map(), pops = [], puffs = [];
   let occupied = new Set(), ghostTop = 0.5;
   const NEEDC = { food: '#ef8a2a', sport: '#1e88e5', know: '#7c5bd6', fest: '#e0a800' };
@@ -561,8 +586,8 @@ window.makeCity3D = function (opt) {
     const g = new T.Group(); let mixer = null, act = {};
     if (PEOPLE) {
       const keys = ['character-female-a', 'character-male-c', 'character-female-d', 'character-male-e'], tpl = PEOPLE[keys[idx % keys.length]];
-      const ch = T.SkeletonUtils ? T.SkeletonUtils.clone(tpl.scene) : tpl.scene.clone(true); ch.traverse((o) => { if (o.isMesh) { o.castShadow = true; o.frustumCulled = false; } }); g.add(ch);
-      if (wc && PEOPLE.wheelchair) { const w = PEOPLE.wheelchair.scene.clone(true); w.traverse((o) => { if (o.isMesh) o.castShadow = true; }); g.add(w); }
+      const ch = T.SkeletonUtils ? T.SkeletonUtils.clone(tpl.scene) : tpl.scene.clone(true); ch.traverse((o) => { if (o.isMesh) { o.castShadow = false; o.frustumCulled = false; } }); g.add(ch); blob(g, 0.34, 0.004);
+      if (wc && PEOPLE.wheelchair) { const w = PEOPLE.wheelchair.scene.clone(true); w.traverse((o) => { if (o.isMesh) o.castShadow = false; }); g.add(w); }
       mixer = new T.AnimationMixer(ch);
       const clip = (n) => tpl.animations.find((a) => a.name === n);
       for (const [k, n] of Object.entries(wc ? { move: 'wheelchair-move-forward', idle: 'wheelchair-sit', cheer: 'wheelchair-look-left' } : { move: 'walk', idle: 'idle', cheer: 'emote-yes' })) { const c = clip(n); if (c) act[k] = mixer.clipAction(c); }
@@ -612,6 +637,7 @@ window.makeCity3D = function (opt) {
     if (fresh) for (let i = 0; i < 10; i++) { const m = new T.Mesh(puffGeo, puffMat), a = (i / 10) * PI * 2; m.position.set(g.position.x, Y0 + 0.05, g.position.z); fxG.add(m); puffs.push({ m, a, t: 0, x: g.position.x, z: g.position.z }); }
   }
   function sync(d) {
+    markShadow(); poke(); unbatch(); batchWant = performance.now() + 700;
     const seen = new Set();
     for (const o of d.list) {
       const k = o.x + ',' + o.y, lv = o.k === 'H' ? (d.ev.get(k) || { level: 1 }).level : 1;
@@ -648,6 +674,7 @@ window.makeCity3D = function (opt) {
 
   /* ---------- тема: день и вечер ---------- */
   function setTheme(dark) {
+    markShadow();
     night = !!dark;
     const sky = night ? '#0f2436' : '#bfe6ee';
     scene.background = new T.Color(sky); scene.fog = new T.Fog(sky, 28, 60);
@@ -702,14 +729,29 @@ window.makeCity3D = function (opt) {
 
   /* ---------- цикл ---------- */
   let last = performance.now(), frames = 0, skipped = 0;
+  // экономия: через 20 с без касаний город рисуется вдвое реже
+  let shadowN = 0, lastPoke = performance.now(), fAcc = 0, fN = 0, fT0 = 0, fpsNow = 0, odd = false;
+  function poke() { lastPoke = performance.now(); }
+  for (const ev of ['pointerdown', 'wheel', 'keydown']) window.addEventListener(ev, poke, { passive: true });
+  function adapt(ms) {
+    fAcc += ms; fN++;
+    if (fAcc < 2500) return;
+    const avg = fAcc / fN; fpsNow = Math.round(1000 / avg); fAcc = 0; fN = 0;
+    if (qForced !== null || quality >= 3 || avg < 24 || performance.now() - fT0 < 3000) return;
+    quality++; renderer.setPixelRatio(QDPR[quality]); resize();
+    if (quality === 2) { sun.shadow.mapSize.set(1024, 1024); if (sun.shadow.map) { sun.shadow.map.dispose(); sun.shadow.map = null; } markShadow(); }
+  }
   function loop(now) {
     requestAnimationFrame(loop); frames++;
     if (document.hidden || !stage.offsetParent) { last = now; skipped++; return; }
+    const busy = fly.length || pops.length || puffs.length || Math.abs(cam.yawT - cam.yaw) > 0.002 || Math.abs(cam.zoomT - cam.zoom) > 0.002;
+    const idle = !busy && now - lastPoke > 20000;
+    if (idle) { odd = !odd; if (odd) { skipped++; return; } } else { odd = false; if (!fT0) fT0 = now; if (now - last < 200) adapt(now - last); }
+    if (batchWant && !pops.length && now > batchWant) { batchWant = 0; batchBlds(); markShadow(); }
+    if (shadowDirty || pops.length) { renderer.shadowMap.needsUpdate = true; shadowDirty = false; shadowN++; }
     const dt = Math.min(0.05, (now - last) / 1000), t = now / 1000; last = now;
     cam.yaw += (cam.yawT - cam.yaw) * Math.min(1, dt * 9); cam.zoom += (cam.zoomT - cam.zoom) * Math.min(1, dt * 9); placeCamera();
-    const a = wPos.array;
-    for (let i = 0; i < a.length; i += 3) { const x = wBase[i], z = wBase[i + 2]; a[i + 1] = 0.05 * Math.sin(x * 0.55 + t * 1.2) + 0.04 * Math.sin(z * 0.7 - t * 0.9) + 0.02 * Math.sin((x + z) * 1.3 + t * 2); }
-    wPos.needsUpdate = true;
+    waterU.uTime.value = t;
     foamMat.opacity = 0.35 + 0.2 * Math.sin(t * 1.6);
     for (const b of boats) { b.g.position.y = (b.y0 || -0.2) + 0.04 * Math.sin(t * 1.4 + b.ph); b.g.rotation.z = 0.06 * Math.sin(t * 1.1 + b.ph); b.g.position.x = b.x + 0.3 * Math.sin(t * 0.12 + b.ph); }
     for (const s of sway) s.rotation.z = 0.035 * Math.sin(t * 1.3 + s.id);
@@ -726,6 +768,7 @@ window.makeCity3D = function (opt) {
     renderer.render(scene, camera);
   }
   requestAnimationFrame(loop);
+  try { if (/[?&]debug/.test(location.search)) window.__city = { scene, renderer }; } catch (e) { }
   setTheme(false);
 
   return {
@@ -733,7 +776,7 @@ window.makeCity3D = function (opt) {
     rotate(dir) { cam.yawT += (dir * PI) / 2; },
     reset() { const k = Math.round((cam.yawT - PI / 4) / (2 * PI)); cam.yawT = PI / 4 + k * 2 * PI; cam.zoomT = 1; },
     screenOf(x, y) { placeCamera(); camera.updateMatrixWorld(); const p = cellPos(x, y); p.y = Y0; p.project(camera); const r = canvas.getBoundingClientRect(); return { x: r.left + ((p.x + 1) / 2) * r.width, y: r.top + ((1 - p.y) / 2) * r.height }; },
-    stats() { return { frames, skipped, hidden: document.hidden, op: !!stage.offsetParent, calls: renderer.info.render.calls, tris: renderer.info.render.triangles, geos: renderer.info.memory.geometries }; },
+    stats() { return { quality, dpr: renderer.getPixelRatio(), fps: fpsNow, shadowN, frames, skipped, hidden: document.hidden, op: !!stage.offsetParent, calls: renderer.info.render.calls, tris: renderer.info.render.triangles, geos: renderer.info.memory.geometries }; },
     view(yaw, zoom) { cam.yaw = cam.yawT = yaw; cam.zoom = cam.zoomT = zoom; }
   };
 };
