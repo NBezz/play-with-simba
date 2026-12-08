@@ -136,6 +136,23 @@ const sq = s => ({ x: s.charCodeAt(0) - 97, y: +s[1] - 1 });
   await p3.locator('#camctl [data-cam="r"]').click(); await p3.waitForTimeout(1200);
   await p3.screenshot({ path: OUT + '/9b-desk-free-rotated.png' });
   console.log('webgl:', await p3.evaluate(() => { const c = document.createElement('canvas'); const g = c.getContext('webgl2') || c.getContext('webgl'); return g ? g.getParameter(g.RENDERER) : 'нет'; }));
+  // связь с «Играй с Симбой»: журнал Симбы в том же браузере даёт идеи (лимит 5 в день)
+  const sb = await browser.newContext({ viewport: { width: 1280, height: 860 }, locale: 'ru-RU' });
+  const p4 = await sb.newPage(); p4.setDefaultTimeout(90000); await p4.route(/fonts\./, r => r.abort()); await route3(p4);
+  await p4.goto(URL, { waitUntil: 'domcontentloaded', timeout: 90000 });
+  const dayJ = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Jerusalem' }).format(new Date());
+  await p4.evaluate((d) => { localStorage.clear(); localStorage.setItem('simba-log', JSON.stringify({ days: { [d]: { hw: 2, win: 1 } }, games: [] })); localStorage.setItem('simba-coach-key', 'k'); }, dayJ);
+  await p4.reload({ waitUntil: 'domcontentloaded', timeout: 90000 }); await p4.waitForTimeout(800);
+  const paws1 = +(await p4.locator('.pill').nth(1).innerText()).trim();
+  console.log('идеи от Симбы (домашка 2, победа 1):', paws1); check(paws1 === 4, 'идеи от Симбы ' + paws1);
+  await p4.evaluate((d) => localStorage.setItem('simba-log', JSON.stringify({ days: { [d]: { hw: 5, win: 1 } }, games: [] })), dayJ);
+  await p4.reload({ waitUntil: 'domcontentloaded', timeout: 90000 }); await p4.waitForTimeout(800);
+  const paws2 = +(await p4.locator('.pill').nth(1).innerText()).trim();
+  console.log('после ещё трёх позиций (лимит 5):', paws2); check(paws2 === 5, 'лимит идей в день ' + paws2);
+  await p4.locator('#tabs [data-tab="ideas"]').click(); await p4.waitForTimeout(300);
+  check(await p4.locator('text=Задачи у Симбы').count() > 0, 'карточка связи с Симбой');
+  await sb.close();
+
   const real = errors.filter((e) => !/ERR_FAILED|Failed to load resource|GPU stall|fonts\./.test(e));
   console.log(real.length ? 'ОШИБКИ:\n' + real.join('\n') : 'ошибок в консоли нет'); real.forEach((e) => check(false, e));
   check(sw <= 393, 'ширина документа ' + sw);

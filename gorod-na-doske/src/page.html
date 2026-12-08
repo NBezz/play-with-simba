@@ -65,6 +65,7 @@ p{margin:0}
 .card h2{font-size:24px;font-weight:700}
 .card h3{font-size:18px;font-weight:500}
 .row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+a.btn{text-decoration:none;color:inherit}
 .btn{min-height:44px;padding:0 14px;border-radius:12px;border:1.5px solid var(--line);background:var(--panel);font-weight:500;display:inline-flex;align-items:center;gap:6px}
 .btn:disabled{opacity:.45;cursor:default}
 .btn.pri{background:var(--acc);border-color:var(--acc);color:#fff}
@@ -226,7 +227,8 @@ const TW = 64, TH = 32;
 const sqn = s => ({ x: s.charCodeAt(0) - 97, y: +s[1] - 1 });
 const cell = (x, y) => String.fromCharCode(97 + x) + (y + 1);
 const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-const today = () => { const d = new Date(); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); };
+// день считаем по Иерусалиму, как «Играй с Симбой», чтобы обе игры меняли день в одну полночь
+const today = () => { try { return new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Jerusalem' }).format(new Date()); } catch (e) { const d = new Date(); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); } };
 const codeOk = c => { const m = /^SIMBA-(\d{4})-([A-Z])$/.exec(String(c).trim().toUpperCase()); if (!m) return false; const d = m[1].split('').map(Number); return CHK[(d[0] * 3 + d[1] * 5 + d[2] * 7 + d[3] * 9) % 10] === m[2]; };
 
 function sampleFree() {
@@ -368,10 +370,43 @@ function ideasHTML() {
   if (I.code) right += `<div class="row"><span class="muted">${tr('codeOkT')}</span><button class="btn" data-act="logout">${tr('changeCode')}</button></div>`;
   right += '</div>';
   if (I.code) right += `<div class="card"><h3>${tr('mates')}</h3><div class="mlist">${MATES.map((m, i) => `<button data-act="mgo" data-i="${i}" aria-current="${i === S.mate}"><span>${i + 1}. ${mt(m)}</span><span class="${I.done.includes(m.id) ? 'ok' : 'muted'}">${I.done.includes(m.id) ? '✓' : '<bdi dir="ltr">+' + m.ideas + '</bdi>'}</span></button>`).join('')}</div></div>`;
+  right += bridgeCard();
   right += `<div class="card"><h3>${tr('spend')}</h3><p>${tr('spendQ')}</p><p>${tr('spendC')}</p><p class="muted">${tr('spendNote', CAP)}</p></div>`;
   return left + `<div class="panel">${right}</div>`;
 }
 function fen(f) { const pos = {}; f.split(' ')[0].split('/').forEach((row, i) => { let x = 0; for (const c of row) { if (/\d/.test(c)) x += +c; else { pos[cell(x, 7 - i)] = c; x++; } } }); return pos; }
+
+
+/* ---------- связь с «Играй с Симбой»: на одном сайте у игр общий браузерный журнал, читаем его, ничего не отправляем ---------- */
+const BR_W = { hw: 1, learn: 1, win: 2, daily: 1 };
+function simbaToday() {
+  let log = null, daily = null, coach = false;
+  try { log = JSON.parse(localStorage.getItem('simba-log') || 'null'); daily = JSON.parse(localStorage.getItem('simba-daily') || 'null'); coach = !!localStorage.getItem('simba-coach-key'); } catch (e) { }
+  if (!log && !daily) return null;
+  const d = today(), x = (log && log.days && log.days[d]) || {};
+  return { day: d, hw: x.hw | 0, learn: x.learn | 0, win: x.win | 0, daily: daily && daily.lastSolved === d ? 1 : 0, coach };
+}
+function claimSimba() {
+  const b = simbaToday(); if (!b) return 0;
+  const I = S.ideas; if (!I.code && b.coach) I.code = 'SIMBA-LINK';
+  if (!I.code) return 0;
+  rollDay();
+  if (!I.br || I.br.day !== b.day) I.br = { day: b.day, hw: 0, learn: 0, win: 0, daily: 0 };
+  let pts = 0; for (const k in BR_W) { pts += Math.max(0, b[k] - (I.br[k] | 0)) * BR_W[k]; I.br[k] = b[k]; }
+  const gain = Math.min(pts, Math.max(0, CAP - I.got)); if (gain > 0) { I.n += gain; I.got += gain; }
+  save(); return gain;
+}
+const simbaUrl = () => '/' + (LANG === 'ru' ? 'ru-' : LANG === 'he' ? 'he-' : '') + 'play-with-simba';
+const onSimbaSite = () => !!simbaToday() || /play-with-simba/.test(location.pathname);
+function bridgeCard() {
+  const b = simbaToday(); if (!b && !onSimbaSite()) return '';
+  let h = `<div class="card"><h3>${tr('brT')}</h3><p>${tr('brIntro')}</p>`;
+  if (b) h += `<p class="muted">${tr('brToday', b)}</p>`;
+  h += `<p class="muted">${tr('brRule')}</p>`;
+  if (!S.ideas.code) h += `<p class="muted">${tr('brNeedCode')}</p>`;
+  return h + `<div class="row"><a class="btn" href="${simbaUrl()}">${tr('brOpen')}</a></div></div>`;
+}
+function pullSimba() { const g = claimSimba(); if (g > 0) { U.msg = tr('brGain', g); sfx('coin'); render(); } }
 
 /* ---------- действия ---------- */
 function say(m) { U.msg = m; render(); }
@@ -518,8 +553,10 @@ function start(data) {
   const src = data && data.free ? data : saved;
   if (src && typeof src === 'object') { const f = fresh(); S = Object.assign(f, src); S.free = Object.assign(f.free, src.free); S.ideas = Object.assign(fresh().ideas, src.ideas); S.pz = src.pz || {}; S.solved = src.solved || []; if (!LEVELS[S.lvl]) S.lvl = 0; if (!MATES[S.mate]) S.mate = 0; }
   LANG = LANGS.includes(S.lang) ? S.lang : (/^he|^iw/i.test(navigator.language || '') ? 'he' : /^en/i.test(navigator.language || '') ? 'en' : 'ru');
-  paintSnd(); applyLang(); render();
+  paintSnd(); applyLang(); render(); pullSimba();
 }
+document.addEventListener('visibilitychange', () => { if (!document.hidden) pullSimba(); });
+window.addEventListener('focus', pullSimba);
 window.claude?.hot?.snapshot?.(() => S);
 if (window.claude?.hot?.ready) window.claude.hot.ready(start); else start(window.claude?.hot?.data ?? {});
 }
