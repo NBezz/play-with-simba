@@ -171,3 +171,14 @@ export function explainBad(fen, uci) {
 }
 export const explainText = (fen, uci, lang, max = 2) => explain(fen, uci, max).map(x => sentence(x, lang)).join(' ');
 export const explainBadText = (fen, uci, lang) => explainBad(fen, uci).map(x => sentence(x, lang)).join(' ');
+// which "Training by theme" set trains what a moment of a game was about: the idea of the best move first (what was
+// missed), then what was wrong with the move played (v177)
+const THEME_OF = {mate: 'mateIn1', backRank: 'backRankMate', skewer: 'skewer', pinWin: 'pin', pin: 'pin', noGuard: 'capturingDefender',
+  deflect: 'deflection', fork: 'fork', free: 'hangingPiece', win: 'hangingPiece', double: 'doubleCheck', discover: 'discoveredAttack',
+  trap: 'trappedPiece', mateThreat: 'mateIn2', promote: 'promotion', hangs: 'hangingPiece', allowsMate: 'mateIn1'};
+export function trainThemes(fen, best, played) {
+  const out = [], add = k => { const th = THEME_OF[k]; if (th && !out.includes(th)) out.push(th); };
+  if (best) for (const x of explain(fen, best, 3)) add(x.k);
+  if (played) for (const x of explainBad(fen, played)) add(x.k);
+  return out;
+}

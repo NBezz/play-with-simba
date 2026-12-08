@@ -19,7 +19,7 @@ const dailyBands = () => ({
 });
 // Training by theme is one generated file too (src/theme-puzzles.js: every puzzle once, and per theme the places of its
 // puzzles). The build serves each theme as its own part (virtual:theme-<name>) and a small index of how many each has.
-export const THEME_NAMES = ['mateIn1', 'mateIn2', 'backRankMate', 'smotheredMate', 'hangingPiece', 'fork', 'pin', 'skewer', 'discoveredAttack', 'doubleCheck', 'deflection', 'attraction', 'sacrifice', 'promotion', 'pawnEndgame', 'rookEndgame'];
+export const THEME_NAMES = ['mateIn1', 'mateIn2', 'backRankMate', 'smotheredMate', 'hangingPiece', 'fork', 'pin', 'skewer', 'discoveredAttack', 'doubleCheck', 'deflection', 'attraction', 'sacrifice', 'trappedPiece', 'capturingDefender', 'promotion', 'pawnEndgame', 'rookEndgame'];
 const themeParts = () => {
   const data = () => { const text = readFileSync(resolve(import.meta.dirname, 'src/theme-puzzles.js'), 'utf8');
     const a = text.indexOf('export const PUZ = ') + 19, b = text.indexOf('export const THEMES = ');

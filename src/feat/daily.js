@@ -3,7 +3,9 @@
 export default X => {
 const {cityEarn, loadDailyAround, findDaily, loadTheme, $, Chess, MATES, app, badges, banner, board, catPop, explainText, h, head, hwEntry, ic, lang, learnEntry, loadThemes, mateStore, panel, pause, pick, pickDaily, pieceSVG, rating, repEntry, respect, setMode, sound, streak, t, themeDone, today, uciMove, winEntry} = X;
 class DailyController {
-  constructor() {
+  // series: {themes: [...]} from a game's review (v177): three puzzles on each idea the game was about, then the next
+  constructor(series) {
+    this.series = Array.isArray(series?.themes) && series.themes.length ? {themes: series.themes.slice(0, 3), i: 0, n: 0} : null;
     app.dataset.phase = 'puzzle';
     head.replaceChildren(h('h2', {class: 'panel-title', text: t('modeDaily')}));
     panel.replaceChildren(h('p', {class: 'fine', text: t('loading')}));
@@ -12,6 +14,12 @@ class DailyController {
   }
   destroy() { clearTimeout(this.timer); this.gone = true; board.clearMarks(); board.clearArrows(); }
   async init() {
+    if (this.series && !this.series.started) {
+      this.series.started = true; this.day = today(); this.rec = streak.forToday(this.day);
+      try { await loadThemes(); } catch {}
+      if (X.controller === this) return this.train(this.series.themes[0]);
+      return;
+    }
     let DAILY;
     // a page left while the puzzles load (or a lost connection) must not end in an error
     try { DAILY = await loadDailyAround(rating.get().r + 50, 150); } catch { if (X.controller === this) panel.replaceChildren(h('p', {class: 'fine', text: t('loadFailed')}), h('button', {type: 'button', class: 'ctl', onclick: () => this.init()}, ic('retry'), t('tryAgain'))); return; }
@@ -39,6 +47,7 @@ class DailyController {
     this.load([p[0], p[1], p[2], p[3], theme]);
     $('.feedback')?.scrollIntoView({block: 'nearest', behavior: 'smooth'});
   }
+  inSeries() { return !!(this.series && this.theme && X.THEME_DATA?.info[this.theme] && this.series.themes[this.series.i] === this.theme && this.series.n < 3); }
   mateEntry() {
     const best = mateStore.get();
     return h('section', {class: 'theme-train mate-train'}, h('h3', {text: t('mateTitle')}), h('p', {class: 'fine', text: t('mateLead')}),
@@ -87,7 +96,7 @@ class DailyController {
     board.set({chess: this.chess, orientation: me, interactive: false, mover: me, last: null});
     const dayName = new Intl.DateTimeFormat(lang, {day: 'numeric', month: 'long', timeZone: 'Asia/Jerusalem'}).format(new Date());
     head.replaceChildren(
-      h('p', {class: 'kicker', text: this.theme && X.THEME_DATA ? t('themeKicker', {name: pick(X.THEME_DATA.info[this.theme].name, lang)}) : this.practice ? t('dailyPracticeKicker') : t('dailyKicker', {d: dayName})}),
+      h('p', {class: 'kicker', text: this.inSeries() ? t('trainFrom', {theme: pick(X.THEME_DATA.info[this.theme].name, lang), n: Math.min(3, this.series.n + 1)}) : this.theme && X.THEME_DATA ? t('themeKicker', {name: pick(X.THEME_DATA.info[this.theme].name, lang)}) : this.practice ? t('dailyPracticeKicker') : t('dailyKicker', {d: dayName})}),
       h('h2', {class: 'question', text: t(me === 'w' ? 'dailyWhite' : 'dailyBlack')}),
       h('p', {class: 'meta'}, t('dailyRating', {r: p[3]}), ' · ', h('a', {href: 'https://lichess.org/training/' + p[0], target: '_blank', rel: 'noopener', text: t('lichessCredit')})));
     this.feedback = h('div', {class: 'feedback', role: 'status'},
@@ -128,7 +137,7 @@ class DailyController {
       !done ? h('button', {type: 'button', class: 'ctl', onclick: () => this.hint()}, ic('hint'), t('hint')) : null,
       !done ? h('button', {type: 'button', class: 'ctl', onclick: () => this.finish('revealed')}, ic('reveal'), t('showSolution')) : null,
       done && !this.practice ? h('button', {type: 'button', class: 'ctl', onclick: () => this.load(this.p, {replay: true})}, ic('retry'), t('dailyAgain')) : null,
-      this.practice ? h('button', {type: 'button', class: 'ctl', onclick: () => { this.practice = false; this.theme = null; this.init(); }}, ic('retry'), t('dailyBack')) : null,
+      this.practice ? h('button', {type: 'button', class: 'ctl', onclick: () => { this.practice = false; this.theme = null; this.series = null; this.init(); }}, ic('retry'), t('dailyBack')) : null,
       done ? h('button', {type: 'button', class: 'ctl strong', onclick: () => this.more()}, t('dailyMore'), ic('next')) : null].filter(Boolean));
   }
   hint() {
@@ -198,6 +207,13 @@ class DailyController {
     const card = panel.querySelector('.streak-card');
     if (card) card.replaceWith(this.streakCard());
     this.renderActions(true);
+    // a series from a game: after three puzzles on an idea, praise and the next idea of that game
+    if (this.inSeries() && ++this.series.n >= 3) {
+      const next = this.series.themes[this.series.i + 1];
+      this.feedback.append(h('p', {class: 'right series-done', text: t('trainDone')}));
+      if (next && X.THEME_DATA?.info[next]) this.actions.prepend(h('button', {type: 'button', class: 'ctl strong series-next', onclick: () => { this.series.i++; this.series.n = 0; this.train(next); }},
+        t('trainNext', {theme: pick(X.THEME_DATA.info[next].name, lang)}), ic('next')));
+    }
   }
 }
 

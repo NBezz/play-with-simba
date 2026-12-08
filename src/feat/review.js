@@ -1,7 +1,7 @@
 // Part of the game loaded on demand: review (see PARTS in app.js). It imports nothing from the page:
 // everything shared comes in through X, and what the page needs back is returned at the end.
 export default X => {
-const {loadStockfish, $, CAP, Chess, MARK, POSE, announce, app, board, bot, clampEval, clearResult, encodeSet, explainBadText, explainText, gameId, h, head, ic, iso, lang, logStore, longDate, makeWorker, openingInfo, ownPositions, ownStore, panel, playWin, sanOf, setMode, severity, stockfishReviewer, stopReview, t, today, winKey, winStore} = X;
+const {loadStockfish, $, CAP, Chess, MARK, POSE, announce, app, board, bot, clampEval, clearResult, encodeSet, explainBadText, explainText, gameId, h, head, ic, iso, lang, logStore, longDate, makeWorker, openingInfo, ownPositions, ownStore, panel, playWin, sanOf, setMode, severity, stockfishReviewer, stopReview, t, today, winKey, winStore, trainThemes, loadThemes, pick} = X;
 function openReview(game) {
   stopReview(); clearResult(); board.clearArrows(); board.setTension(null);
   const moves = game.chess.history({verbose: true});
@@ -135,6 +135,10 @@ function openReview(game) {
       const good = explainText(fens[i], best[i], lang), wrong = explainBadText(fens[i], moves[i].from + moves[i].to + (moves[i].promotion || ''), lang);
       if (wrong) caption.append(h('span', {class: 'rv-why bad'}, h('b', {text: iso(moves[i].san) + ' '}), wrong));
       if (good) caption.append(h('span', {class: 'rv-why good'}, h('b', {text: iso(sanOf(fens[i], best[i])) + ' '}), good));
+      // the idea of this moment, to practise on puzzles from real games (v177)
+      const ths = trainThemes(fens[i], best[i], moves[i].from + moves[i].to + (moves[i].promotion || ''));
+      if (ths.length) loadThemes().then(d => { const k = ths.filter(th => d?.info[th]).slice(0, 2); if (current !== i || !k.length || caption.querySelector('.rv-train')) return;
+        caption.append(h('button', {type: 'button', class: 'ctl rv-train', onclick: () => { stopPlay(); stopReview(); setMode('daily', {puzzle: {themes: k}}); }}, ic('hint'), t('trainThis', {theme: k.map(th => pick(d.info[th].name, lang)).join(', ')}))); }).catch(() => {});
     }
     prevBtn.disabled = i === 0; nextBtn.disabled = i === N - 1;
     list.querySelectorAll('button').forEach(b => b.classList.toggle('active', +b.dataset.k === i && !!moment));
@@ -212,6 +216,16 @@ function openReview(game) {
       list.after(h('section', {class: 'own-card'}, h('h3', {}, ic('hint'), t('ownCard')), h('p', {text: t('ownLead', {n: own.length})}),
         h('button', {type: 'button', class: 'ctl strong', onclick: () => { stopReview(); setMode('hw', {puzzle: 'link:' + code}); }}, ic('next'), t('ownSolve'))));
     }
+    // the ideas the game's moments were about, three puzzles each from the Lichess set at the player's level (v177)
+    const ideas = [];
+    for (const m of top.slice().sort((a, b) => b.loss - a.loss)) for (const th of trainThemes(fens[m.k], best[m.k], moves[m.k].from + moves[m.k].to + (moves[m.k].promotion || ''))) if (!ideas.includes(th)) ideas.push(th);
+    if (ideas.length) loadThemes().then(d => {
+      const known = ideas.filter(th => d?.info[th]).slice(0, 3);
+      if (!known.length || !document.contains(list)) return;
+      list.after(h('section', {class: 'train-card'}, h('h3', {}, ic('hint'), t('trainCard')), h('p', {text: t('trainLead')}),
+        h('ul', {class: 'train-ideas'}, ...known.map(th => h('li', {}, h('strong', {text: pick(d.info[th].name, lang)}), ' ', h('small', {text: pick(d.info[th].what, lang)})))),
+        h('button', {type: 'button', class: 'ctl strong', onclick: () => { stopPlay(); stopReview(); setMode('daily', {puzzle: {themes: known}}); }}, ic('next'), t('trainThis', {theme: known.map(th => pick(d.info[th].name, lang)).join(', ')}))));
+    }).catch(() => {});
     show(top.length ? top[0].k : N - 1, top[0] || null);
   }
   const todo = fens.map((f, i) => i).filter(i => evals[i] === null);

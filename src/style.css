@@ -1571,10 +1571,10 @@ html[data-holiday=hanukkah] #board-host .board{outline:2px solid rgba(255,211,10
 .alert-key.free{background:#2fd17c;box-shadow:0 0 6px #2fd17c;margin-inline-end:.45em}
 @media print{.sq-alert{display:none!important}}
 /* v152: puzzles from the player's own mistakes */
-.own-card{margin:1rem 0;padding:.9rem 1rem;border-radius:14px;border:1px solid rgba(255,161,61,.55);background:linear-gradient(135deg,rgba(255,161,61,.14),rgba(255,61,139,.08));display:grid;gap:.55rem}
-.own-card h3{display:flex;align-items:center;gap:.45rem;margin:0;font-size:1.05rem}
-.own-card p{margin:0;color:var(--soft)}
-.own-card .ctl{justify-self:start}
+.own-card,.train-card{margin:1rem 0;padding:.9rem 1rem;border-radius:14px;border:1px solid rgba(255,161,61,.55);background:linear-gradient(135deg,rgba(255,161,61,.14),rgba(255,61,139,.08));display:grid;gap:.55rem}
+.own-card h3,.train-card h3{display:flex;align-items:center;gap:.45rem;margin:0;font-size:1.05rem}
+.own-card p,.train-card p{margin:0;color:var(--soft)}
+.own-card .ctl,.train-card .ctl{justify-self:start}
 .own-list h4{margin:.9rem 0 .35rem;font-family:var(--display);text-transform:uppercase;letter-spacing:.05em;font-size:.9rem;color:#ffb35c}
 .hw-item.own .hw-date b{color:#ffb35c}
 /* v152: Simba's thoughts, faint arrows of the moves he compared before playing */
@@ -1904,3 +1904,9 @@ html[data-theme=night] .city-svg [fill="#f3ecff"]{fill:#d9cdf2}
 
 /* v172: in the city the lamp stands on the promenade, so the one over the board steps aside */
 #simba-app[data-mode=city] .menorah.on-board{display:none}
+/* v177: training the ideas of a reviewed game on puzzles */
+.train-ideas{list-style:none;margin:.4rem 0 .7rem;padding:0;display:grid;gap:.35rem}
+.train-ideas li{line-height:1.3}
+.train-ideas small{display:block;opacity:.8}
+.rv-why + .rv-train, .review-pos .rv-train{display:flex;margin-top:.5rem;width:fit-content}
+.series-done{font-weight:700}
