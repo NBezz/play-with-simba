@@ -304,9 +304,10 @@ window.makeCity3D = function (opt) {
     const beach = b.ext('beach', [[0, 0], [2.4, -0.55], [2.4, -1], [0, -1]], 17, '#efd59a', 0, 0, -6.3); beach.rotation.y = PI / 2;
     bake(d); d.children.forEach((m) => { m.castShadow = false; });
   }
-  function olive(x, z, s) { const g = new T.Group(), b = mk(g, false); const t1 = b.cyl(0.03, 0.05, 0.3, 6, '#7d6248', 0, 0, 0); t1.rotation.z = 0.25; const t2 = b.cyl(0.025, 0.04, 0.26, 6, '#7d6248', 0.03, 0.08, 0); t2.rotation.z = -0.35; const cr = new T.Group(); cr.position.y = 0.3; g.add(cr); const c = mk(cr, false); [[0, 0.05, 0, 0.17, '#8fa86b'], [0.13, 0.0, 0.05, 0.13, '#7d9a5c'], [-0.12, 0.02, -0.04, 0.14, '#9bb57a'], [0.03, 0.14, -0.06, 0.12, '#88a366'], [-0.04, 0.1, 0.1, 0.11, '#7d9a5c']].forEach(([a, bb, cc, r, col]) => c.sph(r, col, a, bb, cc, 0)); bake(g); blob(g, 0.8, 0.005); g.position.set(x, 0, z); g.scale.setScalar(s); world.add(g); sway.push(cr); return g; }
-  function cypress(x, z, s) { const g = new T.Group(), b = mk(g, false); b.cyl(0.035, 0.045, 0.14, 5, '#6b4a2c', 0, 0, 0); b.cone(0.17, 0.62, 7, '#3d7a3a', 0, 0.1, 0); b.cone(0.12, 0.42, 7, '#4a8c45', 0, 0.48, 0); bake(g); blob(g, 0.55, 0.005); g.position.set(x, 0, z); g.scale.setScalar(s); world.add(g); }
-  function bouga(x, z, s) { const g = new T.Group(), b = mk(g, false); b.sph(0.16, '#4f8f3a', 0, 0.12, 0, 0); b.sph(0.12, '#5ea548', 0.12, 0.08, 0.05, 0); for (let i = 0; i < 9; i++) { const a = i * 2.4; b.sph(0.045, i % 2 ? '#d6338a' : '#ff5fa2', Math.cos(a) * 0.13, 0.12 + (i % 3) * 0.05, Math.sin(a) * 0.12, 0); } bake(g); blob(g, 0.6, 0.005); g.position.set(x, 0, z); g.scale.setScalar(s); world.add(g); }
+  const natG = new T.Group(); world.add(natG); // самодельные деревья: прячутся, когда загрузится лесной пак
+  function olive(x, z, s) { const g = new T.Group(), b = mk(g, false); const t1 = b.cyl(0.03, 0.05, 0.3, 6, '#7d6248', 0, 0, 0); t1.rotation.z = 0.25; const t2 = b.cyl(0.025, 0.04, 0.26, 6, '#7d6248', 0.03, 0.08, 0); t2.rotation.z = -0.35; const cr = new T.Group(); cr.position.y = 0.3; g.add(cr); const c = mk(cr, false); [[0, 0.05, 0, 0.17, '#8fa86b'], [0.13, 0.0, 0.05, 0.13, '#7d9a5c'], [-0.12, 0.02, -0.04, 0.14, '#9bb57a'], [0.03, 0.14, -0.06, 0.12, '#88a366'], [-0.04, 0.1, 0.1, 0.11, '#7d9a5c']].forEach(([a, bb, cc, r, col]) => c.sph(r, col, a, bb, cc, 0)); bake(g); blob(g, 0.8, 0.005); g.position.set(x, 0, z); g.scale.setScalar(s); natG.add(g); sway.push(cr); return g; }
+  function cypress(x, z, s) { const g = new T.Group(), b = mk(g, false); b.cyl(0.035, 0.045, 0.14, 5, '#6b4a2c', 0, 0, 0); b.cone(0.17, 0.62, 7, '#3d7a3a', 0, 0.1, 0); b.cone(0.12, 0.42, 7, '#4a8c45', 0, 0.48, 0); bake(g); blob(g, 0.55, 0.005); g.position.set(x, 0, z); g.scale.setScalar(s); natG.add(g); }
+  function bouga(x, z, s) { const g = new T.Group(), b = mk(g, false); b.sph(0.16, '#4f8f3a', 0, 0.12, 0, 0); b.sph(0.12, '#5ea548', 0.12, 0.08, 0.05, 0); for (let i = 0; i < 9; i++) { const a = i * 2.4; b.sph(0.045, i % 2 ? '#d6338a' : '#ff5fa2', Math.cos(a) * 0.13, 0.12 + (i % 3) * 0.05, Math.sin(a) * 0.12, 0); } bake(g); blob(g, 0.6, 0.005); g.position.set(x, 0, z); g.scale.setScalar(s); natG.add(g); }
   function palm(x, z, s, y = -0.18) {
     const g = new T.Group(), b = mk(g, false); let px = 0, py = 0;
     for (let i = 0; i < 6; i++) { const seg = b.cyl(0.042, 0.052, 0.19, 7, i % 2 ? '#8a6038' : '#9a6e44', px, py, 0); seg.rotation.z = -0.1 - i * 0.02; px += 0.025 + i * 0.006; py += 0.18; }
@@ -434,8 +435,28 @@ window.makeCity3D = function (opt) {
     for (let i = -3; i <= 3; i++) { const x = i * 2.1 + 1.05; if (Math.abs(x) > 7.5) continue; put('bench', x, -6.55, PI, 0.9, -0.03); put(G.bush_C ? 'bush_C' : 'bush', x + 0.55, -6.47, i, 0.75, -0.03); if (G.streetlight_old_single) { put('streetlight_old_single', x - 0.6, -6.45, 0, 0.75, -0.03); halo(x - 0.6, 0.48, -6.45, 0.55); } }
     // парк перед кварталом
     if (G.park_base_decorated_trees) for (let i = -4; i <= 4; i++) put(i % 2 ? 'park_base_decorated_bushes' : 'park_base_decorated_trees', i * 1.2, 6.95, (i & 2) ? PI : 0, 0.6, 0.0);
-    // деревья KayKit
-    if (G.tree_A) [[-7.0, -4.0, 'tree_A'], [7.1, -3.6, 'tree_D'], [-7.8, 2.4, 'tree_C'], [7.9, 5.6, 'tree_E'], [-7.9, 5.2, 'tree_B'], [7.8, -1.9, 'tree_A'], [-3.6, 8.6, 'tree_D'], [3.7, 8.7, 'tree_C'], [-1.1, 8.9, 'tree_E'], [1.2, 8.8, 'tree_A']].forEach(([x, z, n], i) => put(n, x, z, i * 1.3, 0.62 + (i % 3) * 0.06, 0));
+    // лес KayKit Forest Nature Pack: деревья, кусты, камни, трава, холмы (один материал, после bake одна отрисовка)
+    if (G.Tree_1_A) {
+      natG.visible = false;
+      const TR = ['Tree_1_A', 'Tree_3_A', 'Tree_5_B', 'Tree_6_A', 'Tree_2_B', 'Tree_7_B', 'Tree_4_B'];
+      let k = 0; const tree = (x, z, s = 1, y = 0) => { const n = TR[k++ % TR.length]; put(n, x, z, k * 2.39, (n === 'Tree_1_A' || n === 'Tree_3_A' ? 0.27 : 0.2) * s, y); };
+      // боковые аллеи за дорогой
+      for (const sx of [-1, 1]) for (let i = 0; i < 6; i++) { const z = -3.9 + i * 2.05 + (sx > 0 ? 0.9 : 0); tree(sx * (7.35 + (i % 2) * 0.55), z, 0.9 + (i % 3) * 0.12); }
+      // холмы в дальних углах острова, на них рощи
+      for (const sx of [-1, 1]) {
+        put('Hill_12x6x2', sx * 5.9, 8.75, 0, 0.27, -0.02);
+        put('Hill_4x4x2', sx * 7.6, 7.4, sx * 0.3, 0.3, -0.02);
+        for (const [dx, dz] of [[-1.1, -0.15], [0, 0.25], [1.05, -0.1], [-0.5, 0.45]]) tree(sx * 5.9 + dx, 8.75 + dz, 0.95, 0.52);
+        tree(sx * 7.55, 7.35, 1.05, 0.58);
+        put('Bush_4_E', sx * 7.1, 6.55, sx, 0.22, 0); put('Bush_2_D', sx * 4.3, 8.15, -sx, 0.3, 0);
+      }
+      // ещё деревья за парком
+      for (const x of [-2.9, -0.9, 1.1, 3.0]) tree(x, 8.95 + (Math.abs(x) % 2) * 0.15, 0.85);
+      // камни у воды: края пляжа и маяк
+      for (const [n, x, z, s, ry] of [['Rock_1_J', 8.45, -7.25, 0.22, 0.4], ['Rock_3_M', -8.5, -7.15, 0.2, 1.2], ['Rock_2_C', -8.15, -6.6, 0.3, 0.3], ['Rock_5_C', 8.0, -6.55, 0.35, 2], ['Rock_1_D', 6.9, -8.6, 0.32, 1], ['Rock_3_F', 8.4, -8.9, 0.32, 0.2], ['Rock_1_J', 8.8, 3.6, 0.17, 2.2], ['Rock_1_D', -8.75, 1.4, 0.3, 0.7], ['Rock_3_M', -8.7, 6.2, 0.16, 0.1], ['Rock_2_C', 8.65, -2.3, 0.26, 1.4]]) put(n, x, z, ry, s, n === 'Rock_3_F' || n === 'Rock_3_M' ? -0.12 : -0.08);
+      // кусты и трава вдоль дорожек
+      for (let i = 0; i < 18; i++) { const sx = i % 2 ? 1 : -1, z = -5.6 + (i >> 1) * 1.45; put(i % 3 ? 'Grass_2_C' : 'Grass_1_B', sx * (6.55 + ((i * 37) % 7) * 0.08), z, i, 0.32, 0); if (i % 4 === 0) put(i % 8 ? 'Bush_1_C' : 'Bush_3_A', sx * 7.95, z + 0.5, i, 0.3, 0); }
+    } else if (G.tree_A) [[-7.0, -4.0, 'tree_A'], [7.1, -3.6, 'tree_D'], [-7.8, 2.4, 'tree_C'], [7.9, 5.6, 'tree_E'], [-7.9, 5.2, 'tree_B'], [7.8, -1.9, 'tree_A'], [-3.6, 8.6, 'tree_D'], [3.7, 8.7, 'tree_C'], [-1.1, 8.9, 'tree_E'], [1.2, 8.8, 'tree_A']].forEach(([x, z, n], i) => put(n, x, z, i * 1.3, 0.62 + (i % 3) * 0.06, 0));
     for (const [x, z, n] of [[-6.6, 4.8, 'bush_A'], [6.7, -4.8, 'bush_B'], [6.6, 2.3, 'bush_A'], [-6.7, -2.1, 'bush_B']]) put(G[n] ? n : 'bush', x, z, x, 0.7, 0);
     for (const [x, z] of [[-6.3, 6.3], [6.3, 6.3], [6.35, -2.4], [-6.35, 2.4]]) put('firehydrant', x, z, 0, 0.8, 0);
     for (const [x, z] of [[-6.25, -1.2], [6.25, 3.6], [-3.6, 6.3], [2.4, 6.3]]) put('trash_A', x, z, 0, 1.2, 0);

@@ -34,7 +34,7 @@ npm test         # автотест (BROWSER=webkit или chromium)
 
 ## Авторы ассетов (всё CC0)
 
-- KayKit Board Game Bits 1.0 (шахматные фигуры) и KayKit City Builder Bits 1.0 и EXTRA — Kay Lousberg, kaylousberg.com
+- KayKit Forest Nature Pack 1.0 EXTRA (лес, камни, холмы), KayKit Board Game Bits 1.0 (шахматные фигуры) и KayKit City Builder Bits 1.0 и EXTRA — Kay Lousberg, kaylousberg.com
 - Kenney Watercraft Pack, Mini Characters, Interface Sounds, Music Jingles, Music Loops — kenney.nl
 
 Лицензии лежат рядом с файлами в `assets/source/*` и `assets/audio/`.
