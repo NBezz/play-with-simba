@@ -31,10 +31,14 @@ const sq = s => ({ x: s.charCodeAt(0) - 97, y: +s[1] - 1 });
 
   const tile = async (c) => { const { x, y } = sq(c); await page.evaluate(([x, y]) => window.cityDebug.tap(x, y), [x, y]); };
   const obj = tile;
-  const tool = async (t) => { await page.locator(`button.tool[data-t="${t}"]`).click(); };
-  const sols = { 1: ['Kd4'], 2: ['Nd4'], 3: ['Be5'], 4: ['Rc7', 'Bd4'], 5: ['Kc4', 'Nb3', 'Bd5r'] };
-  for (let i = 1; i <= 5; i++) {
+  const tool = async (t) => { const b = page.locator(`button.tool[data-t="${t}"]`); if ((await b.getAttribute('aria-pressed')) !== 'true') await b.click(); };
+  // решения берём из самой игры (подсказки), так проверяются и все головоломки, и подсказки к ним
+  const ids = await page.evaluate(() => window.cityDebug.levels()); const sols = {};
+  for (const id of ids) sols[id] = await page.evaluate((id) => window.cityDebug.sol(id), id);
+  check(ids.length >= 25, 'головоломок ' + ids.length);
+  for (let i = 1; i <= ids.length; i++) {
     await page.locator(`.lvls button[data-i="${i - 1}"]`).click();
+    await page.locator('[data-act="reset"]').click();
     // сначала неверная клетка: превью без постановки
     for (const s of sols[i]) {
       await tool(s[0]);
@@ -46,7 +50,7 @@ const sq = s => ({ x: s.charCodeAt(0) - 97, y: +s[1] - 1 });
     const won = await page.locator('.card.win').count();
     const goal = await page.locator('.goal').innerText();
     check(won, 'головоломка ' + i); console.log(`головоломка ${i}: ${won ? 'решена' : 'НЕ решена'} | ${goal.replace(/\n/g, ' ')}`);
-    if (i === 5) { await page.waitForTimeout(800); await page.screenshot({ path: OUT + '/3-phone-puzzle5-solved.png' }); }
+    if (i === 5 || i === ids.length) { await page.waitForTimeout(800); await page.screenshot({ path: OUT + `/3-phone-puzzle${i}-solved.png` }); }
   }
   // подсказка на чистом уровне 4
   await page.locator('.lvls button[data-i="3"]').click();
