@@ -38,6 +38,8 @@ const themeParts = () => {
   };
 };
 export default {
+  // the real-device check (test/real_devices.py) reaches the local preview from iPhones as bs-local.com
+  preview: {allowedHosts: ['bs-local.com']},
   plugins: [dailyBands(), themeParts()],
   publicDir: false,
   build: {
