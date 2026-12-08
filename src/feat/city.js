@@ -57,7 +57,7 @@ const houseLevel = (i, got) => { const n = BASE.filter(k => got.has(k)).length; 
 const isOpen = k => k === 0 || !!cityStore.get().stars[LEVELS[k - 1].id];
 const night = () => document.documentElement.dataset.theme === 'night';
 // a small picture of a building for the buttons
-const mini = (kind, lvl) => `<svg viewBox="${kind === 'house' ? '-62 -150 124 152' : '-50 -112 100 118'}" aria-hidden="true">${ART[kind](false, lvl)}</svg>`;
+const mini = (kind, lvl) => `<svg viewBox="${kind === 'house' ? '-62 -150 124 152' : '-58 -92 116 106'}" aria-hidden="true">${ART[kind](false, lvl)}</svg>`;
 const pic = ch => { const s = h('span', {class: 'city-ch-pic'}); s.innerHTML = mini(ch === 'mix' ? 'house' : ch, ch === 'mix' ? 3 : undefined); return s; };
 
 class CityController {

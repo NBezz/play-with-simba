@@ -44,6 +44,16 @@ import h3b_d from './art/city/city-house-3b-d.webp?url';
 import h3b_dl from './art/city/city-house-3b-dl.webp?url';
 import h3b_n from './art/city/city-house-3b-n.webp?url';
 import h3b_nl from './art/city/city-house-3b-nl.webp?url';
+import svc_cafe_d from './art/city/city-svc-cafe-d.webp?url';
+import svc_cafe_n from './art/city/city-svc-cafe-n.webp?url';
+import svc_library_d from './art/city/city-svc-library-d.webp?url';
+import svc_library_n from './art/city/city-svc-library-n.webp?url';
+import svc_skate_d from './art/city/city-svc-skate-d.webp?url';
+import svc_skate_n from './art/city/city-svc-skate-n.webp?url';
+import svc_stadium_d from './art/city/city-svc-stadium-d.webp?url';
+import svc_stadium_n from './art/city/city-svc-stadium-n.webp?url';
+import svc_tram_d from './art/city/city-svc-tram-d.webp?url';
+import svc_tram_n from './art/city/city-svc-tram-n.webp?url';
 export const SPRITES = {
   'dreidel-d': [dreidel_d, 90, 113, 32.3, 99.8],
   'dreidel-n': [dreidel_n, 90, 113, 32.3, 99.8],
@@ -87,4 +97,14 @@ export const SPRITES = {
   'house-3b-dl': [h3b_dl, 352, 334, 114.8, 291.0],
   'house-3b-n': [h3b_n, 352, 334, 114.8, 291.0],
   'house-3b-nl': [h3b_nl, 352, 334, 114.8, 291.0],
+  'svc-cafe-d': [svc_cafe_d, 233, 172, 109.7, 113.4],
+  'svc-cafe-n': [svc_cafe_n, 233, 172, 109.7, 113.4],
+  'svc-library-d': [svc_library_d, 240, 199, 109.2, 143.9],
+  'svc-library-n': [svc_library_n, 240, 200, 109.2, 143.9],
+  'svc-skate-d': [svc_skate_d, 258, 187, 113.4, 122.8],
+  'svc-skate-n': [svc_skate_n, 258, 187, 113.4, 122.8],
+  'svc-stadium-d': [svc_stadium_d, 244, 175, 101.2, 124.6],
+  'svc-stadium-n': [svc_stadium_n, 244, 175, 101.2, 124.6],
+  'svc-tram-d': [svc_tram_d, 199, 144, 94.2, 128.4],
+  'svc-tram-n': [svc_tram_n, 199, 144, 94.2, 128.4],
 };

@@ -38,3 +38,15 @@ scales the pictures to the game's size, saves them as WebP and writes `src/city-
 States: `d` day, `dl` day with lit windows (happy), `n` night, `nl` night with lit windows (happy). A square chooses
 `a` or `b` from its file and rank, so a row of houses is not all alike. The villa on the eighth rank and the service
 buildings are still the vector drawings in `src/city-art.js`.
+
+## Services, Hanukkah and the skin passport (version 173)
+
+- `services.py` renders the five services with their white chess piece at the front (KayKit Board Game Bits): the
+  café, library and stadium are built by `index.html` itself (`proc:cafe`, `proc:library`, `proc:stadium`), the skate
+  park and the tram are assembled from Kenney Mini Skate and Train Kit. Each piece is set on the ground and centred
+  where it is placed; `fit` scales the whole scene to the square.
+- The Hanukkah lamp is built too (`proc:hanukkiah:n`, n candles lit), because the packs only have a seven-branched
+  menorah; the dreidel is Kenney's.
+- `skin.json` is the skin passport: the keys every skin needs and the rules its models follow.
+  `python3 scripts/city-render/check-skin.py` says what a skin lacks.
+- Models used from Kenney (CC0) are kept in `art/kenney/` with their textures and licence.
