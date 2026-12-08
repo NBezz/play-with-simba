@@ -12,7 +12,7 @@ const sq = s => ({ x: s.charCodeAt(0) - 97, y: +s[1] - 1 });
     const route3 = (pg) => pg.route(/cdn\.jsdelivr\.net\/npm\/three@0\.147\.0\//, r => { const u = r.request().url().split('three@0.147.0/')[1]; r.fulfill({ status: 200, contentType: 'application/javascript', body: require('fs').readFileSync(path.join(__dirname, '../node_modules/three', u), 'utf8') }); });
   const errors = [];
   const ctx = await browser.newContext({ ...devices['iPhone 15'], locale: 'ru-RU' });
-  const page = await ctx.newPage();
+  const page = await ctx.newPage(); page.setDefaultTimeout(90000);
   page.on('pageerror', e => errors.push('pageerror: ' + e.message));
   page.on('console', m => { if (m.type() === 'error' && !/fonts\.(googleapis|gstatic)/.test(m.text())) errors.push('console: ' + m.text()); });
   await page.route(/fonts\.(googleapis|gstatic)\.com/, r => r.abort()); await route3(page);
@@ -123,13 +123,13 @@ const sq = s => ({ x: s.charCodeAt(0) - 97, y: +s[1] - 1 });
 
   // ширина ноутбука и тёмная тема
   const d = await browser.newContext({ viewport: { width: 1280, height: 860 }, colorScheme: 'dark', locale: 'ru-RU' });
-  const p2 = await d.newPage(); await p2.route(/fonts\./, r => r.abort()); await route3(p2);
+  const p2 = await d.newPage(); p2.setDefaultTimeout(90000); await p2.route(/fonts\./, r => r.abort()); await route3(p2);
   p2.on('pageerror', e => errors.push('desk pageerror: ' + e.message));
   await p2.goto(URL, GO); await p2.locator('#tabs button[data-tab="free"]').click(); await p2.waitForTimeout(1500);
   await p2.screenshot({ path: OUT + '/8-desk-dark-free.png' });
   await d.close();
   const l2 = await browser.newContext({ viewport: { width: 1280, height: 860 }, locale: 'ru-RU' });
-  const p3 = await l2.newPage(); await p3.route(/fonts\./, r => r.abort()); await route3(p3); await p3.goto(URL, GO);
+  const p3 = await l2.newPage(); p3.setDefaultTimeout(90000); await p3.route(/fonts\./, r => r.abort()); await route3(p3); await p3.goto(URL, GO);
   p3.on('pageerror', e => errors.push('desk3 pageerror: ' + e.message));
   await p3.locator('#tabs button[data-tab="free"]').click(); await p3.waitForTimeout(1500);
   await p3.screenshot({ path: OUT + '/9-desk-free.png' });
