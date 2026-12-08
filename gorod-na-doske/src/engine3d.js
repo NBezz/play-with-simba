@@ -1,4 +1,4 @@
-/* Город на доске — 3D-сцена на Three.js (r147), версия 0.3. Только отрисовка: правила живут в logic.js.
+/* Город на доске — 3D-сцена на Three.js (r147), версия 0.5. Только отрисовка: правила живут в logic.js.
    Модели окружения (дорога, машины, фонари, скамейки, кусты): KayKit City Builder Bits, Kay Lousberg, CC0. */
 window.makeCity3D = function (opt) {
   const T = window.THREE;
@@ -384,11 +384,38 @@ window.makeCity3D = function (opt) {
           const list = parts.map((p) => { const g = new T.BufferGeometry(); g.setAttribute('position', new T.BufferAttribute(dec(p.p, Float32Array), 3)); g.setAttribute('normal', new T.BufferAttribute(dec(p.n, Float32Array), 3)); g.setAttribute('uv', new T.BufferAttribute(dec(p.u, Float32Array), 2)); if (p.i) g.setIndex(new T.BufferAttribute(dec(p.i, p.i32 ? Uint32Array : Uint16Array), 1)); return g.index ? g.toNonIndexed() : g; });
           G[name] = { geo: mergeG(list), pk };
         }
-        if (--left === 0) place(G, MATS);
+        if (--left === 0) { place(G, MATS); bakePieces(G, MATS); }
       };
       img.src = pack.texture;
     }
   }
+
+  /* ---------- 3D-фигуры для шахматных задач: один раз рисуем каждую в картинку (KayKit Board Game Bits, CC0) ---------- */
+  let pieceImgs = null; const pieceCbs = [];
+  function bakePieces(G, MATS) {
+    const keys = { K: 'king', Q: 'queen', R: 'rook', B: 'bishop', N: 'knight', P: 'pawn' };
+    if (!G.chess_white_king) return;
+    const W = 160, H = 200, cv = document.createElement('canvas'); cv.width = W; cv.height = H;
+    let r;
+    try { r = new T.WebGLRenderer({ canvas: cv, antialias: true, alpha: true, preserveDrawingBuffer: true }); } catch (e) { return; }
+    r.outputEncoding = T.sRGBEncoding; r.toneMapping = T.ACESFilmicToneMapping; r.toneMappingExposure = 1.0; r.setClearColor(0x000000, 0);
+    const sc = new T.Scene();
+    sc.add(new T.HemisphereLight(0xfff6e8, 0x6b5a48, 0.9));
+    const key = new T.DirectionalLight(0xffffff, 1.6); key.position.set(-2, 4, 3); sc.add(key);
+    const rim = new T.DirectionalLight(0xcfe3ff, 0.7); rim.position.set(2.5, 2, -3); sc.add(rim);
+    const cam = new T.PerspectiveCamera(24, W / H, 0.1, 50); cam.position.set(0, 1.5, 4.55); cam.lookAt(0, 0.86, 0);
+    const out = {};
+    try {
+      for (const [col, pre] of [['w', 'chess_white_'], ['b', 'chess_black_']]) for (const [L, n] of Object.entries(keys)) {
+        const e = G[pre + n]; if (!e) continue;
+        const m = new T.Mesh(e.geo, MATS[e.pk]); m.rotation.y = n === 'knight' ? -PI / 2 + 0.35 : 0.5;
+        sc.add(m); r.render(sc, cam); out[col === 'w' ? L : L.toLowerCase()] = cv.toDataURL('image/png'); sc.remove(m);
+      }
+    } catch (e) { console.warn('pieces', e); }
+    r.dispose(); try { r.forceContextLoss(); } catch (e) { }
+    if (Object.keys(out).length === 12) { pieceImgs = out; pieceCbs.splice(0).forEach((f) => f(out)); }
+  }
+  function onPieces(f) { if (pieceImgs) f(pieceImgs); else pieceCbs.push(f); }
   function place(G, MATS) {
     const stat = new T.Group();
     const put = (name, x, z, ry, s, y = 0.025, to = stat) => { const e = G[name]; if (!e) return null; const m = new T.Mesh(e.geo, MATS[e.pk]); m.position.set(x, y, z); m.rotation.y = ry; m.scale.setScalar(s); m.castShadow = true; m.receiveShadow = true; to.add(m); return m; };
@@ -625,7 +652,7 @@ window.makeCity3D = function (opt) {
   setTheme(false);
 
   return {
-    sync, setTheme, assets, people, cheer,
+    sync, setTheme, assets, people, cheer, onPieces,
     rotate(dir) { cam.yawT += (dir * PI) / 2; },
     reset() { const k = Math.round((cam.yawT - PI / 4) / (2 * PI)); cam.yawT = PI / 4 + k * 2 * PI; cam.zoomT = 1; },
     screenOf(x, y) { placeCamera(); camera.updateMatrixWorld(); const p = cellPos(x, y); p.y = Y0; p.project(camera); const r = canvas.getBoundingClientRect(); return { x: r.left + ((p.x + 1) / 2) * r.width, y: r.top + ((1 - p.y) / 2) * r.height }; },
