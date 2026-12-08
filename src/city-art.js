@@ -57,7 +57,10 @@ export function boardFrame(sx, sy, night) {
 // game's own painting of Ashdod, behind the whole picture)
 export function promenade(sx, sy, night) {
   const w = 8 * S;
-  let out = `<rect x="${sx - 12}" y="${sy - 52}" width="${w + 24}" height="44" fill="${night ? '#5a3f7d' : '#f1d9b3'}"/>` +
+  let out = `<rect x="${sx - 12}" y="${sy - 52}" width="${w + 24}" height="44" fill="${night ? '#5a3f7d' : '#f1d9b3'}"/>`;
+  if (TIL) { for (let x = sx - 12; x < sx + w + 12; x += 100) out += `<image href="${TIL[`walk-${night ? 'n' : 'd'}`]}" x="${x}" y="${sy - 52}" width="${Math.min(100, sx + w + 12 - x)}" height="44" preserveAspectRatio="xMinYMin slice" pointer-events="none"/>`;
+    out += `<path d="M${sx - 12} ${sy - 8.5}h${w + 24}" stroke="${night ? '#2a1d47' : '#a9824f'}" stroke-width="3" opacity=".5"/>`; }
+  out +=
     `<path d="M${sx - 12} ${sy - 52}h${w + 24}" stroke="${night ? '#c9b6ff' : '#fff'}" stroke-width="3"/>`;
   for (let i = 0; i <= 16; i++) { const x = sx - 12 + i * (w + 24) / 16; out += `<path d="M${r(x)} ${sy - 52}v-14" stroke="${night ? '#c9b6ff' : '#ffffff'}" stroke-width="2.4"/>`; }
   out += `<path d="M${sx - 12} ${sy - 66}h${w + 24}" stroke="${night ? '#c9b6ff' : '#ffffff'}" stroke-width="3"/>`;

@@ -39,7 +39,26 @@ def lawn(t, v):
         for dx, dy in [(-2, 0), (2, 0), (0, -2), (0, 2)]: d.ellipse([x + dx - 1.6, y + dy - 1.6, x + dx + 1.6, y + dy + 1.6], fill=c)
         d.ellipse([x - 1, y - 1, x + 1, y + 1], fill=(255, 200, 60))
     noise(im, rnd, 4); return light(im)
+def walk(t):   # the promenade: wooden boardwalk planks running along the sea, 100 × 44 drawn at 200 × 88
+    rnd = random.Random(30); wood = (214, 170, 118) if t == 'd' else (122, 96, 140); gap = tuple(int(a * .62) for a in wood)
+    im = Image.new('RGB', (200, 88), gap); d = ImageDraw.Draw(im); y = 0
+    while y < 88:
+        x = -rnd.randint(0, 120)
+        while x < 200:
+            L = rnd.randint(90, 160); k = rnd.uniform(-12, 10); c = tuple(int(max(0, min(255, a + k))) for a in wood)
+            d.rectangle([x + 1, y + 1, x + L - 2, y + 9], fill=c)
+            for _ in range(3):   # grain
+                gy = y + rnd.randint(2, 8); gx = x + rnd.randint(4, max(5, L - 30)); d.line([gx, gy, gx + rnd.randint(12, 26), gy], fill=tuple(int(a * .9) for a in c))
+            d.point([(x + 5, y + 5), (x + L - 7, y + 5)], fill=tuple(int(a * .55) for a in c))   # nails
+            x += L
+        y += 11
+    W0, H0 = im.size; px = im.load()
+    for yy in range(H0):
+        for xx in range(W0):
+            n = rnd.randint(-4, 4); r_, g_, b_ = px[xx, yy]; px[xx, yy] = (max(0, min(255, r_ + n)), max(0, min(255, g_ + n)), max(0, min(255, b_ + n)))
+    return im
 for t in 'dn':
+    walk(t).save(os.path.join(OUT, f'city-tile-walk-{t}.webp'), 'WEBP', quality=80, method=6)
     for v in (0, 1):
         pave(t, v).save(os.path.join(OUT, f'city-tile-pave{v}-{t}.webp'), 'WEBP', quality=80, method=6)
         lawn(t, v).save(os.path.join(OUT, f'city-tile-lawn{v}-{t}.webp'), 'WEBP', quality=80, method=6)
