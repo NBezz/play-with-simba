@@ -84,7 +84,7 @@ const sprite = key => {
   return `<image href="${url}" x="${r(-ax * k)}" y="${r(MID - ay * k)}" width="${r(w * k)}" height="${r(h * k)}" preserveAspectRatio="none"/>`;
 };
 // the addresses of the pictures a board needs in daylight or at night, to fetch them before they are shown
-export const spriteUrls = night => SPR ? Object.entries(SPR).filter(([k]) => (k.startsWith('house-') || k.startsWith('svc-')) && k.includes(night ? '-n' : '-d')).map(([, p]) => p[0]) : [];
+export const spriteUrls = night => SPR ? Object.entries(SPR).filter(([k]) => /^(house|svc|gift)-/.test(k) && k.includes(night ? '-n' : '-d')).map(([, p]) => p[0]) : [];
 // a picture placed by its anchor at (x, y) on the board, w board units wide
 const placed = (key, x, y, w) => {
   const [url, pw, ph, ax, ay] = SPR[key], k = w / pw;
@@ -277,6 +277,11 @@ Object.assign(ART, {
 for (const k of ['cafe', 'tram', 'library', 'skate', 'stadium']) {
   const drawn = ART[k];
   ART[k] = lit => SPR?.[`svc-${k}-d`] ? sprite(`svc-${k}-${lit ? 'n' : 'd'}`) : drawn(lit);
+}
+// the gifts of the town and the obstacles of the levels, the same way
+for (const k of ['villa', 'lighthouse', 'wheel', 'statue', 'observatory', 'club', 'palm', 'fountain', 'works']) {
+  const drawn = ART[k];
+  ART[k] = lit => SPR?.[`gift-${k}-d`] ? sprite(`gift-${k}-${lit ? 'n' : 'd'}`) : drawn(lit);
 }
 
 export const KINDS = {

@@ -4,6 +4,24 @@
 // picture], 100 px for each unit of the models (a square is 2 units).
 import dreidel_d from './art/city/city-dreidel-d.webp?url';
 import dreidel_n from './art/city/city-dreidel-n.webp?url';
+import gift_club_d from './art/city/city-gift-club-d.webp?url';
+import gift_club_n from './art/city/city-gift-club-n.webp?url';
+import gift_fountain_d from './art/city/city-gift-fountain-d.webp?url';
+import gift_fountain_n from './art/city/city-gift-fountain-n.webp?url';
+import gift_lighthd from './art/city/city-gift-lighthouse-d.webp?url';
+import gift_lighthn from './art/city/city-gift-lighthouse-n.webp?url';
+import gift_observatory_d from './art/city/city-gift-observatory-d.webp?url';
+import gift_observatory_n from './art/city/city-gift-observatory-n.webp?url';
+import gift_palm_d from './art/city/city-gift-palm-d.webp?url';
+import gift_palm_n from './art/city/city-gift-palm-n.webp?url';
+import gift_statue_d from './art/city/city-gift-statue-d.webp?url';
+import gift_statue_n from './art/city/city-gift-statue-n.webp?url';
+import gift_villa_d from './art/city/city-gift-villa-d.webp?url';
+import gift_villa_n from './art/city/city-gift-villa-n.webp?url';
+import gift_wheel_d from './art/city/city-gift-wheel-d.webp?url';
+import gift_wheel_n from './art/city/city-gift-wheel-n.webp?url';
+import gift_works_d from './art/city/city-gift-works-d.webp?url';
+import gift_works_n from './art/city/city-gift-works-n.webp?url';
 import hanukkiah_1_d from './art/city/city-hanukkiah-1-d.webp?url';
 import hanukkiah_1_n from './art/city/city-hanukkiah-1-n.webp?url';
 import hanukkiah_2_d from './art/city/city-hanukkiah-2-d.webp?url';
@@ -57,6 +75,24 @@ import svc_tram_n from './art/city/city-svc-tram-n.webp?url';
 export const SPRITES = {
   'dreidel-d': [dreidel_d, 90, 113, 32.3, 99.8],
   'dreidel-n': [dreidel_n, 90, 113, 32.3, 99.8],
+  'gift-club-d': [gift_club_d, 272, 202, 110.6, 144.3],
+  'gift-club-n': [gift_club_n, 272, 202, 110.6, 144.3],
+  'gift-fountain-d': [gift_fountain_d, 157, 98, 75.0, 56.2],
+  'gift-fountain-n': [gift_fountain_n, 157, 98, 75.0, 56.2],
+  'gift-lighthouse-d': [gift_lighthd, 209, 273, 84.8, 226.8],
+  'gift-lighthouse-n': [gift_lighthn, 209, 273, 84.8, 226.8],
+  'gift-observatory-d': [gift_observatory_d, 213, 164, 105.5, 108.2],
+  'gift-observatory-n': [gift_observatory_n, 213, 164, 105.5, 108.2],
+  'gift-palm-d': [gift_palm_d, 146, 146, 56.2, 134.0],
+  'gift-palm-n': [gift_palm_n, 146, 146, 56.2, 134.0],
+  'gift-statue-d': [gift_statue_d, 168, 174, 83.4, 127.5],
+  'gift-statue-n': [gift_statue_n, 169, 174, 83.4, 127.5],
+  'gift-villa-d': [gift_villa_d, 186, 123, 83.9, 70.7],
+  'gift-villa-n': [gift_villa_n, 186, 123, 83.9, 70.7],
+  'gift-wheel-d': [gift_wheel_d, 191, 166, 73.1, 137.3],
+  'gift-wheel-n': [gift_wheel_n, 191, 166, 73.1, 137.3],
+  'gift-works-d': [gift_works_d, 188, 107, 83.0, 71.7],
+  'gift-works-n': [gift_works_n, 188, 107, 83.0, 71.7],
   'hanukkiah-1-d': [hanukkiah_1_d, 172, 144, 67.5, 134.1],
   'hanukkiah-1-n': [hanukkiah_1_n, 172, 144, 67.5, 134.1],
   'hanukkiah-2-d': [hanukkiah_2_d, 172, 144, 67.5, 134.1],

@@ -69,7 +69,7 @@ function stadium() {
 function kit() {
   const g = new THREE.Group(), mat = (c, o = {}) => new THREE.MeshStandardMaterial({color: c, roughness: .7, metalness: 0, flatShading: true, ...o});
   const box = (w, h, d, c, x, y, z, o) => { const k = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat(c, o)); k.position.set(x, y + h / 2, z); if (o?.roughness === .2) k.name = 'glass'; g.add(k); return k; };
-  const cyl = (rt, rb, h, c, x, y, z, seg = 12, o) => { const k = new THREE.Mesh(new THREE.CylinderGeometry(rt, rb, h, seg), mat(c, o)); k.position.set(x, y + h / 2, z); g.add(k); return k; };
+  const cyl = (rt, rb, h, c, x, y, z, seg = 12, o) => { const k = new THREE.Mesh(new THREE.CylinderGeometry(rt, rb, h, seg), mat(c, o)); k.position.set(x, y + h / 2, z); if (o?.roughness === .2) k.name = 'glass'; g.add(k); return k; };
   const done = () => { g.traverse(c => { if (c.isMesh) { c.castShadow = true; c.receiveShadow = true; } }); return g; };
   return {g, mat, box, cyl, done};
 }
@@ -107,7 +107,84 @@ function library() {
   for (let i = 0; i < 4; i++) box(.06, .22 - i * .02, .16, [0xff7a8a, 0x45b7b0, 0xffd166, 0x2f6fd1][i], -.75 + i * .07, .05, .62);
   return done();
 }
+const G = {roughness: .2};   // glass: glows at night
+// the villa on the eighth rank: white, terracotta roof, a pool and a palm
+function villa() {
+  const {g, box, cyl, done} = kit();
+  box(1.9, .03, 1.7, 0xe9dcc5, 0, 0, 0);
+  box(1.2, .62, .8, 0xfffcf6, -.25, .03, -.35); box(.6, .9, .6, 0xfffcf6, .55, .03, -.45);
+  const roof = (w, d, x, y, z) => { const k = new THREE.Mesh(new THREE.ConeGeometry(Math.hypot(w, d) / 2, .3, 4), new THREE.MeshStandardMaterial({color: 0xd2693c, flatShading: true, roughness: .8})); k.rotation.y = Math.PI / 4; k.scale.set(w / Math.hypot(w, d) * 1.42, 1, d / Math.hypot(w, d) * 1.42); k.position.set(x, y + .15, z); g.add(k); };
+  roof(1.3, .9, -.25, .65, -.35); roof(.7, .7, .55, .93, -.45);
+  for (const x of [-.65, -.3, .05]) box(.2, .26, .02, 0x9fd6ff, x, .25, .06, G);
+  box(.18, .3, .02, 0x9fd6ff, .55, .45, -.14, G);
+  box(.9, .04, .5, 0xffffff, -.35, .03, .5); box(.82, .045, .42, 0x4fc3e8, -.35, .03, .5, {roughness: .1});   // pool
+  cyl(.05, .07, .7, 0x9a6b3f, .65, .03, .55, 6); for (let i = 0; i < 5; i++) { const l = box(.5, .02, .12, 0x4d9a3c, .65, .72, .55); l.rotation.y = i * 1.25; l.rotation.z = -.3; l.geometry.translate(.22, 0, 0); }
+  return done();
+}
+// Ashdod's lighthouse on Yona hill: a triangular prism below, a cylinder above, the lantern on top
+function lighthouse() {
+  const {g, box, cyl, done, mat} = kit();
+  cyl(.85, .95, .22, 0xd9c79c, 0, 0, 0, 10); cyl(.55, .85, .18, 0x8bbf5a, 0, .2, 0, 10);
+  cyl(.38, .38, 1.15, 0xf4f1ea, 0, .38, 0, 3).rotation.y = Math.PI / 6;
+  cyl(.2, .22, 1.05, 0xf4f1ea, 0, 1.53, 0, 14);
+  cyl(.3, .3, .06, 0x5b6573, 0, 2.58, 0, 14);
+  cyl(.15, .15, .22, 0xffe27a, 0, 2.64, 0, 10, G).name = 'glass';
+  cyl(.0, .19, .2, 0xc0392b, 0, 2.86, 0, 10);
+  for (let i = 0; i < 4; i++) box(.06, .12, .02, 0x5b6573, Math.sin(i * 1.6) * .21, 1.8 + i * .18, Math.cos(i * 1.6) * .21);
+  return done();
+}
+// the Ferris wheel
+function wheel() {
+  const {g, box, cyl, done, mat} = kit();
+  box(1.4, .05, .7, 0xe8d6b8, 0, 0, 0);
+  const R = .78, cx = 0, cy = .98, w = new THREE.Group(); w.position.set(cx, cy, 0); g.add(w);
+  const rim = new THREE.Mesh(new THREE.TorusGeometry(R, .03, 6, 32), mat(0xffffff)); w.add(rim);
+  const rim2 = rim.clone(); rim2.scale.setScalar(.55); w.add(rim2);
+  const cols = [0xff7a8a, 0xffd166, 0x45b7b0, 0x2f6fd1];
+  for (let i = 0; i < 10; i++) {
+    const a = i / 10 * Math.PI * 2, sp = new THREE.Mesh(new THREE.BoxGeometry(.02, R, .02), mat(0xffffff)); sp.position.set(Math.sin(a) * R / 2, Math.cos(a) * R / 2, 0); sp.rotation.z = -a; w.add(sp);
+    const cab = new THREE.Mesh(new THREE.BoxGeometry(.16, .14, .16), mat(cols[i % 4])); cab.position.set(Math.sin(a) * R, Math.cos(a) * R - .1, 0); w.add(cab);
+    const lamp = new THREE.Mesh(new THREE.SphereGeometry(.025, 6, 4), mat(0xfff3a0, G)); lamp.name = 'glass'; lamp.position.set(Math.sin(a + .3) * R, Math.cos(a + .3) * R, .04); w.add(lamp);
+  }
+  for (const s of [-1, 1]) { const leg = box(.06, 1.1, .06, 0x8a8f98, s * .35, 0, .12); leg.rotation.z = s * .32; leg.position.x = s * .18; const leg2 = box(.06, 1.1, .06, 0x8a8f98, s * .35, 0, -.12); leg2.rotation.z = s * .32; leg2.position.x = s * .18; }
+  return done();
+}
+// the observatory: a round white building with a silver dome, its slit open to the sky
+function observatory() {
+  const {g, box, cyl, done, mat} = kit();
+  box(1.7, .04, 1.5, 0xdcd3c4, 0, 0, 0);
+  cyl(.52, .55, .62, 0xfbf8f2, 0, .04, 0, 16);
+  const dome = new THREE.Mesh(new THREE.SphereGeometry(.53, 16, 8, 0, Math.PI * 2, 0, Math.PI / 2), mat(0xc9d3df, {metalness: .3, roughness: .4})); dome.position.y = .66; g.add(dome);
+  const slit = new THREE.Mesh(new THREE.BoxGeometry(.16, .56, .5), mat(0x23304a)); slit.position.set(0, .9, .2); slit.rotation.x = -.6; g.add(slit);
+  const tube = cyl(.07, .07, .5, 0x8a8f98, 0, .9, .25, 10); tube.rotation.x = -.7;
+  box(.22, .34, .02, 0x9fd6ff, 0, .14, .54, G); box(.16, .2, .02, 0x9fd6ff, -.36, .3, .4, G);
+  return done();
+}
+// the chess club's house: a white house with a chessboard on its wall and a flag
+function club() {
+  const {g, box, cyl, done} = kit();
+  box(1.9, .04, 1.6, 0xe9dcc5, 0, 0, 0);
+  box(1.5, .8, .9, 0xfffcf6, 0, .04, -.3); box(1.6, .08, 1.0, 0x45b7b0, 0, .84, -.3);
+  for (let i = 0; i < 4; i++) for (let j = 0; j < 4; j++) box(.09, .09, .02, (i + j) % 2 ? 0x2b2b33 : 0xf6f2e8, -.38 + i * .09, .38 + j * .09, .16);
+  box(.38, .38, .015, 0x8a5a2b, -.245, .345, .148);
+  box(.22, .5, .02, 0x2f8f8a, .3, .04, .16); box(.2, .24, .02, 0x9fd6ff, .6, .4, .16, G); box(.2, .24, .02, 0x9fd6ff, -.65, .4, .16, G);
+  cyl(.015, .015, .7, 0x8a8f98, .62, .92, -.55, 6); box(.3, .18, .01, 0x2f6fd1, .78, 1.38, -.55);
+  for (const x of [-.6, .6]) { box(.32, .03, .32, 0xf6f2e8, x, .36, .55); for (let i = 0; i < 4; i++) for (let j = 0; j < 4; j++) if ((i + j) % 2) box(.08, .031, .08, 0x2b2b33, x - .12 + i * .08, .361, .43 + j * .08); box(.04, .36, .04, 0x8a5a2b, x, .0, .55); }
+  return done();
+}
+// the golden statue of Simba: a cat on a stone plinth
+function plinth() {
+  const {box, cyl, done} = kit();
+  box(1.2, .04, 1.2, 0xdcd3c4, 0, 0, 0); box(.7, .12, .7, 0xcfc6b4, 0, .04, 0); box(.5, .42, .5, 0xe9e2d4, 0, .16, 0); box(.6, .06, .6, 0xcfc6b4, 0, .58, 0);
+  return done();
+}
 async function load(name) {
+  if (name === 'proc:villa') return villa();
+  if (name === 'proc:lighthouse') return lighthouse();
+  if (name === 'proc:wheel') return wheel();
+  if (name === 'proc:observatory') return observatory();
+  if (name === 'proc:club') return club();
+  if (name === 'proc:plinth') return plinth();
   if (name === 'proc:cafe') return cafe();
   if (name === 'proc:library') return library();
   if (name === 'proc:stadium') return stadium();
@@ -124,6 +201,7 @@ window.renderModel = async (names, o = {}) => {
     if (o.centre !== false) { const b = new THREE.Box3().setFromObject(raw), c = b.getCenter(new THREE.Vector3()); raw.position.set(-c.x, -b.min.y, -c.z); }
     m.position.set(x, o.lift?.[name] || 0, z); m.rotation.y = rot * Math.PI / 180; m.scale.set(sc * flip, sc, sc);
     m.traverse(c => { if (c.isMesh) { c.castShadow = true; c.receiveShadow = true; if (o.pal && c.material) { c.material = c.material.clone(); c.material.map = emTex(o.pal); }
+      if (o.gold?.includes(name) && c.material) { c.material = c.material.clone(); c.material.color = new THREE.Color(0xffc23a); c.material.emissive = new THREE.Color(0xa06a10); c.material.emissiveIntensity = .55; }
       if ((o.night || o.em) && c.material) { c.material = c.material.clone(); if (o.em) { c.material.emissiveMap = emTex(o.em); c.material.emissive = new THREE.Color(0xffffff); c.material.emissiveIntensity = o.emI ?? 1.2; } } } });
     group.add(m);
   }

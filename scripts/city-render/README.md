@@ -50,3 +50,5 @@ buildings are still the vector drawings in `src/city-art.js`.
 - `skin.json` is the skin passport: the keys every skin needs and the rules its models follow.
   `python3 scripts/city-render/check-skin.py` says what a skin lacks.
 - Models used from Kenney (CC0) are kept in `art/kenney/` with their textures and licence.
+
+- `gifts.py` (version 174) renders the town's gifts and the levels' obstacles: villa, lighthouse, wheel, observatory and club house are built by `index.html`; the palm, fountain, roadworks and the statue's cat are Kenney models (the cat tinted gold with `gold`).
