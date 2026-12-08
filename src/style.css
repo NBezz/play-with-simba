@@ -1910,3 +1910,9 @@ html[data-theme=night] .city-svg [fill="#f3ecff"]{fill:#d9cdf2}
 .train-ideas small{display:block;opacity:.8}
 .rv-why + .rv-train, .review-pos .rv-train{display:flex;margin-top:.5rem;width:fit-content}
 .series-done{font-weight:700}
+/* v178: theme accuracy, mixed training */
+.theme-btn .theme-acc{display:block;opacity:.85}
+.theme-btn.weak .theme-acc{color:var(--warn, #ffb347);font-weight:700;opacity:1}
+.mix-train .ctl{margin-top:.3rem}
+.mix-due{font-weight:700}
+.mix-was strong{display:block}

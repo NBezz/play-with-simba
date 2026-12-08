@@ -51,7 +51,7 @@ async def main():
         # the theme grid: eighteen themes, the new two among them, about 360 puzzles each
         await pg.goto(BASE + '/ru-play-with-simba#daily'); await pg.reload(); await pg.wait_for_timeout(500)
         await pg.wait_for_function("() => document.querySelectorAll('.theme-train:not(.mate-train):not(.win-train) .theme-btn').length >= 18", timeout=10000)
-        grid = await pg.inner_text('.theme-train:not(.mate-train):not(.win-train)')
+        grid = await pg.inner_text('.theme-train:not(.mate-train):not(.win-train):not(.mix-train)')
         check('Eighteen themes, the new two among them', 'Пойманная фигура' in grid and 'Уничтожение защитника' in grid, grid[:300])
         check('About 360 puzzles in a theme', '/360' in grid or '0 из 360' in grid or '360' in grid, grid[:300])
         await pg.click('.theme-btn:has-text("Пойманная фигура")'); await pg.wait_for_timeout(1500)

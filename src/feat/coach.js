@@ -1,7 +1,7 @@
 // Part of the game loaded on demand: coach (see PARTS in app.js). It imports nothing from the page:
 // everything shared comes in through X, and what the page needs back is returned at the end.
 export default X => {
-const {loadQr, loadTheme, loadThemes, coachKey, canSign, $, APP_VERSION, Chess, EMPTY_CELLS, HOMEWORK, LESSONS, TASKS, addDays, app, board, bot, cellsFen, coachDraft, copyText, encodeSet, fenCells, fullFen, h, head, homeworkById, hwStore, hwTitle, ic, iso, keysIn2, lang, learnLog, learnStore, legalFen, linkSet, logStore, longDate, matesIn1, miniBoard, ownStore, packLink, panel, pick, pieceLabel, pieceSVG, printBoard, printOut, rating, repeatStore, sanOf, setMode, streak, t, taskOf, today, unpackLink, waLink} = X;
+const {loadQr, loadTheme, loadThemes, coachKey, canSign, $, APP_VERSION, Chess, EMPTY_CELLS, HOMEWORK, LESSONS, TASKS, addDays, app, board, bot, cellsFen, coachDraft, copyText, encodeSet, fenCells, fullFen, h, head, homeworkById, hwStore, hwTitle, ic, iso, keysIn2, lang, learnLog, learnStore, legalFen, linkSet, logStore, longDate, matesIn1, miniBoard, ownStore, packLink, panel, pick, pieceLabel, pieceSVG, printBoard, printOut, rating, repeatStore, themeStat, sanOf, setMode, streak, t, taskOf, today, unpackLink, waLink} = X;
 function sheetAnswer(set, p) {
   if (p[2]) return p[2];
   const task = taskOf(set, p), c = new Chess(fullFen(p[0]));
@@ -59,7 +59,9 @@ function coachReportData() {
   return {v: 1, k: 'report', d: today(), r: r.r, rd: Math.round(r.rd), n: r.n,
     w: week, g: {w: games.filter(g => g.res === 'w').length, d: games.filter(g => g.res === 'd').length, l: games.filter(g => g.res === 'l').length},
     e: {games: reviewed.length, hung: reviewed.reduce((a, g) => a + (g.hung || 0), 0), missed: reviewed.reduce((a, g) => a + (g.missed || 0), 0), b: reviewed.reduce((a, g) => a + (g.b || 0), 0)},
-    hw: sets, own: [own.length, ownSolved, own.reduce((a, x) => a + x.positions.length, 0)], rep: repeatStore.due().length, s: [st.streak || 0, st.best || 0], c: [learnStore.done(), LESSONS.length], ch: learnLog.hard(3), cs: LESSONS.map(L => learnStore.stars(L.id).filter(Boolean).length)};
+    hw: sets, own: [own.length, ownSolved, own.reduce((a, x) => a + x.positions.length, 0)], rep: repeatStore.due().length, s: [st.streak || 0, st.best || 0], c: [learnStore.done(), LESSONS.length], ch: learnLog.hard(3), cs: LESSONS.map(L => learnStore.stars(L.id).filter(Boolean).length),
+    // the themes with the fewest clean first tries (five tries or more), weakest first (v178)
+    tw: Object.entries(themeStat.get()).filter(([, v]) => v && v.a >= 5).map(([k, v]) => [k, Math.round(100 * v.c / v.a), v.a]).sort((a, b) => a[1] - b[1]).slice(0, 4)};
 }
 async function coachReportPanel() {
   const url = location.origin + location.pathname + '#report=' + await packLink(coachReportData());
@@ -132,6 +134,8 @@ function showGroup() {
 // which themes a summary points at (at most three)
 function weakThemes(x) {
   const num = v => Math.max(0, Math.min(99999, Math.round(+v) || 0)), out = [], add = k => { if (k && !out.includes(k)) out.push(k); };
+  // what the pupil's own theme training shows comes first: themes under 60% clean first tries
+  for (const v of Array.isArray(x.tw) ? x.tw.slice(0, 4) : []) if (Array.isArray(v) && /^[a-zA-Z0-9]{3,24}$/.test(v[0]) && num(v[1]) < 60) add(v[0]);
   const games = num(x.e?.games);
   if (games && num(x.e.hung) >= games) add('hangingPiece');            // a piece left hanging in every reviewed game, on average
   if (games && num(x.e.missed) >= games) { add('fork'); add('pin'); }   // a tactic missed in every game, on average
@@ -171,6 +175,11 @@ function showReport(x) {
       Array.isArray(x.c) ? row(t('modeLearn'), t('learnProgress', {s: num(x.c[0]), n: num(x.c[1])})) : '',
       Array.isArray(x.cs) && x.cs.some(v => num(v)) ? h('tr', {class: 'report-course'}, h('th', {scope: 'row', text: t('reportLessons')}), h('td', {}, h('span', {class: 'course-cells'}, ...LESSONS.map((L, k) => { const got = Math.min(num(x.cs[k]), L.steps.length); return h('span', {class: 'course-cell' + (got >= L.steps.length ? ' full' : got ? ' part' : ''), title: (k + 1) + '. ' + pick(L.title, lang) + ': ' + got + '/' + L.steps.length, text: String(k + 1)}); })))) : '',
       Array.isArray(x.ch) && x.ch.length ? row(t('reportHard'), x.ch.slice(0, 3).filter(v => Array.isArray(v) && LESSONS[num(v[0]) - 1]).map(v => t('reportHardV', {title: pick(LESSONS[num(v[0]) - 1].title, lang), i: num(v[1]), n: num(v[2])})).join('; ')) : '',
+      (() => { const tw = Array.isArray(x.tw) ? x.tw.filter(v => Array.isArray(v) && /^[a-zA-Z0-9]{3,24}$/.test(v[0])).slice(0, 4) : [];
+        if (!tw.length) return '';
+        const cell = h('td', {}), fill = d => cell.textContent = tw.map(v => t('reportThemeV', {name: d?.info[v[0]] ? pick(d.info[v[0]].name, lang) : v[0], p: num(v[1]), n: num(v[2])})).join('; ');
+        fill(X.THEME_DATA); if (!X.THEME_DATA) loadThemes().then(fill);
+        return h('tr', {}, h('th', {scope: 'row', text: t('reportThemes')}), cell); })(),
       row(t('reportStreak'), t('reportStreakV', {s: num(x.s?.[0]), b: num(x.s?.[1])})))),
     sets.length ? h('h3', {text: t('hwTitle')}) : '', sets.length ? h('ul', {class: 'report-sets'}, ...sets) : '',
     h('p', {class: 'fine', text: t('reportNote')}), h('p', {class: 'fine report-trust', text: t('reportTrust')}),

@@ -67,7 +67,7 @@ import bdWeek from './art/badge-week.webp?url';
 import {T, pick, prefix, PUZZLES, PLAYERS, STORIES, VOICE, DONATE, LANGS, OPENINGS, ARCHIVE_NAMES, PIECE_NAMES} from './content.js';
 
 const lang = LANGS.includes(document.documentElement.lang) ? document.documentElement.lang : 'en';
-const APP_VERSION = '177';
+const APP_VERSION = '178';
 // the last few script errors are kept in memory for the "report a problem" text (nothing is sent anywhere)
 const lastErrors = [];
 addEventListener('error', e => { lastErrors.push(String(e.message || e.error || 'error').slice(0, 160) + (e.lineno ? ' @' + e.lineno : '')); if (lastErrors.length > 8) lastErrors.shift(); });
@@ -1086,6 +1086,28 @@ const themeDone = {
   get() { try { return JSON.parse(localStorage.getItem('simba-themes') || '{}'); } catch { return {}; } },
   add(theme, id) { const s = this.get(); s[theme] = [...new Set([...(s[theme] || []), id])]; try { localStorage.setItem('simba-themes', JSON.stringify(s)); } catch {} return s[theme].length; }
 };
+// what the player gets right in each theme, first tries only (v178): {theme: {a: tries, c: clean}}; and theme puzzles
+// missed, which come back after 1, 3, 7 and 21 days like the homework ones: {id: {th, p, box, due}}
+const themeStat = {
+  get() { try { const a = JSON.parse(localStorage.getItem('simba-theme-stat') || '{}'); return a && typeof a === 'object' && !Array.isArray(a) ? a : {}; } catch { return {}; } },
+  add(theme, clean) { const a = this.get(), x = a[theme] ||= {a: 0, c: 0}; x.a++; if (clean) x.c++; try { localStorage.setItem('simba-theme-stat', JSON.stringify(a)); } catch {} },
+  acc(x) { return x && x.a >= 5 ? Math.round(100 * x.c / x.a) : null; }
+};
+const themeRepeat = {
+  all() { try { const a = JSON.parse(localStorage.getItem('simba-theme-repeat') || '{}'); return a && typeof a === 'object' && !Array.isArray(a) ? a : {}; } catch { return {}; } },
+  save(a) { try { localStorage.setItem('simba-theme-repeat', JSON.stringify(a)); } catch {} },
+  // returns what happens next: 'later' (back tomorrow), a number of days, 'learned', or null when it was not a repeat
+  record(th, p, clean) {
+    const a = this.all(), it = a[p[0]], day = today();
+    if (!clean) { a[p[0]] = {th, p: p.slice(0, 4), box: 0, due: addDays(day, 1)}; this.save(a); return 'later'; }
+    if (!it || it.due > day) return null;
+    it.box++;
+    let next;
+    if (it.box >= REPEAT_DAYS.length) { delete a[p[0]]; next = 'learned'; } else { it.due = addDays(day, REPEAT_DAYS[it.box]); next = REPEAT_DAYS[it.box]; }
+    this.save(a); return next;
+  },
+  due(th) { const day = today(); return Object.values(this.all()).filter(it => it && it.due <= day && Array.isArray(it.p) && (!th || it.th === th)).sort((x, y) => x.due < y.due ? -1 : 1); }
+};
 // (daily: src/feat/daily.js, loaded on demand)
 // (puzzle: src/feat/puzzle.js, loaded on demand)
 let nextEventPromise = null;
@@ -1619,7 +1641,7 @@ if (!IN_APP && 'serviceWorker' in navigator && (!navigator.webdriver || (() => {
   addEventListener('offline', () => banner(t('offlineNote'), '', 'seen'));
 }
 // <X> what the parts loaded on demand share with the page (written by the split tool; mutable ones go through accessors)
-const X = {$, addDays, alertsFor, announce, app, APP_VERSION, atNoon, badges, banner, board, bot, Cancelled, canSign, CAP, catLeap, catPop, cellsFen, Chess, cityEarn, clampEval, clearResult, clock, COACH, coachDraft, coachKey, coachReportPanel, get controller() { return controller; }, set controller(v) { controller = v; }, copyText, COVERS, diploma, EMPTY_CELLS, encodeSet, explainBadText, explainText, fenCells, figurine, findDaily, flyCapture, forcesMate, fullFen, gameId, h, head, hideHud, HOMEWORK, homeworkById, homeworkSheet, HUMAN_MAX, HUMAN_MIN, humanElo, hush, HW_KEEP, hwEntry, hwStore, hwTitle, ic, isMate, iso, jerSmallUrl, jerUrl, keysIn2, lang, LANG_I, learnEntry, learnLog, learnStore, legalFen, LESSONS, levelElo, lineMoves, linkSet, loadArchive, loadDailyAround, loadEco, loadQr, loadStockfish, loadTheme, loadThemes, logStore, longDate, makeWorker, MARK, MATES, matesIn1, mateStart, mateStore, MILESTONES, miniBoard, moveWords, openingInfo, openReview, openReviewT, ownPositions, ownStore, packLink, panel, pause, pick, pickDaily, pieceLabel, pieceSVG, PLAYERS, playNow, playWin, pname, POSE, prefix, printBoard, printOut, PUZZLES, puzzleState, rating, renderHud, repAll, repCheckLine, repClean, repeatEntry, repeatSet, repeatStore, repEntry, REPERTOIRE, repFind, repStore, respect, get reviewWorker() { return reviewWorker; }, set reviewWorker(v) { reviewWorker = v; }, sanOf, sanText, savePuzzles, seenOpenings, setMode, severity, sheetToSan, showNextSteps, showOpening, showResult, simbaLineMove, simbaNap, simbaPeek, site, solvedCount, sound, speak, STAGE_KEY, stockfishReviewer, get stopFilm() { return stopFilm; }, set stopFilm(v) { stopFilm = v; }, stopReview, streak, surname, syncPanel, t, taskOf, TASKS, get THEME_DATA() { return THEME_DATA; }, set THEME_DATA(v) { THEME_DATA = v; }, themeDone, THUMB, today, trainThemes, trustOf, tweakFor, uciMove, unpackLink, verifySheet, voice, waLink, winEntry, winKey, winStore};
+const X = {$, addDays, alertsFor, announce, app, APP_VERSION, atNoon, badges, banner, board, bot, Cancelled, canSign, CAP, catLeap, catPop, cellsFen, Chess, cityEarn, clampEval, clearResult, clock, COACH, coachDraft, coachKey, coachReportPanel, get controller() { return controller; }, set controller(v) { controller = v; }, copyText, COVERS, diploma, EMPTY_CELLS, encodeSet, explainBadText, explainText, fenCells, figurine, findDaily, flyCapture, forcesMate, fullFen, gameId, h, head, hideHud, HOMEWORK, homeworkById, homeworkSheet, HUMAN_MAX, HUMAN_MIN, humanElo, hush, HW_KEEP, hwEntry, hwStore, hwTitle, ic, isMate, iso, jerSmallUrl, jerUrl, keysIn2, lang, LANG_I, learnEntry, learnLog, learnStore, legalFen, LESSONS, levelElo, lineMoves, linkSet, loadArchive, loadDailyAround, loadEco, loadQr, loadStockfish, loadTheme, loadThemes, logStore, longDate, makeWorker, MARK, MATES, matesIn1, mateStart, mateStore, MILESTONES, miniBoard, moveWords, openingInfo, openReview, openReviewT, ownPositions, ownStore, packLink, panel, pause, pick, pickDaily, pieceLabel, pieceSVG, PLAYERS, playNow, playWin, pname, POSE, prefix, printBoard, printOut, PUZZLES, puzzleState, rating, renderHud, repAll, repCheckLine, repClean, repeatEntry, repeatSet, repeatStore, repEntry, REPERTOIRE, repFind, repStore, respect, get reviewWorker() { return reviewWorker; }, set reviewWorker(v) { reviewWorker = v; }, sanOf, sanText, savePuzzles, seenOpenings, setMode, severity, sheetToSan, showNextSteps, showOpening, showResult, simbaLineMove, simbaNap, simbaPeek, site, solvedCount, sound, speak, STAGE_KEY, stockfishReviewer, get stopFilm() { return stopFilm; }, set stopFilm(v) { stopFilm = v; }, stopReview, streak, surname, syncPanel, t, taskOf, TASKS, get THEME_DATA() { return THEME_DATA; }, set THEME_DATA(v) { THEME_DATA = v; }, themeDone, themeRepeat, themeStat, THUMB, today, trainThemes, trustOf, tweakFor, uciMove, unpackLink, verifySheet, voice, waLink, winEntry, winKey, winStore};
 // </X>
 // when the first screen has settled, fetch the parts most people open next, so that the first press does not wait
 // (not on a metered connection that asked to save data)
