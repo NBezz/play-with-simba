@@ -1,9 +1,13 @@
 <!DOCTYPE html>
+<!-- Город на доске. © 2026 амута «Цамерет аШивьон» (צמרת השוויון, ע״ר), Ашдод · шахматный клуб «Цамерет-Дюна». -->
 <html lang="ru">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Город на доске</title>
+<title>Город на доске · шахматный клуб «Цамерет-Дюна»</title>
+<meta name="author" content="амута «Цамерет аШивьон» (צמרת השוויון), Ашдод">
+<meta name="copyright" content="© 2026 амута «Цамерет аШивьон» (צמרת השוויון, ע״ר), Ашдод · шахматный клуб «Цамерет-Дюна»">
+<meta name="description" content="Город на доске: детская игра-головоломка шахматного клуба «Цамерет-Дюна» амуты «Цамерет аШивьон», Ашдод.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Rubik:wght@400;500;700&display=swap" rel="stylesheet">
@@ -28,6 +32,7 @@ p{margin:0}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 .top{max-width:1240px;margin:0 auto;padding:14px max(16px,env(safe-area-inset-right)) 4px max(16px,env(safe-area-inset-left));display:flex;align-items:center;gap:10px 14px;flex-wrap:wrap}
 .top h1{font-size:clamp(26px,4.2vw,36px);font-weight:700;letter-spacing:-.02em}
+.top .by{font-size:13px;color:var(--mut,#7a6a55);margin-top:3px}
 .stats{margin-inline-start:auto;display:flex;gap:6px;flex-wrap:wrap}
 .pill{display:inline-flex;align-items:center;gap:6px;padding:5px 11px 5px 7px;border-radius:999px;background:var(--panel);border:1px solid var(--line);font-weight:500;white-space:nowrap;font-variant-numeric:tabular-nums}
 .pill svg{width:22px;height:22px;flex:none}
@@ -114,7 +119,7 @@ details.card ul{margin:6px 0 0;padding-inline-start:20px;display:grid;gap:6px}
 </head>
 <body>
 <header class="top">
-  <h1>Город на доске</h1>
+  <div class="ttl"><h1>Город на доске</h1><div class="by" id="by"></div></div>
   <div class="stats" id="stats" aria-live="polite"></div>
   <div class="snd"><button type="button" id="bfx" aria-pressed="true" aria-label="Звуки"><svg viewBox="0 0 24 24"><path d="M4 9h4l5-4v14l-5-4H4z" fill="currentColor"/><path d="M16 9a4 4 0 0 1 0 6M18.5 6.5a7.5 7.5 0 0 1 0 11" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></button><button type="button" id="bmus" aria-pressed="true" aria-label="Музыка"><svg viewBox="0 0 24 24"><path d="M9 17V5l11-2v12" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/><circle cx="6.5" cy="17.5" r="2.8" fill="currentColor"/><circle cx="17.5" cy="15" r="2.8" fill="currentColor"/></svg></button></div>
 </header>
@@ -137,7 +142,7 @@ details.card ul{margin:6px 0 0;padding-inline-start:20px;display:grid;gap:6px}
   <div class="panel" id="panel"></div>
 </main>
 <main class="game" id="ideas" hidden></main>
-<footer class="foot"><span>Прототип 0.4 · прогресс хранится только в этом браузере, без регистрации · модели окружения: KayKit City Builder Bits + EXTRA (Kay Lousberg), лодки и жители: Kenney Watercraft, Mini Characters; звуки и музыка: Kenney — всё CC0</span><button id="wipe" type="button">Начать всё заново</button></footer>
+<footer class="foot"><span><b id="byf"></b> · Прототип 0.5 · прогресс хранится только в этом браузере, без регистрации · модели: KayKit City Builder Bits + EXTRA, Forest Nature Pack, Board Game Bits (Kay Lousberg), лодки и жители: Kenney Watercraft, Mini Characters; звуки и музыка: Kenney — всё CC0</span><button id="wipe" type="button">Начать всё заново</button></footer>
 
 <svg width="0" height="0" style="position:absolute" aria-hidden="true">
   <defs>
@@ -347,7 +352,7 @@ function fen(f) { const pos = {}; f.split(' ')[0].split('/').forEach((row, i) =>
 /* ---------- действия ---------- */
 function say(m) { U.msg = m; render(); }
 function afterChange() {
-  if (S.tab === 'puzzle') { const l = L(); if (BC.goalMet(l, BC.boardFrom(objs())) && !S.solved.includes(l.id)) { S.solved.push(l.id); U.tool = null; U.msg = ''; sfx('win'); setTimeout(() => G && G.cheer(), 450); } }
+  if (S.tab === 'puzzle') { const l = L(); if (BC.goalMet(l, BC.boardFrom(objs())) && !S.solved.includes(l.id)) { S.solved.push(l.id); U.tool = null; U.msg = ''; sfx('win'); setTimeout(() => G && G.cheer(), 450); if (G && G.coins) G.coins(); } }
   save(); render();
 }
 function placeAt(x, y) {
@@ -404,6 +409,7 @@ function onSquare(q) {
 /* ---------- отрисовка ---------- */
 const main = document.getElementById('main'), ideasEl = document.getElementById('ideas'), panelEl = document.getElementById('panel');
 let G = null, PIECES = null;
+{ const B = BC.BRAND; document.getElementById('by').textContent = 'шахматный клуб «' + B.club + '» · ' + B.city; document.getElementById('byf').textContent = '© ' + new Date().getFullYear() + ' амута «' + B.org + '» (' + B.orgHe + ', ע״ר), ' + B.city; }
 const SND = {}, sndOn = () => S.snd || (S.snd = { fx: true, mus: true });
 ['place', 'click', 'error', 'coin', 'win', 'mate'].forEach(n => { try { SND[n] = new Audio('audio/' + n + '.mp3'); SND[n].preload = 'auto'; SND[n].volume = n === 'win' || n === 'mate' ? 0.7 : 0.55; } catch (e) { } });
 let music = null; try { music = new Audio('audio/music.mp3'); music.loop = true; music.volume = 0.28; } catch (e) { }
@@ -414,7 +420,7 @@ document.addEventListener('pointerdown', () => { if (!audioUnlocked) { audioUnlo
 document.getElementById('bfx').addEventListener('click', () => { sndOn().fx = !sndOn().fx; save(); paintSnd(); sfx('click'); });
 document.getElementById('bmus').addEventListener('click', () => { sndOn().mus = !sndOn().mus; save(); paintSnd(); syncMusic(); });
 function paintSnd() { document.getElementById('bfx').setAttribute('aria-pressed', sndOn().fx); document.getElementById('bmus').setAttribute('aria-pressed', sndOn().mus); }
-try { G = window.makeCity3D && window.makeCity3D({ stage: document.getElementById('stage'), canvas: document.getElementById('cv'), KINDS: BC.KINDS, GL, onPick: (x, y) => onTile(x, y), onRotate: () => { if (!S.rot) { S.rot = true; save(); document.getElementById('rothint').hidden = true; } } }); } catch (e) { console.error(e); G = null; }
+try { G = window.makeCity3D && window.makeCity3D({ brand: BC.BRAND, stage: document.getElementById('stage'), canvas: document.getElementById('cv'), KINDS: BC.KINDS, GL, onPick: (x, y) => onTile(x, y), onRotate: () => { if (!S.rot) { S.rot = true; save(); document.getElementById('rothint').hidden = true; } } }); } catch (e) { console.error(e); G = null; }
 document.getElementById('stagemsg').textContent = G ? '' : 'Не получилось включить 3D. Проверь интернет и обнови страницу.';
 document.getElementById('stagemsg').hidden = !!G;
 setTimeout(() => { if (!S.rot) { S.rot = true; save(); document.getElementById('rothint').hidden = true; } }, 9000);
@@ -424,14 +430,14 @@ if (G) fetch('assets.json').then(r => r.ok ? r.json() : null).then(d => { if (d)
 if (G) fetch('people.json').then(r => r.ok ? r.json() : null).then(d => { if (d) G.people(d); }).catch(() => {});
 if (G) { G.setTheme(isDark()); new MutationObserver(() => G.setTheme(isDark())).observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] }); darkQ && darkQ.addEventListener && darkQ.addEventListener('change', () => G.setTheme(isDark())); }
 if (G && G.onPieces) G.onPieces((m) => { PIECES = m; if (S.tab === 'ideas') render(); });
-window.cityDebug = { tap: (x, y) => onTile(x, y), screenOf: (x, y) => G && G.screenOf(x, y), view: (yw, z) => G && G.view(yw, z), stats: () => G && G.stats() };
+window.cityDebug = { coins: (s) => G && G.coins && G.coins(s), tap: (x, y) => onTile(x, y), screenOf: (x, y) => G && G.screenOf(x, y), view: (yw, z) => G && G.view(yw, z), stats: () => G && G.stats() };
 document.getElementById('camctl').addEventListener('click', e => { const b = e.target.closest('button'); if (!b || !G) return; if (b.dataset.cam === 'l') G.rotate(-1); else if (b.dataset.cam === 'r') G.rotate(1); else G.reset(); });
 function render() {
   document.querySelectorAll('#tabs button').forEach(b => b.setAttribute('aria-selected', b.dataset.tab === S.tab));
   document.getElementById('stats').innerHTML = `<span class="pill" title="Монеты"><svg><use href="#coin"/></svg>${S.free.coins}</span><span class="pill" title="Идеи Симбы"><svg><use href="#paw"/></svg>${S.ideas.n}</span>${freeStar() ? '<span class="pill" title="Звезда доступности"><svg><use href="#star"/></svg>доступность</span>' : ''}`;
   const isI = S.tab === 'ideas'; main.hidden = isI; ideasEl.hidden = !isI;
   if (isI) ideasEl.innerHTML = ideasHTML();
-  else { panelEl.innerHTML = S.tab === 'puzzle' ? puzzlePanel() : freePanel(); if (G) G.sync(sceneData()); }
+  else { panelEl.innerHTML = S.tab === 'puzzle' ? puzzlePanel() : freePanel(); if (G) { G.sync(sceneData()); if (G.flag) G.flag(S.tab === 'puzzle' && S.solved.includes(L().id)); } }
   document.getElementById('rothint').hidden = !!S.rot || !G;
   document.getElementById('wipe').textContent = U.wipe ? 'Точно стереть весь прогресс? Нажми ещё раз' : 'Начать всё заново';
 }
@@ -466,7 +472,7 @@ document.addEventListener('click', e => {
   if (a === 'swap' && sel) { U.swap = true; U.tool = null; return say('Рокировка: нажми второе здание.'); }
   if (a === 'style') { S.free.style = t.dataset.s; if (sel && sel.k === 'H') sel.style = t.dataset.s; save(); return render(); }
   if (a === 'all') { S.free.showAll = !S.free.showAll; save(); return render(); }
-  if (a === 'day') { sfx('coin'); const n = income(); S.free.coins += n; S.free.day += 1; U.msg = `Наступил день ${S.free.day}. Жители заплатили ${n} ${plural(n, ['монету', 'монеты', 'монет'])}.`; return afterChange(); }
+  if (a === 'day') { sfx('coin'); if (G && G.coins) G.coins(BC.evaluate(BC.boardFrom(S.free.board)).map((h) => ({ x: h.x, y: h.y, n: h.happy + 1 }))); const n = income(); S.free.coins += n; S.free.day += 1; U.msg = `Наступил день ${S.free.day}. Жители заплатили ${n} ${plural(n, ['монету', 'монеты', 'монет'])}.`; return afterChange(); }
   if (a === 'sq') return onSquare(t.dataset.q);
   if (a === 'mgo') { S.mate = +t.dataset.i; U.msel = null; U.mwon = false; U.msg = ''; save(); return render(); }
   if (a === 'mreset') { U.msel = null; U.mwon = false; return say(''); }

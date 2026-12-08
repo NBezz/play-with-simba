@@ -1,10 +1,12 @@
-/* Город на доске — 3D-сцена на Three.js (r147), версия 0.5. Только отрисовка: правила живут в logic.js.
+/* Город на доске — 3D-сцена на Three.js (r147), версия 0.5.
+   © 2026 амута «Цамерет аШивьон» (צמרת השוויון, ע״ר), Ашдод · шахматный клуб «Цамерет-Дюна». Только отрисовка: правила живут в logic.js.
    Модели окружения (дорога, машины, фонари, скамейки, кусты): KayKit City Builder Bits, Kay Lousberg, CC0. */
 window.makeCity3D = function (opt) {
   const T = window.THREE;
   if (!T) return null;
   if (T.ColorManagement) T.ColorManagement.legacyMode = false;
   const { stage, canvas, onPick, onRotate } = opt;
+  const BR = opt.brand || { org: 'Цамерет аШивьон', club: 'Цамерет-Дюна', school: 'Цамерет', city: 'Ашдод' };
   let renderer;
   try { renderer = new T.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' }); } catch (e) { return null; }
   renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
@@ -106,6 +108,7 @@ window.makeCity3D = function (opt) {
   const stripeMat = new T.MeshStandardMaterial({ map: tex(stripeTex), roughness: 0.9 });
   const parasolMat = new T.MeshStandardMaterial({ map: tex(cnv(64, 8, (g) => { for (let i = 0; i < 8; i++) { g.fillStyle = i % 2 ? '#fff6ea' : '#1e88e5'; g.fillRect(i * 8, 0, 8, 8); } })), roughness: 0.9, flatShading: true });
   const signMat = new T.MeshStandardMaterial({ map: tex(cnv(256, 64, (g) => { g.fillStyle = '#2f3d4a'; g.fillRect(0, 0, 256, 64); g.strokeStyle = '#f2c230'; g.lineWidth = 4; g.strokeRect(4, 4, 248, 56); g.fillStyle = '#fff6ea'; g.font = '700 38px Rubik, system-ui, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('КАФЕ', 150, 34); g.beginPath(); g.arc(52, 34, 14, 0, PI); g.fill(); g.fillRect(38, 28, 28, 6); g.strokeStyle = '#fff6ea'; g.lineWidth = 3; g.beginPath(); g.arc(68, 36, 6, -PI / 2, PI / 2); g.stroke(); })), roughness: 0.7 });
+  const stadMat = new T.MeshStandardMaterial({ map: tex(cnv(256, 64, (g) => { g.fillStyle = '#173f66'; g.fillRect(0, 0, 256, 64); g.strokeStyle = '#f2c230'; g.lineWidth = 4; g.strokeRect(4, 4, 248, 56); g.fillStyle = '#ffffff'; g.font = '700 30px Rubik, system-ui, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('«' + BR.school.toUpperCase() + '»', 128, 34); })), roughness: 0.6 });
   const graffMat = new T.MeshStandardMaterial({ map: tex(cnv(256, 96, (g) => { g.fillStyle = '#e9ecef'; g.fillRect(0, 0, 256, 96); const C = ['#e4572e', '#1e88e5', '#f2c230', '#49c06e', '#b05be0']; for (let i = 0; i < 14; i++) { g.fillStyle = C[i % 5]; g.beginPath(); g.ellipse(18 * i + 10, 48 + 20 * Math.sin(i * 1.7), 20, 14 + (i % 3) * 6, i, 0, PI * 2); g.fill(); } g.font = '900 44px Rubik, system-ui, sans-serif'; g.textAlign = 'center'; g.lineWidth = 6; g.strokeStyle = '#1f2a30'; g.strokeText('SKATE', 128, 64); g.fillStyle = '#fff'; g.fillText('SKATE', 128, 64); })), roughness: 0.9 });
   const fieldMat = new T.MeshStandardMaterial({ map: tex(cnv(256, 256, (g) => { for (let i = 0; i < 8; i++) { g.fillStyle = i % 2 ? '#4caf50' : '#43a047'; g.fillRect(0, i * 32, 256, 32); } g.strokeStyle = '#ffffff'; g.lineWidth = 4; g.beginPath(); g.arc(128, 128, 32, 0, PI * 2); g.moveTo(16, 128); g.lineTo(240, 128); g.stroke(); g.strokeRect(70, 16, 116, 40); g.strokeRect(70, 200, 116, 40); })), roughness: 0.95 });
   const bookMat = new T.MeshStandardMaterial({ map: tex(cnv(64, 32, (g) => { g.fillStyle = '#fffdf6'; g.fillRect(0, 0, 64, 32); g.fillStyle = '#7f6ad0'; g.fillRect(31, 0, 2, 32); g.fillStyle = 'rgba(0,0,0,.35)'; for (let y = 6; y < 28; y += 5) { g.fillRect(5, y, 22, 2); g.fillRect(37, y, 22, 2); } })) });
@@ -277,6 +280,7 @@ window.makeCity3D = function (opt) {
       for (let i = 0; i < 4; i++) { const a = (i * PI) / 2 + PI / 4, x = Math.sin(a) * 0.46, z = Math.cos(a) * 0.46; b.cyl(0.012, 0.016, 0.5, 6, '#8a8f98', x, Y0 + 0.04, z); const p = b.box(0.12, 0.07, 0.02, '#2f3d4a', x * 0.96, Y0 + 0.56, z * 0.96, a); p.rotation.x = 0.4; b.box(0.1, 0.05, 0.005, lampGlow, x * 0.94, Y0 + 0.555, z * 0.94, a).rotation.x = 0.4; }
       for (let i = 0; i < 8; i++) { const a = (i * PI) / 4; b.cone(0.038, 0.15, 6, '#f7d04a', Math.sin(a) * 0.45, Y0 + 0.3, Math.cos(a) * 0.45); b.sph(0.028, '#f7d04a', Math.sin(a) * 0.45, Y0 + 0.47, Math.cos(a) * 0.45, 0); }
       b.box(0.16, 0.12, 0.05, '#c99a1a', 0, Y0 + 0.04, 0.47);
+      b.box(0.3, 0.075, 0.012, stadMat, 0, Y0 + 0.2, 0.475);
       top = Y0 + 0.66; bs = 1.25;
     } else if (o.k === 'T') {
       b.cyl(0.035, 0.055, 0.26, 6, '#7a5230', 0, Y0, 0);
@@ -304,6 +308,18 @@ window.makeCity3D = function (opt) {
     const beach = b.ext('beach', [[0, 0], [2.4, -0.55], [2.4, -1], [0, -1]], 17, '#efd59a', 0, 0, -6.3); beach.rotation.y = PI / 2;
     bake(d); d.children.forEach((m) => { m.castShadow = false; });
   }
+  // вывеска клуба на набережной: кто построил этот город
+  { const g = new T.Group(), b = mk(g, false);
+    const signTex = tex(cnv(512, 128, (c) => { c.fillStyle = '#7b5a37'; c.fillRect(0, 0, 512, 128); c.fillStyle = '#f6ead2'; c.fillRect(8, 8, 496, 112); c.fillStyle = '#7b5a37';
+      for (let i = 0; i < 4; i++) for (let j = 0; j < 2; j++) if ((i + j) % 2) c.fillRect(22 + i * 14, 34 + j * 14, 14, 14);
+      c.fillStyle = '#3b2a1a'; c.textAlign = 'left'; c.textBaseline = 'middle'; c.font = '700 36px Rubik, system-ui, sans-serif'; c.fillText('Шахматный клуб «' + BR.club + '»', 96, 50);
+      c.font = '500 24px Rubik, system-ui, sans-serif'; c.fillStyle = '#6b5440'; c.fillText('амута «' + BR.org + '» · ' + BR.city, 96, 90); }));
+    const sm = new T.MeshStandardMaterial({ map: signTex, roughness: 0.75 });
+    for (const x of [-0.95, 0.95]) b.box(0.06, 0.62, 0.06, '#5b4129', x, 0, 0);
+    b.box(2.1, 0.52, 0.05, '#5b4129', 0, 0.36, 0);
+    bake(g); const face = new T.Mesh(new T.PlaneGeometry(2.0, 0.5), sm); face.position.set(0, 0.62, 0.03); g.add(face);
+    const back = face.clone(); back.rotation.y = PI; back.position.z = -0.03; g.add(back);
+    g.position.set(-1.2, 0, -6.22); g.scale.setScalar(0.8); world.add(g); }
   const natG = new T.Group(); world.add(natG); // самодельные деревья: прячутся, когда загрузится лесной пак
   function olive(x, z, s) { const g = new T.Group(), b = mk(g, false); const t1 = b.cyl(0.03, 0.05, 0.3, 6, '#7d6248', 0, 0, 0); t1.rotation.z = 0.25; const t2 = b.cyl(0.025, 0.04, 0.26, 6, '#7d6248', 0.03, 0.08, 0); t2.rotation.z = -0.35; const cr = new T.Group(); cr.position.y = 0.3; g.add(cr); const c = mk(cr, false); [[0, 0.05, 0, 0.17, '#8fa86b'], [0.13, 0.0, 0.05, 0.13, '#7d9a5c'], [-0.12, 0.02, -0.04, 0.14, '#9bb57a'], [0.03, 0.14, -0.06, 0.12, '#88a366'], [-0.04, 0.1, 0.1, 0.11, '#7d9a5c']].forEach(([a, bb, cc, r, col]) => c.sph(r, col, a, bb, cc, 0)); bake(g); blob(g, 0.8, 0.005); g.position.set(x, 0, z); g.scale.setScalar(s); natG.add(g); sway.push(cr); return g; }
   function cypress(x, z, s) { const g = new T.Group(), b = mk(g, false); b.cyl(0.035, 0.045, 0.14, 5, '#6b4a2c', 0, 0, 0); b.cone(0.17, 0.62, 7, '#3d7a3a', 0, 0.1, 0); b.cone(0.12, 0.42, 7, '#4a8c45', 0, 0.48, 0); bake(g); blob(g, 0.55, 0.005); g.position.set(x, 0, z); g.scale.setScalar(s); natG.add(g); }
@@ -385,7 +401,7 @@ window.makeCity3D = function (opt) {
           const list = parts.map((p) => { const g = new T.BufferGeometry(); g.setAttribute('position', new T.BufferAttribute(dec(p.p, Float32Array), 3)); g.setAttribute('normal', new T.BufferAttribute(dec(p.n, Float32Array), 3)); g.setAttribute('uv', new T.BufferAttribute(dec(p.u, Float32Array), 2)); if (p.i) g.setIndex(new T.BufferAttribute(dec(p.i, p.i32 ? Uint32Array : Uint16Array), 1)); return g.index ? g.toNonIndexed() : g; });
           G[name] = { geo: mergeG(list), pk };
         }
-        if (--left === 0) { place(G, MATS); bakePieces(G, MATS); }
+        if (--left === 0) { place(G, MATS); bakePieces(G, MATS); FX = { G, MATS }; if (flagOn) flag(true); }
       };
       img.src = pack.texture;
     }
@@ -417,6 +433,37 @@ window.makeCity3D = function (opt) {
     if (Object.keys(out).length === 12) { pieceImgs = out; pieceCbs.splice(0).forEach((f) => f(out)); }
   }
   function onPieces(f) { if (pieceImgs) f(pieceImgs); else pieceCbs.push(f); }
+
+  /* ---------- монеты и флажок из KayKit Board Game Bits (CC0) ---------- */
+  let FX = null, flagOn = false, flagM = null; const fly = [];
+  function coinMesh(gold) { const e = FX.G[gold ? 'coin_gold' : 'coin_silver']; if (!e) return null; const m = new T.Mesh(e.geo, FX.MATS[e.pk]); m.castShadow = true; world.add(m); return m; }
+  // дождь монет над доской (победа) или монеты над домами (конец дня)
+  function coins(spots) {
+    if (!FX || !FX.G.coin_gold) return;
+    if (!spots) for (let i = 0; i < 30; i++) { const m = coinMesh(i % 3 !== 0); if (!m) return; m.position.set((Math.random() - 0.5) * 6.4, 2.6 + Math.random() * 2.4, (Math.random() - 0.5) * 6.4); m.scale.setScalar(0.3); fly.push({ m, vy: -Math.random(), sx: 3 + Math.random() * 5, sz: 2 + Math.random() * 4, t: 0, life: 2.8 + Math.random() * 0.5, rain: true }); }
+    else spots.forEach((c, i) => { for (let j = 0; j < Math.min(3, c.n || 1); j++) { const m = coinMesh(true), p = cellPos(c.x, c.y); m.position.set(p.x + (j - 1) * 0.26, Y0 + 0.7, p.z); m.scale.setScalar(0.001); fly.push({ m, vy: 2.3 + j * 0.25, t: -i * 0.07 - j * 0.12, life: 1.25, pop: true, y0: Y0 + 0.7 }); } });
+  }
+  function stepFx(dt, t) {
+    for (let i = fly.length - 1; i >= 0; i--) {
+      const f = fly[i], m = f.m; f.t += dt; if (f.t < 0) continue;
+      if (f.rain) {
+        f.vy -= 9.5 * dt; m.position.y += f.vy * dt; m.rotation.x += f.sx * dt; m.rotation.z += f.sz * dt;
+        const floor = Y0 + 0.02; if (m.position.y < floor) { m.position.y = floor; f.vy = Math.abs(f.vy) > 0.6 ? -f.vy * 0.42 : 0; f.sx *= 0.6; f.sz *= 0.6; if (!f.vy) { m.rotation.x *= 0.85; m.rotation.z *= 0.85; } }
+        const k = f.life - f.t; m.scale.setScalar(0.3 * Math.max(0.001, Math.min(1, k / 0.35)));
+      } else {
+        const k = f.t / f.life; m.position.y = f.y0 + f.vy * f.t - 2.2 * f.t * f.t; m.rotation.x = PI / 2; m.rotation.z = f.t * 9;
+        m.scale.setScalar(0.27 * Math.min(1, f.t / 0.12) * (k > 0.75 ? Math.max(0.001, (1 - k) / 0.25) : 1));
+      }
+      if (f.t > f.life) { world.remove(m); fly.splice(i, 1); }
+    }
+    if (flagM) { flagM.rotation.y = -0.5 + 0.18 * Math.sin(t * 2.1); const s = flagM.userData.s = Math.min(1, (flagM.userData.s || 0) + dt * 3); flagM.scale.setScalar(0.75 * (s < 1 ? 1 + 0.25 * Math.sin(s * PI) : 1)); }
+  }
+  // флажок на углу доски у решённой головоломки
+  function flag(on) {
+    flagOn = on; if (!FX) return;
+    if (on && !flagM) { const e = FX.G.flag_A_yellow; if (!e) return; flagM = new T.Mesh(e.geo, FX.MATS[e.pk]); flagM.castShadow = true; flagM.position.set(-4.45, 0.27, -4.45); flagM.userData.s = 0; world.add(flagM); }
+    if (!on && flagM) { world.remove(flagM); flagM = null; }
+  }
   function place(G, MATS) {
     const stat = new T.Group();
     const put = (name, x, z, ry, s, y = 0.025, to = stat) => { const e = G[name]; if (!e) return null; const m = new T.Mesh(e.geo, MATS[e.pk]); m.position.set(x, y, z); m.rotation.y = ry; m.scale.setScalar(s); m.castShadow = true; m.receiveShadow = true; to.add(m); return m; };
@@ -667,13 +714,14 @@ window.makeCity3D = function (opt) {
     frameM.hint.opacity = frameM.ghost.opacity = 0.55 + 0.4 * Math.sin(t * 5); hintPlate.opacity = 0.2 + 0.2 * Math.sin(t * 5);
     if (ghostG.children[0]) ghostG.children[0].position.y = 0.04 + 0.03 * Math.sin(t * 4);
     for (const w of walkers) stepWalker(w, dt);
+    stepFx(dt, t);
     renderer.render(scene, camera);
   }
   requestAnimationFrame(loop);
   setTheme(false);
 
   return {
-    sync, setTheme, assets, people, cheer, onPieces,
+    sync, setTheme, assets, people, cheer, onPieces, coins, flag,
     rotate(dir) { cam.yawT += (dir * PI) / 2; },
     reset() { const k = Math.round((cam.yawT - PI / 4) / (2 * PI)); cam.yawT = PI / 4 + k * 2 * PI; cam.zoomT = 1; },
     screenOf(x, y) { placeCamera(); camera.updateMatrixWorld(); const p = cellPos(x, y); p.y = Y0; p.project(camera); const r = canvas.getBoundingClientRect(); return { x: r.left + ((p.x + 1) / 2) * r.width, y: r.top + ((1 - p.y) / 2) * r.height }; },

@@ -1,6 +1,9 @@
-/* Город на доске — правила. Одинаковы в браузере и в проверочном решателе (node). */
+/* Город на доске — правила. Одинаковы в браузере и в проверочном решателе (node).
+   © 2026 амута «Цамерет аШивьон» (צמרת השוויון, ע״ר), Ашдод · шахматный клуб «Цамерет-Дюна». */
 (function (root) {
   const N = 8;
+  // кто делает игру: подписи в городе и на странице берутся отсюда
+  const BRAND = Object.freeze({ org: 'Цамерет аШивьон', orgHe: 'צמרת השוויון', club: 'Цамерет-Дюна', school: 'Цамерет', city: 'Ашдод' });
   // тип здания → фигура, нужда, цена
   const KINDS = {
     H: { piece: 'P', need: null,    name: 'Дом',            cost: 5 },
@@ -68,6 +71,6 @@
     return m;
   }
 
-  const api = { N, KINDS, cover, evaluate, goalMet, boardFrom, key, inB };
+  const api = { N, BRAND, KINDS, cover, evaluate, goalMet, boardFrom, key, inB };
   if (typeof module !== 'undefined') module.exports = api; else root.BC = api;
 })(this);

@@ -10,6 +10,7 @@ html = rep(html, '/*@ENGINE@*/', src('engine3d.js'));
 html = rep(html, '/*@LEVELS@*/[]', JSON.stringify(levels));
 html = rep(html, '/*@MATES@*/[]', JSON.stringify(mates));
 fs.mkdirSync(path.join(__dirname, '../out'), { recursive: true });
+if (!html.includes('Цамерет аШивьон')) throw new Error('нет подписи амуты');
 fs.writeFileSync(path.join(__dirname, '../out/gorod-na-doske.html'), html);
 for (const f of ['assets.json', 'people.json']) fs.copyFileSync(path.join(__dirname, '../assets', f), path.join(__dirname, '../out', f));
 fs.mkdirSync(path.join(__dirname, '../out/audio'), { recursive: true });
