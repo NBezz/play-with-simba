@@ -32,6 +32,11 @@ p{margin:0}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 .top{max-width:1240px;margin:0 auto;padding:14px max(16px,env(safe-area-inset-right)) 4px max(16px,env(safe-area-inset-left));display:flex;align-items:center;gap:10px 14px;flex-wrap:wrap}
 .top h1{font-size:clamp(26px,4.2vw,36px);font-weight:700;letter-spacing:-.02em}
+.lang{display:flex;gap:2px;padding:3px;border-radius:999px;background:var(--panel2,rgba(0,0,0,.05))}
+.lang button{border:0;background:none;font:600 13px Rubik,system-ui,sans-serif;padding:6px 9px;border-radius:999px;color:inherit;cursor:pointer;min-width:34px}
+.lang button[aria-pressed=true]{background:var(--card,#fff);box-shadow:0 1px 3px rgba(0,0,0,.12)}
+.cb,.camctl{direction:ltr}
+[dir=rtl] .goal,[dir=rtl] .row{direction:rtl}
 .top .by{font-size:13px;color:var(--mut,#7a6a55);margin-top:3px}
 .stats{margin-inline-start:auto;display:flex;gap:6px;flex-wrap:wrap}
 .pill{display:inline-flex;align-items:center;gap:6px;padding:5px 11px 5px 7px;border-radius:999px;background:var(--panel);border:1px solid var(--line);font-weight:500;white-space:nowrap;font-variant-numeric:tabular-nums}
@@ -119,30 +124,31 @@ details.card ul{margin:6px 0 0;padding-inline-start:20px;display:grid;gap:6px}
 </head>
 <body>
 <header class="top">
-  <div class="ttl"><h1>Город на доске</h1><div class="by" id="by"></div></div>
+  <div class="ttl"><h1 data-i18n="title">Город на доске</h1><div class="by" id="by"></div></div>
   <div class="stats" id="stats" aria-live="polite"></div>
-  <div class="snd"><button type="button" id="bfx" aria-pressed="true" aria-label="Звуки"><svg viewBox="0 0 24 24"><path d="M4 9h4l5-4v14l-5-4H4z" fill="currentColor"/><path d="M16 9a4 4 0 0 1 0 6M18.5 6.5a7.5 7.5 0 0 1 0 11" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></button><button type="button" id="bmus" aria-pressed="true" aria-label="Музыка"><svg viewBox="0 0 24 24"><path d="M9 17V5l11-2v12" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/><circle cx="6.5" cy="17.5" r="2.8" fill="currentColor"/><circle cx="17.5" cy="15" r="2.8" fill="currentColor"/></svg></button></div>
+  <div class="snd"><button type="button" id="bfx" aria-pressed="true" data-i18n-aria="sounds" aria-label="Звуки"><svg viewBox="0 0 24 24"><path d="M4 9h4l5-4v14l-5-4H4z" fill="currentColor"/><path d="M16 9a4 4 0 0 1 0 6M18.5 6.5a7.5 7.5 0 0 1 0 11" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></button><button type="button" id="bmus" aria-pressed="true" data-i18n-aria="music" aria-label="Музыка"><svg viewBox="0 0 24 24"><path d="M9 17V5l11-2v12" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/><circle cx="6.5" cy="17.5" r="2.8" fill="currentColor"/><circle cx="17.5" cy="15" r="2.8" fill="currentColor"/></svg></button></div>
+  <div class="lang" id="lang" role="group" aria-label="Язык"></div>
 </header>
-<nav class="tabs" aria-label="Режимы"><div role="tablist" id="tabs">
-  <button role="tab" data-tab="puzzle">Головоломки</button>
-  <button role="tab" data-tab="free"><span class="lg">Свободный квартал</span><span class="sm">Квартал</span></button>
-  <button role="tab" data-tab="ideas">Идеи Симбы</button>
+<nav class="tabs" data-i18n-aria="modes" aria-label="Режимы"><div role="tablist" id="tabs">
+  <button role="tab" data-tab="puzzle" data-i18n="tabPuzzle">Головоломки</button>
+  <button role="tab" data-tab="free"><span class="lg" data-i18n="tabFree">Свободный квартал</span><span class="sm" data-i18n="tabFreeShort">Квартал</span></button>
+  <button role="tab" data-tab="ideas" data-i18n="tabIdeas">Идеи Симбы</button>
 </div></nav>
 <main class="game" id="main">
   <div class="stage" id="stage">
-    <canvas id="cv" aria-label="Квартал 8 на 8 у моря в 3D. Нажми клетку, чтобы поставить здание. Проведи пальцем, чтобы повернуть."></canvas>
-    <p class="stagemsg" id="stagemsg">Загружаю 3D-город…</p>
-    <p class="rothint" id="rothint" hidden>Проведи пальцем, чтобы повернуть город. Двумя пальцами можно приблизить.</p>
+    <canvas id="cv" data-i18n-aria="canvas" aria-label="Квартал 8 на 8 у моря в 3D. Нажми клетку, чтобы поставить здание. Проведи пальцем, чтобы повернуть."></canvas>
+    <p class="stagemsg" id="stagemsg" data-i18n="loading3d">Загружаю 3D-город…</p>
+    <p class="rothint" id="rothint" data-i18n="rotHint" hidden>Проведи пальцем, чтобы повернуть город. Двумя пальцами можно приблизить.</p>
     <div class="camctl" id="camctl">
-      <button type="button" data-cam="l" aria-label="Повернуть влево"><svg viewBox="0 0 24 24"><path d="M9 7H4V2M4.6 7A8 8 0 1 1 4 12" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
-      <button type="button" data-cam="0" aria-label="Вернуть вид"><svg viewBox="0 0 24 24"><path d="M4 11l8-7 8 7v9h-5v-6H9v6H4z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg></button>
-      <button type="button" data-cam="r" aria-label="Повернуть вправо"><svg viewBox="0 0 24 24"><path d="M15 7h5V2M19.4 7A8 8 0 1 0 20 12" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+      <button type="button" data-cam="l" data-i18n-aria="camL" aria-label="Повернуть влево"><svg viewBox="0 0 24 24"><path d="M9 7H4V2M4.6 7A8 8 0 1 1 4 12" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+      <button type="button" data-cam="0" data-i18n-aria="cam0" aria-label="Вернуть вид"><svg viewBox="0 0 24 24"><path d="M4 11l8-7 8 7v9h-5v-6H9v6H4z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg></button>
+      <button type="button" data-cam="r" data-i18n-aria="camR" aria-label="Повернуть вправо"><svg viewBox="0 0 24 24"><path d="M15 7h5V2M19.4 7A8 8 0 1 0 20 12" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
     </div>
   </div>
   <div class="panel" id="panel"></div>
 </main>
 <main class="game" id="ideas" hidden></main>
-<footer class="foot"><span><b id="byf"></b> · Прототип 0.5 · прогресс хранится только в этом браузере, без регистрации · модели: KayKit City Builder Bits + EXTRA, Forest Nature Pack, Board Game Bits (Kay Lousberg), лодки и жители: Kenney Watercraft, Mini Characters; звуки и музыка: Kenney — всё CC0</span><button id="wipe" type="button">Начать всё заново</button></footer>
+<footer class="foot"><span><b id="byf"></b> · <span data-i18n="foot">Прототип 0.5 · прогресс хранится только в этом браузере, без регистрации · модели: KayKit City Builder Bits + EXTRA, Forest Nature Pack, Board Game Bits (Kay Lousberg), лодки и жители: Kenney Watercraft, Mini Characters; звуки и музыка: Kenney — всё CC0</span></span><button id="wipe" type="button">Начать всё заново</button></footer>
 
 <svg width="0" height="0" style="position:absolute" aria-hidden="true">
   <defs>
@@ -160,6 +166,9 @@ details.card ul{margin:6px 0 0;padding-inline-start:20px;display:grid;gap:6px}
 /*@LOGIC@*/
 </script>
 <script>
+/*@I18N@*/
+</script>
+<script>
 /*@ENGINE@*/
 </script>
 <script>
@@ -167,28 +176,29 @@ details.card ul{margin:6px 0 0;padding-inline-start:20px;display:grid;gap:6px}
 const BC = window.BC;
 const LEVELS = /*@LEVELS@*/[];
 const MATES = /*@MATES@*/[];
-const TXT = {
-  1: { desc: 'Кафе ходит как король: кормит соседей на всех восьми клетках вокруг. Поставь одно кафе так, чтобы поели все четыре дома.', sol: ['Kd4'] },
-  2: { desc: 'Скейт-площадка ходит как конь, буквой «Г», и перепрыгивает через всё на пути. Найди клетку, откуда конь достаёт до всех четырёх домов.', sol: ['Nd4'] },
-  3: { desc: 'Библиотека ходит как слон: по диагоналям, до первого занятого поля. Одна библиотека должна дотянуться до всех четырёх домов.', sol: ['Be5'] },
-  4: { desc: 'Скалодром ходит как ладья, по прямым. Деревья и дома загораживают путь, как фигуры на доске. Шесть домов и два здания.', sol: ['Rc7', 'Bd4'] },
-  5: { desc: 'На a8 живёт сосед на коляске: ему засчитываются только здания с пандусом, а пандус всего один. Дома у моря уже получают +1. Нужно по 2 очка у каждого дома.', sol: ['Kc4', 'Nb3', 'Bd5r'] }
-};
+const TXT = { 1: { sol: ['Kd4'] }, 2: { sol: ['Nd4'] }, 3: { sol: ['Be5'] }, 4: { sol: ['Rc7', 'Bd4'] }, 5: { sol: ['Kc4', 'Nb3', 'Bd5r'] } };
+const LANGS = window.I18N.list;
+let LANG = 'ru';
+const tr = (k, ...a) => { const D = window.I18N[LANG] || window.I18N.ru; let v = D[k]; if (v === undefined) v = window.I18N.ru[k]; return typeof v === 'function' ? v(...a) : v; };
+const brand = () => (LANG !== 'ru' && BC.BRAND[LANG]) || BC.BRAND;
+const kn = k => tr('k_' + k);
+const mt = m => tr('mate_' + m.id) || m.title, lt = l => tr('lvl_' + l.id) || l.title, ld = l => tr('desc_' + l.id) || '';
 const GL = { H: '♙', K: '♔', N: '♘', B: '♗', R: '♖', Q: '♕' };
-const PIECE = { K: 'король', N: 'конь', B: 'слон', R: 'ладья', Q: 'ферзь' };
-const NEED = { food: ['еда', '#ef8a2a'], sport: ['спорт', '#1e88e5'], know: ['знания', '#7c5bd6'], fest: ['праздник', '#d9a400'], sea: ['море', '#139cb0'] };
+const PIECE = new Proxy({}, { get: (o, k) => tr('p_' + String(k)) });
+const NEEDC = { food: '#ef8a2a', sport: '#1e88e5', know: '#7c5bd6', fest: '#d9a400', sea: '#139cb0' };
+const NEED = new Proxy({}, { get: (o, n) => [tr('n_' + String(n)), NEEDC[n]] });
 const STYLES = {
-  med: { name: 'Средиземноморский', wall: '#fbfaf6', roof: '#d1663b', win: '#2f6fb3' },
-  stone: { name: 'Иерусалимский камень', wall: '#e9d6ad', top: '#d6bf8e', win: '#5b4631' },
-  bauhaus: { name: 'Баухаус', wall: '#f6f4ee', top: '#dedad0', win: '#34424f' },
-  brick: { name: 'Кирпич', wall: '#b9573f', roof: '#5a4a45', win: '#f3e2b8' },
-  wood: { name: 'Дерево', wall: '#b98650', roof: '#6b4024', win: '#f5e3b3' }
+  med: { get name() { return tr('st_med'); }, wall: '#fbfaf6', roof: '#d1663b', win: '#2f6fb3' },
+  stone: { get name() { return tr('st_stone'); }, wall: '#e9d6ad', top: '#d6bf8e', win: '#5b4631' },
+  bauhaus: { get name() { return tr('st_bauhaus'); }, wall: '#f6f4ee', top: '#dedad0', win: '#34424f' },
+  brick: { get name() { return tr('st_brick'); }, wall: '#b9573f', roof: '#5a4a45', win: '#f3e2b8' },
+  wood: { get name() { return tr('st_wood'); }, wall: '#b98650', roof: '#6b4024', win: '#f5e3b3' }
 };
 const PZSTYLE = ['med', 'stone', 'bauhaus', 'brick', 'wood', 'stone'];
 const FT = {
-  H: { name: 'Дом', cost: 5 }, Hw: { name: 'Дом', sub: 'житель на коляске', cost: 5 }, K: { name: 'Кафе', cost: 8 },
-  N: { name: 'Скейт-площадка', cost: 10 }, B: { name: 'Библиотека', cost: 12 }, R: { name: 'Скалодром', cost: 14 },
-  Q: { name: 'Стадион', ideas: 3 }, T: { name: 'Дерево', cost: 0 }, ramp: { name: 'Пандус', cost: 3 }
+  H: { k: 'H', cost: 5 }, Hw: { k: 'H', wcsub: true, cost: 5 }, K: { k: 'K', cost: 8 },
+  N: { k: 'N', cost: 10 }, B: { k: 'B', cost: 12 }, R: { k: 'R', cost: 14 },
+  Q: { k: 'Q', ideas: 3 }, T: { k: 'T', cost: 0 }, ramp: { k: 'ramp', cost: 3 }
 };
 const CAP = 5, CHK = 'ABCDEFGHJK', KEY = 'gorod-na-doske-v1', VS = '︎';
 const TW = 64, TH = 32;
@@ -196,7 +206,6 @@ const TW = 64, TH = 32;
 const sqn = s => ({ x: s.charCodeAt(0) - 97, y: +s[1] - 1 });
 const cell = (x, y) => String.fromCharCode(97 + x) + (y + 1);
 const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-const plural = (n, f) => { const a = n % 10, b = n % 100; return f[(a === 1 && b !== 11) ? 0 : (a >= 2 && a <= 4 && (b < 12 || b > 14)) ? 1 : 2]; };
 const today = () => { const d = new Date(); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); };
 const codeOk = c => { const m = /^SIMBA-(\d{4})-([A-Z])$/.exec(String(c).trim().toUpperCase()); if (!m) return false; const d = m[1].split('').map(Number); return CHK[(d[0] * 3 + d[1] * 5 + d[2] * 7 + d[3] * 9) % 10] === m[2]; };
 
@@ -259,70 +268,65 @@ const chip = (n, off) => `<span class="chip${off ? ' off' : ''}"><i style="backg
 function selHTML() {
   const o = U.sel && objAt(U.sel.x, U.sel.y); if (!o) return '';
   const K = BC.KINDS[o.k], bm = BC.boardFrom(objs()), hv = evalMap(objs()).get(BC.key(o.x, o.y));
-  let sub = o.k === 'T' ? 'Загораживает путь слону, ладье и ферзю.' : o.k === 'H' ? 'Ходит как пешка: растёт до трёх этажей.' : `Ходит как ${PIECE[o.k]}, даёт соседям: ${NEED[K.need][0]}.`;
-  let h = `<div class="card selc"><div class="selh">${icon(o.k, o.wc)}<div><h3>${K.name} на ${cell(o.x, o.y)}</h3><p class="muted">${sub}</p></div></div>`;
+  let sub = o.k === 'T' ? tr('selTree') : o.k === 'H' ? tr('selHouse') : tr('selMoves', PIECE[o.k], NEED[K.need][0]);
+  let h = `<div class="card selc"><div class="selh">${icon(o.k, o.wc)}<div><h3>${tr('selOn', kn(o.k), cell(o.x, o.y))}</h3><p class="muted">${sub}</p></div></div>`;
   if (hv) {
     h += `<div class="chips">${['food', 'sport', 'know'].map(n => chip(n, !hv.needs.includes(n))).join('')}${chip('fest', !hv.fest)}${chip('sea', !hv.sea)}</div>`;
-    h += `<p>Счастье: <b>${hv.happy}</b> · этажей: <b>${hv.level}</b>${hv.happy < goalMin() ? ` · нужно ${goalMin()}` : ''}</p>`;
-    if (o.wc) h += `<p class="muted">Жителю на коляске засчитываются только здания с пандусом.</p>`;
+    h += `<p>${tr('happyLine', hv.happy, hv.level)}${hv.happy < goalMin() ? tr('needMore', goalMin()) : ''}</p>`;
+    if (o.wc) h += `<p class="muted">${tr('wcOnlyRamp')}</p>`;
   } else if (K.need) {
     const n = BC.cover(bm, o).filter(([x, y]) => { const t = bm.get(BC.key(x, y)); return t && t.k === 'H'; }).length;
-    h += `<p>Радует домов: <b>${n}</b>${o.ramp ? ' · с пандусом' : ''}</p>`;
+    h += `<p>${tr('pleases', n)}${o.ramp ? tr('withRamp') : ''}</p>`;
   }
   const acts = [];
   if (S.tab === 'puzzle' && !o.fixed) {
-    acts.push(`<button class="btn" data-act="remove">Убрать в лоток</button>`);
-    if (L().ramps && K.need) acts.push(`<button class="btn" data-act="ramp">${o.ramp ? 'Снять пандус' : 'Поставить пандус'}</button>`);
-    h += `<p class="muted">Нажми пустую клетку, чтобы переставить.</p>`;
+    acts.push(`<button class="btn" data-act="remove">${tr('toTray')}</button>`);
+    if (L().ramps && K.need) acts.push(`<button class="btn" data-act="ramp">${o.ramp ? tr('rampOff') : tr('rampOn')}</button>`);
+    h += `<p class="muted">${tr('moveHint')}</p>`;
   }
   if (S.tab === 'free') {
-    acts.push(`<button class="btn" data-act="remove">Снести · вернётся ${refund(o)}</button>`);
-    if (K.need) acts.push(`<button class="btn" data-act="ramp">${o.ramp ? 'Снять пандус' : 'Пандус · 3 монеты'}</button>`);
-    if (o.k !== 'T') acts.push(`<button class="btn" data-act="swap" ${S.ideas.n < 1 ? 'disabled' : ''}>Рокировка · 1 идея</button>`);
+    acts.push(`<button class="btn" data-act="remove">${tr('demolish', refund(o))}</button>`);
+    if (K.need) acts.push(`<button class="btn" data-act="ramp">${o.ramp ? tr('rampOff') : tr('rampBuy')}</button>`);
+    if (o.k !== 'T') acts.push(`<button class="btn" data-act="swap" ${S.ideas.n < 1 ? 'disabled' : ''}>${tr('castle')}</button>`);
   }
   if (acts.length) h += `<div class="row">${acts.join('')}</div>`;
   return h + '</div>';
 }
 
-const RULES = `<details class="card"><summary>Как играть</summary><ul>
-<li>Каждое здание радует соседние дома так, как ходит его фигура. Слон, ладья и ферзь бьют до первого занятого поля.</li>
-<li>Счастье дома: разные нужды (еда, спорт, знания) + праздник + море. 2 очка дают второй этаж, 3 и больше дают третий.</li>
-<li>Дом на 8-й горизонтали видит море: +1, как превращение пешки.</li>
-<li>Жителю на коляске засчитываются только здания с пандусом.</li>
-<li>Выбери здание и нажми клетку: подсветятся поля, которые оно радует. Нажми ту же клетку ещё раз, и здание встанет.</li></ul></details>`;
+const RULES = () => `<details class="card"><summary>${tr('rules')}</summary><ul>${tr('rulesList').map(x => `<li>${x}</li>`).join('')}</ul></details>`;
 
 function puzzlePanel() {
   const l = L(), t = TXT[l.id], list = objs(), ev = BC.evaluate(BC.boardFrom(list)), happy = ev.filter(h => h.happy >= l.goal.min).length, won = BC.goalMet(l, BC.boardFrom(list));
   const left = trayLeft();
-  let h = `<div class="card${won ? ' win' : ''}"><div class="lvls">${LEVELS.map((v, i) => `<button data-act="lvl" data-i="${i}" aria-current="${i === S.lvl}" class="${S.solved.includes(v.id) ? 'done' : ''}" aria-label="Головоломка ${i + 1}">${i + 1}</button>`).join('')}</div>`;
-  h += `<h2>${l.title}</h2><p>${t.desc}</p><div class="goal"><span>Цель: у каждого дома ${l.goal.min} ${plural(l.goal.min, ['очко', 'очка', 'очков'])}</span><span>довольны ${happy} из ${ev.length}</span></div>`;
-  if (won) h += `<p class="msg">Решено! Все жители довольны.</p><div class="row">${S.lvl < LEVELS.length - 1 ? '<button class="btn pri" data-act="next">Следующая головоломка</button>' : '<button class="btn pri" data-act="tab" data-t="free">Все пять решены. В свободный квартал</button>'}</div>`;
+  let h = `<div class="card${won ? ' win' : ''}"><div class="lvls">${LEVELS.map((v, i) => `<button data-act="lvl" data-i="${i}" aria-current="${i === S.lvl}" class="${S.solved.includes(v.id) ? 'done' : ''}" aria-label="${tr('pzN', i + 1)}">${i + 1}</button>`).join('')}</div>`;
+  h += `<h2>${lt(l)}</h2><p>${ld(l)}</p><div class="goal"><span>${tr('goal', l.goal.min)}</span><span>${tr('goalHappy', happy, ev.length)}</span></div>`;
+  if (won) h += `<p class="msg">${tr('solved')}</p><div class="row">${S.lvl < LEVELS.length - 1 ? `<button class="btn pri" data-act="next">${tr('nextPz')}</button>` : `<button class="btn pri" data-act="tab" data-t="free">${tr('allSolved')}</button>`}</div>`;
   h += '</div>';
-  const tools = Object.keys(left).filter(k => left[k] > 0 || l.tray.includes(k)).map(k => `<button class="tool" data-act="tool" data-t="${k}" aria-pressed="${U.tool === k}" ${left[k] ? '' : 'disabled'}>${icon(k)}<span>${BC.KINDS[k].name}<small>${PIECE[k]} · осталось ${left[k]}</small></span></button>`);
-  if (l.ramps) tools.push(`<button class="tool" data-act="tool" data-t="ramp" aria-pressed="${U.tool === 'ramp'}">${icon('ramp')}<span>Пандус<small>осталось ${rampsLeft()} · нажми на здание</small></span></button>`);
-  h += `<div class="card trayc"><h3>Поставь здания</h3><div class="tray">${tools.join('')}</div><p class="msg" aria-live="polite">${esc(U.msg)}</p><div class="row"><button class="btn" data-act="reset">Сначала</button><button class="btn" data-act="hint">Подсказка</button></div></div>`;
-  return h + selHTML() + RULES;
+  const tools = Object.keys(left).filter(k => left[k] > 0 || l.tray.includes(k)).map(k => `<button class="tool" data-act="tool" data-t="${k}" aria-pressed="${U.tool === k}" ${left[k] ? '' : 'disabled'}>${icon(k)}<span>${kn(k)}<small>${PIECE[k]} · ${tr('left', left[k])}</small></span></button>`);
+  if (l.ramps) tools.push(`<button class="tool" data-act="tool" data-t="ramp" aria-pressed="${U.tool === 'ramp'}">${icon('ramp')}<span>${tr('ramp')}<small>${tr('rampLeft', rampsLeft())}</small></span></button>`);
+  h += `<div class="card trayc"><h3>${tr('placeB')}</h3><div class="tray">${tools.join('')}</div><p class="msg" aria-live="polite">${esc(U.msg)}</p><div class="row"><button class="btn" data-act="reset">${tr('restart')}</button><button class="btn" data-act="hint">${tr('hint')}</button></div></div>`;
+  return h + selHTML() + RULES();
 }
 
 function freePanel() {
   const f = S.free, ev = BC.evaluate(BC.boardFrom(f.board)), wc = ev.filter(h => h.wc), star = freeStar();
-  let h = `<div class="card"><h2>Свободный квартал</h2><p class="muted">День ${f.day}. Дома платят монеты за счастье, когда начинается новый день. Таймеров нет.</p>`;
-  h += `<div class="chips"><span class="chip">домов: ${ev.length}</span><span class="chip">довольны: ${ev.filter(x => x.happy >= 2).length}</span><span class="chip">третий этаж: ${ev.filter(x => x.level === 3).length}</span></div>`;
-  h += `<p>${star ? 'Звезда доступности получена: все жители на коляске довольны.' : wc.length ? `Звезда доступности: довольны ${wc.filter(x => x.happy >= 2).length} из ${wc.length} жителей на коляске.` : 'Поставь дом для жителя на коляске и сделай его счастливым, чтобы получить звезду доступности.'}</p>`;
-  h += `<div class="row"><button class="btn pri" data-act="day">Следующий день · +${income()} ${plural(income(), ['монета', 'монеты', 'монет'])}</button></div></div>`;
-  const tools = Object.keys(FT).map(t => { const v = FT[t], k = kindOf(t); const cant = v.ideas ? S.ideas.n < v.ideas : f.coins < v.cost; const price = v.ideas ? `${v.ideas} идеи Симбы` : v.cost ? `${v.cost} ${plural(v.cost, ['монета', 'монеты', 'монет'])}` : 'бесплатно'; return `<button class="tool" data-act="tool" data-t="${t}" aria-pressed="${U.tool === t}" ${cant ? 'disabled' : ''}>${icon(k === 'ramp' ? 'ramp' : k, t === 'Hw')}<span>${v.name}<small>${v.sub ? v.sub + ' · ' : ''}${price}</small></span></button>`; });
-  h += `<div class="card trayc"><h3>Строить</h3><div class="tray">${tools.join('')}</div><p class="msg" aria-live="polite">${esc(U.msg)}</p></div><div class="card stylec">`;
-  h += `<p class="muted">Стиль домов (и выбранного дома):</p><div class="styles">${Object.entries(STYLES).map(([id, v]) => `<button data-act="style" data-s="${id}" aria-pressed="${f.style === id}"><span class="sw" style="background:linear-gradient(135deg,${v.wall} 55%,${v.roof || v.top} 55%)"></span>${v.name}</button>`).join('')}</div>`;
-  h += `<div class="row"><button class="btn" data-act="all" aria-pressed="${f.showAll}">${f.showAll ? 'Скрыть ходы всех зданий' : 'Показать ходы всех зданий'}</button></div></div>`;
-  return h + selHTML() + RULES + `<p class="muted">Квартал на старте поставлен для примера: его можно снести и строить своё.</p>`;
+  let h = `<div class="card"><h2>${tr('freeT')}</h2><p class="muted">${tr('freeDay', f.day)}</p>`;
+  h += `<div class="chips"><span class="chip">${tr('cHouses', ev.length)}</span><span class="chip">${tr('cHappy', ev.filter(x => x.happy >= 2).length)}</span><span class="chip">${tr('cThird', ev.filter(x => x.level === 3).length)}</span></div>`;
+  h += `<p>${star ? tr('starGot') : wc.length ? tr('starProg', wc.filter(x => x.happy >= 2).length, wc.length) : tr('starHow')}</p>`;
+  h += `<div class="row"><button class="btn pri" data-act="day">${tr('nextDay', income())}</button></div></div>`;
+  const tools = Object.keys(FT).map(t => { const v = FT[t], k = kindOf(t); const cant = v.ideas ? S.ideas.n < v.ideas : f.coins < v.cost; const price = v.ideas ? tr('ideasCost', v.ideas) : v.cost ? tr('coins', v.cost) : tr('free'); return `<button class="tool" data-act="tool" data-t="${t}" aria-pressed="${U.tool === t}" ${cant ? 'disabled' : ''}>${icon(k === 'ramp' ? 'ramp' : k, t === 'Hw')}<span>${v.k === 'ramp' ? tr('ramp') : kn(v.k)}<small>${v.wcsub ? tr('wcSub') + ' · ' : ''}${price}</small></span></button>`; });
+  h += `<div class="card trayc"><h3>${tr('build')}</h3><div class="tray">${tools.join('')}</div><p class="msg" aria-live="polite">${esc(U.msg)}</p></div><div class="card stylec">`;
+  h += `<p class="muted">${tr('styleQ')}</p><div class="styles">${Object.entries(STYLES).map(([id, v]) => `<button data-act="style" data-s="${id}" aria-pressed="${f.style === id}"><span class="sw" style="background:linear-gradient(135deg,${v.wall} 55%,${v.roof || v.top} 55%)"></span>${v.name}</button>`).join('')}</div>`;
+  h += `<div class="row"><button class="btn" data-act="all" aria-pressed="${f.showAll}">${f.showAll ? tr('allHide') : tr('allShow')}</button></div></div>`;
+  return h + selHTML() + RULES() + `<p class="muted">${tr('sampleNote')}</p>`;
 }
 
 function ideasHTML() {
   rollDay(); const I = S.ideas;
   let left;
   if (!I.code) {
-    left = `<div class="card"><h2>Идеи Симбы</h2><p>Идеи дают за решённые шахматные задачи. Они открывают стадион-ферзя и рокировку в свободном квартале. Это бонус для учеников школы и подписчиков Симбы: введи код от тренера, имя не нужно.</p>
-    <form id="codef" class="codef" autocomplete="off"><label for="code">Код ученика</label><div class="row"><input id="code" name="code" autocapitalize="characters" autocorrect="off" spellcheck="false" placeholder="SIMBA-0000-X"><button class="btn pri" type="submit">Открыть</button></div></form><p class="msg" aria-live="polite">${esc(U.msg)}</p></div>`;
+    left = `<div class="card"><h2>${tr('tabIdeas')}</h2><p>${tr('ideasIntro')}</p>
+    <form id="codef" class="codef" autocomplete="off"><label for="code">${tr('codeL')}</label><div class="row"><input id="code" name="code" autocapitalize="characters" autocorrect="off" spellcheck="false" placeholder="SIMBA-0000-X"><button class="btn pri" type="submit">${tr('open')}</button></div></form><p class="msg" aria-live="polite">${esc(U.msg)}</p></div>`;
   } else {
     const M = MATES[S.mate], pos = fen(M.fen), done = I.done.includes(M.id);
     let last = [];
@@ -336,15 +340,15 @@ function ideasHTML() {
       const co = (f === 0 ? `<span class="co">${r + 1}</span>` : '') + (r === 0 ? `<span class="co cf">${String.fromCharCode(97 + f)}</span>` : '');
       sq += `<button data-act="sq" data-q="${id}" class="${cls.join(' ')}" aria-label="${id}${p ? ' ' + p : ''}">${g}${co}</button>`;
     }
-    left = `<div class="card"><div class="row" style="justify-content:space-between"><h2>${M.title}</h2><span class="chip">+${M.ideas} ${plural(M.ideas, ['идея', 'идеи', 'идей'])}${done ? ' · решено' : ''}</span></div>
-    <p class="muted">Ход белых. Поставь мат в один ход: нажми свою фигуру, потом клетку.</p><div class="cb">${sq}</div><p class="msg" aria-live="polite">${esc(U.msg)}</p>
-    <div class="row"><button class="btn" data-act="mgo" data-i="${(S.mate + MATES.length - 1) % MATES.length}">Предыдущая</button><button class="btn" data-act="mreset">Заново</button><button class="btn pri" data-act="mgo" data-i="${(S.mate + 1) % MATES.length}">Следующая</button></div></div>`;
+    left = `<div class="card"><div class="row" style="justify-content:space-between"><h2>${mt(M)}</h2><span class="chip"><bdi dir="ltr">+${M.ideas}</bdi> ${tr('ideasWord', M.ideas)}${done ? tr('doneTag') : ''}</span></div>
+    <p class="muted">${tr('mateTask')}</p><div class="cb">${sq}</div><p class="msg" aria-live="polite">${esc(U.msg)}</p>
+    <div class="row"><button class="btn" data-act="mgo" data-i="${(S.mate + MATES.length - 1) % MATES.length}">${tr('prev')}</button><button class="btn" data-act="mreset">${tr('again')}</button><button class="btn pri" data-act="mgo" data-i="${(S.mate + 1) % MATES.length}">${tr('next')}</button></div></div>`;
   }
-  let right = `<div class="card"><div class="big"><svg><use href="#paw"/></svg>${I.n}</div><p>${plural(I.n, ['идея', 'идеи', 'идей'])} Симбы. Сегодня получено ${I.got} из ${CAP}.</p><div class="meter"><i style="width:${I.got / CAP * 100}%"></i></div>`;
-  if (I.code) right += `<div class="row"><span class="muted">Код ученика принят</span><button class="btn" data-act="logout">Сменить код</button></div>`;
+  let right = `<div class="card"><div class="big"><svg><use href="#paw"/></svg>${I.n}</div><p>${tr('ideasToday', I.n, I.got, CAP)}</p><div class="meter"><i style="width:${I.got / CAP * 100}%"></i></div>`;
+  if (I.code) right += `<div class="row"><span class="muted">${tr('codeOkT')}</span><button class="btn" data-act="logout">${tr('changeCode')}</button></div>`;
   right += '</div>';
-  if (I.code) right += `<div class="card"><h3>Задачи «мат в 1»</h3><div class="mlist">${MATES.map((m, i) => `<button data-act="mgo" data-i="${i}" aria-current="${i === S.mate}"><span>${i + 1}. ${m.title}</span><span class="${I.done.includes(m.id) ? 'ok' : 'muted'}">${I.done.includes(m.id) ? '✓' : '+' + m.ideas}</span></button>`).join('')}</div></div>`;
-  right += `<div class="card"><h3>На что тратить</h3><p>Стадион-ферзь: 3 идеи. Радует праздником по всем линиям ферзя.</p><p>Рокировка: 1 идея. Меняет два здания местами.</p><p class="muted">Чем сложнее задача, тем больше идей. В день можно получить ${CAP}. QR-штамп тренера за занятие появится в следующей версии.</p></div>`;
+  if (I.code) right += `<div class="card"><h3>${tr('mates')}</h3><div class="mlist">${MATES.map((m, i) => `<button data-act="mgo" data-i="${i}" aria-current="${i === S.mate}"><span>${i + 1}. ${mt(m)}</span><span class="${I.done.includes(m.id) ? 'ok' : 'muted'}">${I.done.includes(m.id) ? '✓' : '<bdi dir="ltr">+' + m.ideas + '</bdi>'}</span></button>`).join('')}</div></div>`;
+  right += `<div class="card"><h3>${tr('spend')}</h3><p>${tr('spendQ')}</p><p>${tr('spendC')}</p><p class="muted">${tr('spendNote', CAP)}</p></div>`;
   return left + `<div class="panel">${right}</div>`;
 }
 function fen(f) { const pos = {}; f.split(' ')[0].split('/').forEach((row, i) => { let x = 0; for (const c of row) { if (/\d/.test(c)) x += +c; else { pos[cell(x, 7 - i)] = c; x++; } } }); return pos; }
@@ -357,35 +361,35 @@ function afterChange() {
 }
 function placeAt(x, y) {
   const t = U.tool, k = kindOf(t);
-  if (S.tab === 'puzzle') { if (!(trayLeft()[k] > 0)) return say('Таких зданий больше нет.'); placed().push({ k, x, y }); if (!(trayLeft()[k] > 0)) U.tool = null; }
+  if (S.tab === 'puzzle') { if (!(trayLeft()[k] > 0)) return say(tr('noMore')); placed().push({ k, x, y }); if (!(trayLeft()[k] > 0)) U.tool = null; }
   else {
     const f = S.free, v = FT[t];
-    if (v.ideas) { if (S.ideas.n < v.ideas) return say('Стадиону нужны 3 идеи Симбы. Их дают за шахматные задачи.'); S.ideas.n -= v.ideas; }
-    else { if (f.coins < v.cost) return say(`Не хватает монет: нужно ${v.cost}, есть ${f.coins}.`); f.coins -= v.cost; }
+    if (v.ideas) { if (S.ideas.n < v.ideas) return say(tr('stadNeed')); S.ideas.n -= v.ideas; }
+    else { if (f.coins < v.cost) return say(tr('noCoins', v.cost, f.coins)); f.coins -= v.cost; }
     const o = { k, x, y }; if (k === 'H') { o.style = f.style; if (t === 'Hw') o.wc = true; } f.board.push(o);
   }
   U.prev = null; U.sel = { x, y }; U.msg = ''; sfx('place'); afterChange();
 }
 function toggleRamp(o) {
-  if (!BC.KINDS[o.k].need) return say('Пандус ставят на кафе, площадку, библиотеку, скалодром или стадион.');
+  if (!BC.KINDS[o.k].need) return say(tr('rampWhere'));
   if (S.tab === 'puzzle') {
-    if (o.fixed) return; if (!o.ramp && rampsLeft() < 1) return say('Пандусов больше нет: сними его с другого здания.');
+    if (o.fixed) return; if (!o.ramp && rampsLeft() < 1) return say(tr('rampNoMore'));
     o.ramp = !o.ramp;
   } else {
-    if (o.ramp) { o.ramp = false; S.free.coins += 1; } else { if (S.free.coins < 3) return say('Пандус стоит 3 монеты.'); S.free.coins -= 3; o.ramp = true; }
+    if (o.ramp) { o.ramp = false; S.free.coins += 1; } else { if (S.free.coins < 3) return say(tr('rampCost')); S.free.coins -= 3; o.ramp = true; }
   }
-  U.sel = { x: o.x, y: o.y }; U.msg = o.ramp ? 'Пандус готов: теперь здание радует и жителей на коляске.' : ''; afterChange();
+  U.sel = { x: o.x, y: o.y }; U.msg = o.ramp ? tr('rampReady') : ''; afterChange();
 }
 function onTile(x, y) {
   U.hint = null; const o = objAt(x, y);
   if (U.swap) {
     const a = U.sel && objAt(U.sel.x, U.sel.y); U.swap = false;
-    if (o && a && o !== a && S.ideas.n >= 1) { const ax = a.x, ay = a.y; a.x = o.x; a.y = o.y; o.x = ax; o.y = ay; S.ideas.n -= 1; U.sel = { x: a.x, y: a.y }; U.msg = 'Рокировка! Здания поменялись местами.'; return afterChange(); }
-    return say('Рокировка отменена.');
+    if (o && a && o !== a && S.ideas.n >= 1) { const ax = a.x, ay = a.y; a.x = o.x; a.y = o.y; o.x = ax; o.y = ay; S.ideas.n -= 1; U.sel = { x: a.x, y: a.y }; U.msg = tr('castled'); return afterChange(); }
+    return say(tr('castleOff'));
   }
-  if (U.tool === 'ramp') return o ? toggleRamp(o) : say('Нажми на здание, чтобы поставить на него пандус.');
+  if (U.tool === 'ramp') return o ? toggleRamp(o) : say(tr('rampTap'));
   if (U.tool) {
-    if (!o) { if (U.prev && U.prev.x === x && U.prev.y === y) return placeAt(x, y); U.prev = { x, y }; U.sel = null; return say(`Нажми ${cell(x, y)} ещё раз, чтобы поставить.`); }
+    if (!o) { if (U.prev && U.prev.x === x && U.prev.y === y) return placeAt(x, y); U.prev = { x, y }; U.sel = null; return say(tr('tapAgain', cell(x, y))); }
     U.prev = null; U.sel = { x, y }; return say('');
   }
   if (o) { U.sel = (U.sel && U.sel.x === x && U.sel.y === y) ? null : { x, y }; return say(''); }
@@ -395,21 +399,30 @@ function onTile(x, y) {
 function onSquare(q) {
   const M = MATES[S.mate], pos = fen(M.fen); if (U.mwon) return;
   const p = pos[q];
-  if (p && p === p.toUpperCase()) { U.msel = M.legal.some(m => m.startsWith(q)) ? q : null; return say(U.msel ? '' : 'Этой фигуре некуда ходить.'); }
-  if (!U.msel) return say('Сначала нажми белую фигуру.');
+  if (p && p === p.toUpperCase()) { U.msel = M.legal.some(m => m.startsWith(q)) ? q : null; return say(U.msel ? '' : tr('noMoves')); }
+  if (!U.msel) return say(tr('tapWhite'));
   const mv = U.msel + q; U.msel = null;
-  if (!M.legal.includes(mv)) { sfx('error'); return say('Так эта фигура не ходит.'); }
-  if (!M.mates.some(m => m.startsWith(mv))) { sfx('error'); return say('Такой ход есть, но это ещё не мат. Попробуй другой.'); }
+  if (!M.legal.includes(mv)) { sfx('error'); return say(tr('badMove')); }
+  if (!M.mates.some(m => m.startsWith(mv))) { sfx('error'); return say(tr('notMate')); }
   U.mwon = mv; sfx('mate'); rollDay(); const I = S.ideas;
-  if (I.done.includes(M.id)) U.msg = 'Мат! Идеи за эту задачу ты уже получил.';
-  else { const gain = Math.min(M.ideas, CAP - I.got); if (gain > 0) { I.n += gain; I.got += gain; I.done.push(M.id); U.msg = `Мат! +${gain} ${plural(gain, ['идея', 'идеи', 'идей'])} Симбы.`; } else U.msg = `Мат! Но сегодня уже получено ${CAP} идей. Реши её завтра, и идеи засчитаются.`; }
+  if (I.done.includes(M.id)) U.msg = tr('mateAgain');
+  else { const gain = Math.min(M.ideas, CAP - I.got); if (gain > 0) { I.n += gain; I.got += gain; I.done.push(M.id); U.msg = tr('mateGain', gain); } else U.msg = tr('mateCap', CAP); }
   save(); render();
 }
 
 /* ---------- отрисовка ---------- */
 const main = document.getElementById('main'), ideasEl = document.getElementById('ideas'), panelEl = document.getElementById('panel');
 let G = null, PIECES = null;
-{ const B = BC.BRAND; document.getElementById('by').textContent = 'шахматный клуб «' + B.club + '» · ' + B.city; document.getElementById('byf').textContent = '© ' + new Date().getFullYear() + ' амута «' + B.org + '» (' + B.orgHe + ', ע״ר), ' + B.city; }
+function applyLang() {
+  const D = document.documentElement; D.lang = LANG; D.dir = tr('dir'); document.title = tr('docTitle');
+  document.querySelectorAll('[data-i18n]').forEach(e => { e.textContent = tr(e.dataset.i18n); });
+  document.querySelectorAll('[data-i18n-aria]').forEach(e => { e.setAttribute('aria-label', tr(e.dataset.i18nAria)); });
+  document.getElementById('lang').setAttribute('aria-label', tr('lang'));
+  document.getElementById('lang').innerHTML = LANGS.map(l => `<button type="button" data-lang="${l}" lang="${l}" aria-pressed="${l === LANG}" title="${window.I18N[l].langName}">${window.I18N[l].langShort}</button>`).join('');
+  const B = brand(); document.getElementById('by').textContent = tr('by', B); document.getElementById('byf').textContent = tr('copy', B, new Date().getFullYear());
+  if (G && G.setSigns) G.setSigns({ cafe: tr('sCafe'), club: tr('sClub', B), org: tr('sOrg', B), school: tr('sSchool', B), rtl: tr('dir') === 'rtl' });
+}
+document.getElementById('lang').addEventListener('click', e => { const b = e.target.closest('[data-lang]'); if (!b || b.dataset.lang === LANG) return; LANG = S.lang = b.dataset.lang; U.msg = ''; save(); applyLang(); render(); });
 const SND = {}, sndOn = () => S.snd || (S.snd = { fx: true, mus: true });
 ['place', 'click', 'error', 'coin', 'win', 'mate'].forEach(n => { try { SND[n] = new Audio('audio/' + n + '.mp3'); SND[n].preload = 'auto'; SND[n].volume = n === 'win' || n === 'mate' ? 0.7 : 0.55; } catch (e) { } });
 let music = null; try { music = new Audio('audio/music.mp3'); music.loop = true; music.volume = 0.28; } catch (e) { }
@@ -421,8 +434,9 @@ document.getElementById('bfx').addEventListener('click', () => { sndOn().fx = !s
 document.getElementById('bmus').addEventListener('click', () => { sndOn().mus = !sndOn().mus; save(); paintSnd(); syncMusic(); });
 function paintSnd() { document.getElementById('bfx').setAttribute('aria-pressed', sndOn().fx); document.getElementById('bmus').setAttribute('aria-pressed', sndOn().mus); }
 try { G = window.makeCity3D && window.makeCity3D({ brand: BC.BRAND, stage: document.getElementById('stage'), canvas: document.getElementById('cv'), KINDS: BC.KINDS, GL, onPick: (x, y) => onTile(x, y), onRotate: () => { if (!S.rot) { S.rot = true; save(); document.getElementById('rothint').hidden = true; } } }); } catch (e) { console.error(e); G = null; }
-document.getElementById('stagemsg').textContent = G ? '' : 'Не получилось включить 3D. Проверь интернет и обнови страницу.';
+document.getElementById('stagemsg').textContent = G ? '' : tr('no3d');
 document.getElementById('stagemsg').hidden = !!G;
+if (!G) document.getElementById('stagemsg').removeAttribute('data-i18n');
 setTimeout(() => { if (!S.rot) { S.rot = true; save(); document.getElementById('rothint').hidden = true; } }, 9000);
 const darkQ = window.matchMedia ? matchMedia('(prefers-color-scheme: dark)') : null;
 const isDark = () => { const t = document.documentElement.getAttribute('data-theme'); return t ? t === 'dark' : !!(darkQ && darkQ.matches); };
@@ -434,12 +448,12 @@ window.cityDebug = { coins: (s) => G && G.coins && G.coins(s), tap: (x, y) => on
 document.getElementById('camctl').addEventListener('click', e => { const b = e.target.closest('button'); if (!b || !G) return; if (b.dataset.cam === 'l') G.rotate(-1); else if (b.dataset.cam === 'r') G.rotate(1); else G.reset(); });
 function render() {
   document.querySelectorAll('#tabs button').forEach(b => b.setAttribute('aria-selected', b.dataset.tab === S.tab));
-  document.getElementById('stats').innerHTML = `<span class="pill" title="Монеты"><svg><use href="#coin"/></svg>${S.free.coins}</span><span class="pill" title="Идеи Симбы"><svg><use href="#paw"/></svg>${S.ideas.n}</span>${freeStar() ? '<span class="pill" title="Звезда доступности"><svg><use href="#star"/></svg>доступность</span>' : ''}`;
+  document.getElementById('stats').innerHTML = `<span class="pill" title="${tr('coinsT')}"><svg><use href="#coin"/></svg>${S.free.coins}</span><span class="pill" title="${tr('ideasT')}"><svg><use href="#paw"/></svg>${S.ideas.n}</span>${freeStar() ? `<span class="pill" title="${tr('starT')}"><svg><use href="#star"/></svg>${tr('starPill')}</span>` : ''}`;
   const isI = S.tab === 'ideas'; main.hidden = isI; ideasEl.hidden = !isI;
   if (isI) ideasEl.innerHTML = ideasHTML();
   else { panelEl.innerHTML = S.tab === 'puzzle' ? puzzlePanel() : freePanel(); if (G) { G.sync(sceneData()); if (G.flag) G.flag(S.tab === 'puzzle' && S.solved.includes(L().id)); } }
   document.getElementById('rothint').hidden = !!S.rot || !G;
-  document.getElementById('wipe').textContent = U.wipe ? 'Точно стереть весь прогресс? Нажми ещё раз' : 'Начать всё заново';
+  document.getElementById('wipe').textContent = U.wipe ? tr('wipeSure') : tr('wipe');
 }
 function clearUI() { Object.assign(U, { tool: null, prev: null, sel: null, swap: false, msg: '', hint: null, msel: null, mwon: false }); }
 
@@ -447,13 +461,13 @@ document.getElementById('tabs').addEventListener('click', e => { const b = e.tar
 document.getElementById('wipe').addEventListener('click', () => { if (!U.wipe) { U.wipe = true; return render(); } U.wipe = false; S = fresh(); clearUI(); save(); render(); });
 document.addEventListener('submit', e => {
   e.preventDefault(); const v = document.getElementById('code').value;
-  if (codeOk(v)) { S.ideas.code = v.trim().toUpperCase(); U.msg = 'Код принят. Выбирай задачу.'; save(); } else U.msg = 'Код не подходит. Проверь буквы и цифры или спроси тренера.';
+  if (codeOk(v)) { S.ideas.code = v.trim().toUpperCase(); U.msg = tr('codeAcc'); save(); } else U.msg = tr('codeBad');
   render();
 });
 document.addEventListener('click', e => {
   const t = e.target.closest('[data-act]'); if (!t || !(main.contains(t) || ideasEl.contains(t))) return;
   const a = t.dataset.act, sel = U.sel && objAt(U.sel.x, U.sel.y);
-  if (a === 'tool') { sfx('click'); U.tool = U.tool === t.dataset.t ? null : t.dataset.t; U.prev = null; U.swap = false; U.hint = null; return say(U.tool ? (U.tool === 'ramp' ? 'Нажми на здание, чтобы поставить пандус.' : 'Нажми пустую клетку: увидишь, кого здание порадует.') : ''); }
+  if (a === 'tool') { sfx('click'); U.tool = U.tool === t.dataset.t ? null : t.dataset.t; U.prev = null; U.swap = false; U.hint = null; return say(U.tool ? (U.tool === 'ramp' ? tr('toolRamp') : tr('toolPick')) : ''); }
   if (a === 'lvl') { S.lvl = +t.dataset.i; clearUI(); save(); return render(); }
   if (a === 'next') { S.lvl = Math.min(S.lvl + 1, LEVELS.length - 1); clearUI(); save(); return render(); }
   if (a === 'tab') { S.tab = t.dataset.t; clearUI(); save(); return render(); }
@@ -461,18 +475,18 @@ document.addEventListener('click', e => {
   if (a === 'hint') {
     const sol = TXT[L().id].sol.map(s => ({ k: s[0], ...sqn(s.slice(1, 3)), ramp: s[3] === 'r' }));
     const miss = sol.find(s => !placed().some(p => p.k === s.k && p.x === s.x && p.y === s.y)) || sol.find(s => s.ramp && !placed().some(p => p.ramp && p.x === s.x && p.y === s.y));
-    if (!miss) return say('Всё стоит правильно.');
-    U.hint = { x: miss.x, y: miss.y }; return say(`Попробуй поставить: ${BC.KINDS[miss.k].name.toLowerCase()} на ${cell(miss.x, miss.y)}${miss.ramp ? ', с пандусом' : ''}.`);
+    if (!miss) return say(tr('allRight'));
+    U.hint = { x: miss.x, y: miss.y }; return say(tr('tryPut', kn(miss.k), cell(miss.x, miss.y), miss.ramp));
   }
   if (a === 'remove' && sel && !sel.fixed) {
     if (S.tab === 'puzzle') S.pz[L().id] = placed().filter(p => p !== sel); else { S.free.coins += refund(sel); S.free.board = S.free.board.filter(p => p !== sel); }
     U.sel = null; U.msg = ''; return afterChange();
   }
   if (a === 'ramp' && sel) return toggleRamp(sel);
-  if (a === 'swap' && sel) { U.swap = true; U.tool = null; return say('Рокировка: нажми второе здание.'); }
+  if (a === 'swap' && sel) { U.swap = true; U.tool = null; return say(tr('castleTap')); }
   if (a === 'style') { S.free.style = t.dataset.s; if (sel && sel.k === 'H') sel.style = t.dataset.s; save(); return render(); }
   if (a === 'all') { S.free.showAll = !S.free.showAll; save(); return render(); }
-  if (a === 'day') { sfx('coin'); if (G && G.coins) G.coins(BC.evaluate(BC.boardFrom(S.free.board)).map((h) => ({ x: h.x, y: h.y, n: h.happy + 1 }))); const n = income(); S.free.coins += n; S.free.day += 1; U.msg = `Наступил день ${S.free.day}. Жители заплатили ${n} ${plural(n, ['монету', 'монеты', 'монет'])}.`; return afterChange(); }
+  if (a === 'day') { sfx('coin'); if (G && G.coins) G.coins(BC.evaluate(BC.boardFrom(S.free.board)).map((h) => ({ x: h.x, y: h.y, n: h.happy + 1 }))); const n = income(); S.free.coins += n; S.free.day += 1; U.msg = tr('dayCame', S.free.day, n); return afterChange(); }
   if (a === 'sq') return onSquare(t.dataset.q);
   if (a === 'mgo') { S.mate = +t.dataset.i; U.msel = null; U.mwon = false; U.msg = ''; save(); return render(); }
   if (a === 'mreset') { U.msel = null; U.mwon = false; return say(''); }
@@ -483,7 +497,8 @@ function start(data) {
   let saved = null; try { saved = JSON.parse(localStorage.getItem(KEY) || 'null'); } catch (e) { }
   const src = data && data.free ? data : saved;
   if (src && typeof src === 'object') { const f = fresh(); S = Object.assign(f, src); S.free = Object.assign(f.free, src.free); S.ideas = Object.assign(fresh().ideas, src.ideas); S.pz = src.pz || {}; S.solved = src.solved || []; if (!LEVELS[S.lvl]) S.lvl = 0; if (!MATES[S.mate]) S.mate = 0; }
-  paintSnd(); render();
+  LANG = LANGS.includes(S.lang) ? S.lang : (/^he|^iw/i.test(navigator.language || '') ? 'he' : /^en/i.test(navigator.language || '') ? 'en' : 'ru');
+  paintSnd(); applyLang(); render();
 }
 window.claude?.hot?.snapshot?.(() => S);
 if (window.claude?.hot?.ready) window.claude.hot.ready(start); else start(window.claude?.hot?.data ?? {});

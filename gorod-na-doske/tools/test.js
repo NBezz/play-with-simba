@@ -11,7 +11,7 @@ const sq = s => ({ x: s.charCodeAt(0) - 97, y: +s[1] - 1 });
   const browser = await pw[BROWSER].launch(BROWSER === 'chromium' ? { args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] } : {});
     const route3 = (pg) => pg.route(/cdn\.jsdelivr\.net\/npm\/three@0\.147\.0\//, r => { const u = r.request().url().split('three@0.147.0/')[1]; r.fulfill({ status: 200, contentType: 'application/javascript', body: require('fs').readFileSync(path.join(__dirname, '../node_modules/three', u), 'utf8') }); });
   const errors = [];
-  const ctx = await browser.newContext({ ...devices['iPhone 15'] });
+  const ctx = await browser.newContext({ ...devices['iPhone 15'], locale: 'ru-RU' });
   const page = await ctx.newPage();
   page.on('pageerror', e => errors.push('pageerror: ' + e.message));
   page.on('console', m => { if (m.type() === 'error' && !/fonts\.(googleapis|gstatic)/.test(m.text())) errors.push('console: ' + m.text()); });
@@ -97,6 +97,20 @@ const sq = s => ({ x: s.charCodeAt(0) - 97, y: +s[1] - 1 });
   await page.reload(); await page.waitForTimeout(1200);
   console.log('после перезагрузки вкладка:', await page.locator('#tabs [aria-selected=true]').innerText(), '| монеты', await page.locator('.pill').first().innerText());
 
+  // языки: иврит справа налево, английский, обратно русский
+  await page.locator('#lang [data-lang="he"]').click(); await page.waitForTimeout(400);
+  const heDir = await page.evaluate(() => document.documentElement.dir), heTab = await page.locator('#tabs [data-tab="puzzle"]').innerText();
+  console.log('иврит:', heDir, '|', heTab, '|', await page.locator('#by').innerText());
+  check(heDir === 'rtl' && heTab === 'חידות', 'иврит: направление ' + heDir + ', вкладка ' + heTab);
+  await page.screenshot({ path: OUT + '/10-phone-hebrew.png' });
+  const swHe = await page.evaluate(() => document.documentElement.scrollWidth); check(swHe <= 393, 'ширина на иврите ' + swHe);
+  await page.locator('#lang [data-lang="en"]').click(); await page.waitForTimeout(300);
+  const enTab = await page.locator('#tabs [data-tab="puzzle"]').innerText(); console.log('английский:', enTab);
+  check(enTab === 'Puzzles' && (await page.evaluate(() => document.documentElement.dir)) === 'ltr', 'английский: ' + enTab);
+  await page.locator('#lang [data-lang="ru"]').click(); await page.waitForTimeout(300);
+  check((await page.locator('#tabs [data-tab="puzzle"]').innerText()) === 'Головоломки', 'обратно на русский');
+  const leftRu = await page.evaluate(() => [...document.querySelectorAll('#panel, #ideas')].map(e => e.innerText).join(' ')); check(!/[א-ת]/.test(leftRu), 'после возврата на русский на панели нет иврита');
+
   // горизонтальная прокрутка на телефоне; затем закрываем телефон, чтобы программный WebGL в CI не делил процессор на три вкладки
   const sw = await page.evaluate(() => document.documentElement.scrollWidth);
   console.log('ширина документа на телефоне:', sw, '(экран 393)');
@@ -104,13 +118,13 @@ const sq = s => ({ x: s.charCodeAt(0) - 97, y: +s[1] - 1 });
   const GO = { waitUntil: 'domcontentloaded', timeout: 90000 };
 
   // ширина ноутбука и тёмная тема
-  const d = await browser.newContext({ viewport: { width: 1280, height: 860 }, colorScheme: 'dark' });
+  const d = await browser.newContext({ viewport: { width: 1280, height: 860 }, colorScheme: 'dark', locale: 'ru-RU' });
   const p2 = await d.newPage(); await p2.route(/fonts\./, r => r.abort()); await route3(p2);
   p2.on('pageerror', e => errors.push('desk pageerror: ' + e.message));
   await p2.goto(URL, GO); await p2.locator('#tabs button[data-tab="free"]').click(); await p2.waitForTimeout(1500);
   await p2.screenshot({ path: OUT + '/8-desk-dark-free.png' });
   await d.close();
-  const l2 = await browser.newContext({ viewport: { width: 1280, height: 860 } });
+  const l2 = await browser.newContext({ viewport: { width: 1280, height: 860 }, locale: 'ru-RU' });
   const p3 = await l2.newPage(); await p3.route(/fonts\./, r => r.abort()); await route3(p3); await p3.goto(URL, GO);
   p3.on('pageerror', e => errors.push('desk3 pageerror: ' + e.message));
   await p3.locator('#tabs button[data-tab="free"]').click(); await p3.waitForTimeout(1500);

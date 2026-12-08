@@ -6,6 +6,7 @@ const levels = JSON.parse(src('levels.json'));
 const mates = JSON.parse(src('mates.json')).map(({ id, title, fen, ideas, mates, legal }) => ({ id, title, fen, ideas, mates, legal }));
 const rep = (h, tag, val) => { if (!h.includes(tag)) throw new Error('нет метки ' + tag); return h.split(tag).join(val); };
 html = rep(html, '/*@LOGIC@*/', logic);
+html = rep(html, '/*@I18N@*/', src('i18n.js'));
 html = rep(html, '/*@ENGINE@*/', src('engine3d.js'));
 html = rep(html, '/*@LEVELS@*/[]', JSON.stringify(levels));
 html = rep(html, '/*@MATES@*/[]', JSON.stringify(mates));

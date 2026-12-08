@@ -107,8 +107,20 @@ window.makeCity3D = function (opt) {
   const stripeTex = cnv(64, 16, (g) => { for (let i = 0; i < 8; i++) { g.fillStyle = i % 2 ? '#fff6ea' : '#d8402f'; g.fillRect(i * 8, 0, 8, 16); } });
   const stripeMat = new T.MeshStandardMaterial({ map: tex(stripeTex), roughness: 0.9 });
   const parasolMat = new T.MeshStandardMaterial({ map: tex(cnv(64, 8, (g) => { for (let i = 0; i < 8; i++) { g.fillStyle = i % 2 ? '#fff6ea' : '#1e88e5'; g.fillRect(i * 8, 0, 8, 8); } })), roughness: 0.9, flatShading: true });
-  const signMat = new T.MeshStandardMaterial({ map: tex(cnv(256, 64, (g) => { g.fillStyle = '#2f3d4a'; g.fillRect(0, 0, 256, 64); g.strokeStyle = '#f2c230'; g.lineWidth = 4; g.strokeRect(4, 4, 248, 56); g.fillStyle = '#fff6ea'; g.font = '700 38px Rubik, system-ui, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('КАФЕ', 150, 34); g.beginPath(); g.arc(52, 34, 14, 0, PI); g.fill(); g.fillRect(38, 28, 28, 6); g.strokeStyle = '#fff6ea'; g.lineWidth = 3; g.beginPath(); g.arc(68, 36, 6, -PI / 2, PI / 2); g.stroke(); })), roughness: 0.7 });
-  const stadMat = new T.MeshStandardMaterial({ map: tex(cnv(256, 64, (g) => { g.fillStyle = '#173f66'; g.fillRect(0, 0, 256, 64); g.strokeStyle = '#f2c230'; g.lineWidth = 4; g.strokeRect(4, 4, 248, 56); g.fillStyle = '#ffffff'; g.font = '700 30px Rubik, system-ui, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('«' + BR.school.toUpperCase() + '»', 128, 34); })), roughness: 0.6 });
+  // вывески с текстом перерисовываются при смене языка (setSigns)
+  const SG = { cafe: 'КАФЕ', club: 'Шахматный клуб «' + BR.club + '»', org: 'амута «' + BR.org + '» · ' + BR.city, school: '«' + BR.school.toUpperCase() + '»', rtl: false };
+  const fit = (g, txt, max, px, w) => { let s = px; g.font = `700 ${s}px Rubik, system-ui, sans-serif`; while (g.measureText(txt).width > w && s > 12) { s -= 2; g.font = `${max} ${s}px Rubik, system-ui, sans-serif`; } };
+  const drawCafe = (g) => { g.clearRect(0, 0, 256, 64); g.fillStyle = '#2f3d4a'; g.fillRect(0, 0, 256, 64); g.strokeStyle = '#f2c230'; g.lineWidth = 4; g.strokeRect(4, 4, 248, 56); g.fillStyle = '#fff6ea'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.direction = SG.rtl ? 'rtl' : 'ltr'; fit(g, SG.cafe, '700', 38, 150); g.fillText(SG.cafe, 160, 34); g.beginPath(); g.arc(52, 34, 14, 0, PI); g.fill(); g.fillRect(38, 28, 28, 6); g.strokeStyle = '#fff6ea'; g.lineWidth = 3; g.beginPath(); g.arc(68, 36, 6, -PI / 2, PI / 2); g.stroke(); };
+  const drawStad = (g) => { g.clearRect(0, 0, 256, 64); g.fillStyle = '#173f66'; g.fillRect(0, 0, 256, 64); g.strokeStyle = '#f2c230'; g.lineWidth = 4; g.strokeRect(4, 4, 248, 56); g.fillStyle = '#ffffff'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.direction = SG.rtl ? 'rtl' : 'ltr'; fit(g, SG.school, '700', 30, 228); g.fillText(SG.school, 128, 34); };
+  const drawClub = (c) => { c.clearRect(0, 0, 512, 128); c.fillStyle = '#7b5a37'; c.fillRect(0, 0, 512, 128); c.fillStyle = '#f6ead2'; c.fillRect(8, 8, 496, 112); c.fillStyle = '#7b5a37';
+    const bx = SG.rtl ? 434 : 22; for (let i = 0; i < 4; i++) for (let j = 0; j < 2; j++) if ((i + j) % 2) c.fillRect(bx + i * 14, 34 + j * 14, 14, 14);
+    c.direction = SG.rtl ? 'rtl' : 'ltr'; c.textAlign = 'start'; c.textBaseline = 'middle'; const x = SG.rtl ? 416 : 96;
+    c.fillStyle = '#3b2a1a'; fit(c, SG.club, '700', 36, 316); c.fillText(SG.club, x, 50); c.fillStyle = '#6b5440'; fit(c, SG.org, '500', 24, 316); c.font = c.font.replace('700', '500'); c.fillText(SG.org, x, 90); };
+  const cafeCv = cnv(256, 64, drawCafe), stadCv = cnv(256, 64, drawStad), clubCv = cnv(512, 128, drawClub);
+  const signMat = new T.MeshStandardMaterial({ map: tex(cafeCv), roughness: 0.7 });
+  const stadMat = new T.MeshStandardMaterial({ map: tex(stadCv), roughness: 0.6 });
+  const clubMat = new T.MeshStandardMaterial({ map: tex(clubCv), roughness: 0.75 });
+  function setSigns(o) { Object.assign(SG, o); drawCafe(cafeCv.getContext('2d')); drawStad(stadCv.getContext('2d')); drawClub(clubCv.getContext('2d')); for (const m of [signMat, stadMat, clubMat]) m.map.needsUpdate = true; }
   const graffMat = new T.MeshStandardMaterial({ map: tex(cnv(256, 96, (g) => { g.fillStyle = '#e9ecef'; g.fillRect(0, 0, 256, 96); const C = ['#e4572e', '#1e88e5', '#f2c230', '#49c06e', '#b05be0']; for (let i = 0; i < 14; i++) { g.fillStyle = C[i % 5]; g.beginPath(); g.ellipse(18 * i + 10, 48 + 20 * Math.sin(i * 1.7), 20, 14 + (i % 3) * 6, i, 0, PI * 2); g.fill(); } g.font = '900 44px Rubik, system-ui, sans-serif'; g.textAlign = 'center'; g.lineWidth = 6; g.strokeStyle = '#1f2a30'; g.strokeText('SKATE', 128, 64); g.fillStyle = '#fff'; g.fillText('SKATE', 128, 64); })), roughness: 0.9 });
   const fieldMat = new T.MeshStandardMaterial({ map: tex(cnv(256, 256, (g) => { for (let i = 0; i < 8; i++) { g.fillStyle = i % 2 ? '#4caf50' : '#43a047'; g.fillRect(0, i * 32, 256, 32); } g.strokeStyle = '#ffffff'; g.lineWidth = 4; g.beginPath(); g.arc(128, 128, 32, 0, PI * 2); g.moveTo(16, 128); g.lineTo(240, 128); g.stroke(); g.strokeRect(70, 16, 116, 40); g.strokeRect(70, 200, 116, 40); })), roughness: 0.95 });
   const bookMat = new T.MeshStandardMaterial({ map: tex(cnv(64, 32, (g) => { g.fillStyle = '#fffdf6'; g.fillRect(0, 0, 64, 32); g.fillStyle = '#7f6ad0'; g.fillRect(31, 0, 2, 32); g.fillStyle = 'rgba(0,0,0,.35)'; for (let y = 6; y < 28; y += 5) { g.fillRect(5, y, 22, 2); g.fillRect(37, y, 22, 2); } })) });
@@ -310,11 +322,7 @@ window.makeCity3D = function (opt) {
   }
   // вывеска клуба на набережной: кто построил этот город
   { const g = new T.Group(), b = mk(g, false);
-    const signTex = tex(cnv(512, 128, (c) => { c.fillStyle = '#7b5a37'; c.fillRect(0, 0, 512, 128); c.fillStyle = '#f6ead2'; c.fillRect(8, 8, 496, 112); c.fillStyle = '#7b5a37';
-      for (let i = 0; i < 4; i++) for (let j = 0; j < 2; j++) if ((i + j) % 2) c.fillRect(22 + i * 14, 34 + j * 14, 14, 14);
-      c.fillStyle = '#3b2a1a'; c.textAlign = 'left'; c.textBaseline = 'middle'; c.font = '700 36px Rubik, system-ui, sans-serif'; c.fillText('Шахматный клуб «' + BR.club + '»', 96, 50);
-      c.font = '500 24px Rubik, system-ui, sans-serif'; c.fillStyle = '#6b5440'; c.fillText('амута «' + BR.org + '» · ' + BR.city, 96, 90); }));
-    const sm = new T.MeshStandardMaterial({ map: signTex, roughness: 0.75 });
+    const sm = clubMat;
     for (const x of [-0.95, 0.95]) b.box(0.06, 0.62, 0.06, '#5b4129', x, 0, 0);
     b.box(2.1, 0.52, 0.05, '#5b4129', 0, 0.36, 0);
     bake(g); const face = new T.Mesh(new T.PlaneGeometry(2.0, 0.5), sm); face.position.set(0, 0.62, 0.03); g.add(face);
@@ -721,7 +729,7 @@ window.makeCity3D = function (opt) {
   setTheme(false);
 
   return {
-    sync, setTheme, assets, people, cheer, onPieces, coins, flag,
+    sync, setTheme, assets, people, cheer, onPieces, coins, flag, setSigns,
     rotate(dir) { cam.yawT += (dir * PI) / 2; },
     reset() { const k = Math.round((cam.yawT - PI / 4) / (2 * PI)); cam.yawT = PI / 4 + k * 2 * PI; cam.zoomT = 1; },
     screenOf(x, y) { placeCamera(); camera.updateMatrixWorld(); const p = cellPos(x, y); p.y = Y0; p.project(camera); const r = canvas.getBoundingClientRect(); return { x: r.left + ((p.x + 1) / 2) * r.width, y: r.top + ((1 - p.y) / 2) * r.height }; },

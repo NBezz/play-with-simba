@@ -3,7 +3,9 @@
 (function (root) {
   const N = 8;
   // кто делает игру: подписи в городе и на странице берутся отсюда
-  const BRAND = Object.freeze({ org: 'Цамерет аШивьон', orgHe: 'צמרת השוויון', club: 'Цамерет-Дюна', school: 'Цамерет', city: 'Ашдод' });
+  const BRAND = Object.freeze({ org: 'Цамерет аШивьон', orgHe: 'צמרת השוויון', club: 'Цамерет-Дюна', school: 'Цамерет', city: 'Ашдод',
+    he: Object.freeze({ org: 'צמרת השוויון', orgHe: 'צמרת השוויון', club: 'צמרת-דונה', school: 'צמרת', city: 'אשדוד' }),
+    en: Object.freeze({ org: 'Tsameret HaShivyon', orgHe: 'צמרת השוויון', club: 'Tsameret-Duna', school: 'Tsameret', city: 'Ashdod' }) });
   // тип здания → фигура, нужда, цена
   const KINDS = {
     H: { piece: 'P', need: null,    name: 'Дом',            cost: 5 },
