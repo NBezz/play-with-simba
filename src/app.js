@@ -67,7 +67,7 @@ import bdWeek from './art/badge-week.webp?url';
 import {T, pick, prefix, PUZZLES, PLAYERS, STORIES, VOICE, DONATE, LANGS, OPENINGS, ARCHIVE_NAMES, PIECE_NAMES} from './content.js';
 
 const lang = LANGS.includes(document.documentElement.lang) ? document.documentElement.lang : 'en';
-const APP_VERSION = '180';
+const APP_VERSION = '181';
 // the last few script errors are kept in memory for the "report a problem" text (nothing is sent anywhere)
 const lastErrors = [];
 addEventListener('error', e => { lastErrors.push(String(e.message || e.error || 'error').slice(0, 160) + (e.lineno ? ' @' + e.lineno : '')); if (lastErrors.length > 8) lastErrors.shift(); });
@@ -1336,8 +1336,9 @@ board.onCapture = (rect, code) => {
 // board tools: 3D view and sound
 const viewBtn = $('#view-toggle'), soundBtn = $('#sound-toggle'), themeBtn = $('#theme-toggle'), styleBtn = $('#style-toggle');
 // ---------- piece sets and board skins ----------
-// v180: the 3D set is the first choice; a player who never chose a set (still on the old first choice) moves to it once
-const look = (() => { try { const a = {pieces: 'real', board: 'club', scene: 'lights', ...JSON.parse(localStorage.getItem('simba-look') || '{}')}; if (!a.v && a.pieces === 'club') a.pieces = 'real'; a.v = 2; return a; } catch { return {pieces: 'real', board: 'club', scene: 'lights', v: 2}; } })();
+// v181: the club's drawn set is the first choice again; the 3D set of v180 stays in the menu. A player whom v180 moved
+// to the 3D set (mark v: 2) goes back to the club set once; a set chosen after that is kept
+const look = (() => { try { const a = {pieces: 'club', board: 'club', scene: 'lights', ...JSON.parse(localStorage.getItem('simba-look') || '{}')}; if (a.v !== 3 && a.pieces === 'real') a.pieces = 'club'; a.v = 3; return a; } catch { return {pieces: 'club', board: 'club', scene: 'lights', v: 3}; } })();
 const applyLook = () => { setRealPieces(look.pieces === 'real'); document.documentElement.dataset.pieces = look.pieces; document.documentElement.dataset.board = look.board; document.documentElement.dataset.scene = look.scene; try { localStorage.setItem('simba-look', JSON.stringify(look)); } catch {} };
 applyLook();
 function closePop() { $('.tool-pop')?.remove(); styleBtn?.setAttribute('aria-expanded', 'false'); document.removeEventListener('pointerdown', popOutside, true); document.removeEventListener('keydown', popKey); }
@@ -1361,7 +1362,7 @@ function styleMenu() {
     return b;
   };
   return h('div', {class: 'style-menu'},
-    h('h3', {text: t('stylePieces')}), h('div', {class: 'swatches'}, swatch('pieces', 'real', t('setReal')), swatch('pieces', 'club', t('setClub')), swatch('pieces', 'classic', t('setClassic')), swatch('pieces', 'neon', t('setNeon')), swatch('pieces', 'geo', t('setGeo'))),
+    h('h3', {text: t('stylePieces')}), h('div', {class: 'swatches'}, swatch('pieces', 'club', t('setClub')), swatch('pieces', 'classic', t('setClassic')), swatch('pieces', 'neon', t('setNeon')), swatch('pieces', 'geo', t('setGeo')), swatch('pieces', 'real', t('setReal'))),
     h('h3', {text: t('styleBoard')}), h('div', {class: 'swatches'}, swatch('board', 'club', t('skinClub')), swatch('board', 'wood', t('skinWood')), swatch('board', 'marble', t('skinMarble')), swatch('board', 'sand', t('skinSand'))),
     h('h3', {text: t('styleScene')}), h('div', {class: 'swatches'}, swatch('scene', 'lights', t('sceneLights')), swatch('scene', 'day', t('sceneDay')), swatch('scene', 'hall', t('sceneHall'))),
     comfortMenu());
