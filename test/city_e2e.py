@@ -26,7 +26,7 @@ async def main():
             check(f'{tag}: the city opens on its first level', pg.url.endswith('#city-L1') and await pg.evaluate("document.querySelector('#simba-app').dataset.mode") == 'city')
             check(f'{tag}: the chess board is hidden in the city', not await pg.is_visible('#board-host'))
             locked = await pg.evaluate("[...document.querySelectorAll('.city-lv')].map(b => b.disabled)")
-            check(f'{tag}: 24 levels, only the first open', len(locked) == 24 and locked[0] is False and all(locked[1:]), locked[:4])
+            check(f'{tag}: 28 levels, only the first open', len(locked) == 28 and locked[0] is False and all(locked[1:]), locked[:4])
             # a wrong square first: the houses stay unhappy; lifting it gives the café back
             await press(pg, 'a1')
             check(f'{tag}: a café on a far square makes nobody happy', (await pg.inner_text('.city-count')).startswith('Довольных домов: 0'), await pg.inner_text('.city-count'))
@@ -76,13 +76,13 @@ async def main():
         await pg.click('.city-gift:first-child button'); await pg.wait_for_timeout(1500)
         check('“How to get it” on the lighthouse opens a game against Simba', await pg.evaluate("document.querySelector('#simba-app').dataset.mode") == 'play')
         # earned: all chapters done, wins, days, lessons, homework
-        stars = json.dumps({f'L{k}': 3 for k in range(1, 25)})
+        stars = json.dumps({f'L{k}': 3 for k in range(1, 29)})
         await pg.evaluate(f"""localStorage.setItem('simba-city', JSON.stringify({{stars: {stars}}}));
           localStorage.setItem('simba-city-earn', JSON.stringify({{days: ['2026-12-01', '2026-12-02', '2026-12-03'], wins: {{club: 1}}}}));
           localStorage.setItem('simba-badges', JSON.stringify(['firstWin']));""")
         await pg.goto('about:blank'); await pg.goto(BASE + '/ru-play-with-simba#city-town'); await pg.wait_for_selector('.city-svg'); await pg.wait_for_timeout(600)
         tools = await pg.evaluate("Object.fromEntries([...document.querySelectorAll('.city-tool')].map(b => [b.querySelector('.city-tool-name').textContent, b.querySelector('.city-tool-n').textContent]))")
-        check('Levels give buildings by chapter and houses; wins give the lighthouse and the wheel', tools.get('Дом') == '×32' and tools.get('Кафе') == '×4' and tools.get('Стадион') == '×3' and tools.get('Маяк') == '×1' and tools.get('Колесо обозрения') == '×1' and 'Золотой Симба' not in tools, tools)
+        check('Levels give buildings by chapter and houses; wins give the lighthouse and the wheel', tools.get('Дом') == '×40' and tools.get('Кафе') == '×4' and tools.get('Стадион') == '×3' and tools.get('Маяк') == '×1' and tools.get('Колесо обозрения') == '×1' and 'Золотой Симба' not in tools, tools)
         # a villa: a house on c8 with a café (b7), a tram (c6... on the file) and a library (d7)
         async def place(name, sqn):
             await pg.click(f'.city-tool:has(.city-tool-name:text-is("{name}"))'); await press(pg, sqn)

@@ -547,6 +547,16 @@ export function kpkWins(strongWhite, whiteToMove, strongK, weakK, pawn) {
 // multipliers on the hand-written evaluation terms; test/tune.mjs fits them to game results (1 = the original value)
 export const EW = {mobMg: 1, mobEg: 1, pair: 1, doubled: 1, isolated: 1, passMg: 1, passEg: 1, rookFile: 1, shield: 1, attack: 1};
 export const BOOK_LINES = [
+  // v179: more of what club children meet (Italian, Four Knights, Petrov, London, French and Caro advance, and more)
+  'e2e4 e7e5 g1f3 b8c6 f1c4 f8c5 d2d3 g8f6 c2c3 d7d6', 'e2e4 e7e5 g1f3 b8c6 f1c4 g8f6 d2d3 f8c5', 'e2e4 e7e5 g1f3 b8c6 f1c4 g8f6 f3g5 d7d5 e4d5 c6a5', 'e2e4 e7e5 g1f3 b8c6 b1c3 g8f6 f1b5 f8b4 e1g1 e8g8', 
+  'e2e4 e7e5 g1f3 b8c6 b1c3 g8f6 d2d4 e5d4 f3d4 f8b4', 'e2e4 e7e5 g1f3 g8f6 f3e5 d7d6 e5f3 f6e4 d2d4 d6d5', 'e2e4 e7e5 g1f3 d7d6 d2d4 e5d4 f3d4 g8f6 b1c3 f8e7', 
+  'e2e4 e7e5 g1f3 b8c6 f1b5 g8f6 e1g1 f6e4 d2d4 e4d6', 'e2e4 e7e5 g1f3 b8c6 f1b5 a7a6 b5a4 g8f6 e1g1 f8e7 f1e1 b7b5 a4b3 d7d6', 'e2e4 e7e5 g1f3 b8c6 f1b5 a7a6 b5c6 d7c6 e1g1 f7f6', 
+  'e2e4 c7c5 c2c3 g8f6 e4e5 f6d5 d2d4 c5d4', 'e2e4 c7c5 g1f3 d7d6 d2d4 c5d4 f3d4 g8f6 b1c3 g7g6', 'e2e4 c7c5 g1f3 e7e6 d2d4 c5d4 f3d4 b8c6', 'e2e4 e7e6 d2d4 d7d5 e4e5 c7c5 c2c3 b8c6 g1f3 d8b6', 
+  'e2e4 e7e6 d2d4 d7d5 e4d5 e6d5 g1f3 g8f6', 'e2e4 e7e6 d2d4 d7d5 b1d2 g8f6 e4e5 f6d7', 'e2e4 c7c6 d2d4 d7d5 e4e5 c8f5 g1f3 e7e6', 'e2e4 c7c6 d2d4 d7d5 e4d5 c6d5 f1d3 b8c6 c2c3 g8f6', 
+  'e2e4 d7d5 e4d5 g8f6 d2d4 f6d5 g1f3 g7g6', 'e2e4 d7d6 d2d4 g8f6 b1c3 g7g6 g1f3 f8g7', 'd2d4 d7d5 c1f4 g8f6 e2e3 c7c5 c2c3 b8c6 g1f3', 'd2d4 g8f6 g1f3 g7g6 c1f4 f8g7 e2e3 e8g8', 
+  'd2d4 d7d5 c2c4 d5c4 g1f3 g8f6 e2e3 e7e6 f1c4 c7c5', 'd2d4 d7d5 c2c4 e7e6 b1c3 g8f6 c4d5 e6d5 c1g5 f8e7', 'd2d4 g8f6 c2c4 e7e6 g1f3 b7b6 g2g3 c8b7 f1g2 f8e7', 
+  'd2d4 g8f6 c2c4 g7g6 b1c3 d7d5 c4d5 f6d5 e2e4 d5c3 b2c3 f8g7', 'd2d4 f7f5 g2g3 g8f6 f1g2 e7e6 g1f3 f8e7', 'd2d4 d7d5 g1f3 g8f6 e2e3 e7e6 f1d3 c7c5 c2c3', 
+  'c2c4 c7c5 g1f3 g8f6 b1c3 b8c6 g2g3 g7g6', 'g1f3 g8f6 c2c4 e7e6 g2g3 d7d5 f1g2 f8e7 e1g1 e8g8', 'e2e4 e7e5 b1c3 b8c6 f1c4 g8f6 d2d3 f8c5',
   'e2e4 e7e5 g1f3 b8c6 f1b5 a7a6 b5a4 g8f6', 'e2e4 e7e5 g1f3 b8c6 f1c4 f8c5 c2c3 g8f6', 'e2e4 e7e5 g1f3 b8c6 d2d4 e5d4 f3d4 g8f6',
   'e2e4 c7c5 g1f3 d7d6 d2d4 c5d4 f3d4 g8f6 b1c3 a7a6', 'e2e4 c7c5 g1f3 b8c6 d2d4 c5d4 f3d4 g8f6', 'e2e4 c7c5 b1c3 b8c6 g2g3 g7g6',
   'e2e4 e7e6 d2d4 d7d5 b1c3 g8f6', 'e2e4 c7c6 d2d4 d7d5 b1c3 d5e4 c3e4 c8f5', 'e2e4 d7d5 e4d5 d8d5 b1c3 d5a5',

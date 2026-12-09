@@ -67,7 +67,7 @@ import bdWeek from './art/badge-week.webp?url';
 import {T, pick, prefix, PUZZLES, PLAYERS, STORIES, VOICE, DONATE, LANGS, OPENINGS, ARCHIVE_NAMES, PIECE_NAMES} from './content.js';
 
 const lang = LANGS.includes(document.documentElement.lang) ? document.documentElement.lang : 'en';
-const APP_VERSION = '178';
+const APP_VERSION = '179';
 // the last few script errors are kept in memory for the "report a problem" text (nothing is sent anywhere)
 const lastErrors = [];
 addEventListener('error', e => { lastErrors.push(String(e.message || e.error || 'error').slice(0, 160) + (e.lineno ? ' @' + e.lineno : '')); if (lastErrors.length > 8) lastErrors.shift(); });
@@ -285,8 +285,8 @@ const loadDailyAround = async (r, reach = 200) => { const ks = []; for (let k = 
 const findDaily = async id => { for (let k = 0; k < DAILY_PARTS.length; k++) { const p = (await dailyBand(k)).find(x => x[0] === id); if (p) return p; } return null; };
 const F = {}, partLoads = {};
 const PARTS = {review: () => import('./feat/review.js'), games: () => import('./feat/games.js'), mate: () => import('./feat/mate.js'), play: () => import('./feat/play.js'), coach: () => import('./feat/coach.js'), hw: () => import('./feat/hw.js'),
-  learn: () => import('./feat/learn.js'), rep: () => import('./feat/rep.js'), daily: () => import('./feat/daily.js'), puzzle: () => import('./feat/puzzle.js'), city: () => import('./feat/city.js')};
-const MODE_PART = {play: 'play', games: 'games', mate: 'mate', coach: 'coach', hw: 'hw', learn: 'learn', rep: 'rep', daily: 'daily', puzzle: 'puzzle', city: 'city'};
+  learn: () => import('./feat/learn.js'), rep: () => import('./feat/rep.js'), daily: () => import('./feat/daily.js'), puzzle: () => import('./feat/puzzle.js'), city: () => import('./feat/city.js'), arcade: () => import('./feat/arcade.js')};
+const MODE_PART = {play: 'play', games: 'games', mate: 'mate', coach: 'coach', hw: 'hw', learn: 'learn', rep: 'rep', daily: 'daily', puzzle: 'puzzle', city: 'city', arcade: 'arcade'};
 const part = name => partLoads[name] ||= PARTS[name]().then(m => { Object.assign(F, m.default(X)); F['$' + name] = true; return F; }, e => { delete partLoads[name]; throw e; });
 // a function that lives in a part: the part is loaded on the first call
 const lazyFn = (name, fn) => (...args) => part(name).then(() => F[fn](...args));
@@ -312,7 +312,7 @@ function setModeNow(mode, {push = true, puzzle, game} = {}) {
   app.dataset.mode = mode;
   $('#next-steps').hidden = true;
   hideHud(); clearResult();
-  for (const b of document.querySelectorAll('[data-mode-tab]')) b.setAttribute('aria-current', b.dataset.modeTab === (['mate', 'hw', 'coach', 'learn', 'rep'].includes(mode) ? 'daily' : mode) ? 'page' : 'false');
+  for (const b of document.querySelectorAll('[data-mode-tab]')) b.setAttribute('aria-current', b.dataset.modeTab === (['mate', 'hw', 'coach', 'learn', 'rep'].includes(mode) ? 'daily' : mode === 'city' ? 'arcade' : mode) ? 'page' : 'false');
   if (mode === 'home') {
     panel.replaceChildren(); head.replaceChildren();
     if (push) history.pushState(null, '', location.pathname + location.search);
@@ -328,7 +328,8 @@ function setModeNow(mode, {push = true, puzzle, game} = {}) {
   if (mode === 'learn') controller = new F.LearnController(puzzle);
   if (mode === 'rep') controller = new F.RepController(puzzle);
   if (mode === 'city') controller = new F.CityController(puzzle);
-  const hash = mode === 'hw' || mode === 'learn' || mode === 'rep' || mode === 'city' ? controller.hash() : mode === 'coach' ? '#coach' : mode === 'play' ? '#play' : mode === 'daily' ? '#daily' : mode === 'mate' ? '#mate-' + (puzzle || 'q') : mode === 'games' ? (game ? '#game-' + game.id + (game.ply ? '-' + game.ply : '') : '#games') : '#position-' + ((puzzle ?? 0) + 1);
+  if (mode === 'arcade') controller = new F.ArcadeController(puzzle);
+  const hash = mode === 'hw' || mode === 'learn' || mode === 'rep' || mode === 'city' || mode === 'arcade' ? controller.hash() : mode === 'coach' ? '#coach' : mode === 'play' ? '#play' : mode === 'daily' ? '#daily' : mode === 'mate' ? '#mate-' + (puzzle || 'q') : mode === 'games' ? (game ? '#game-' + game.id + (game.ply ? '-' + game.ply : '') : '#games') : '#position-' + ((puzzle ?? 0) + 1);
   if (push && location.hash !== hash) history.pushState(null, '', hash);
   if (push) $('.mode-tabs').scrollIntoView({block: 'start', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth'});
 }
@@ -338,6 +339,8 @@ function fromHash() {
   if (m && PUZZLES[+m[1] - 1]) return setMode('puzzle', {push: false, puzzle: +m[1] - 1});
   if (location.hash === '#play') return setMode('play', {push: false});
   if (location.hash === '#daily') return setMode('daily', {push: false});
+  const ar = /^#arcade(?:-(eye|mate|coord))?$/.exec(location.hash);
+  if (ar) return setMode('arcade', {push: false, puzzle: ar[1] || null});
   const cy = /^#city(?:-(L\d+|town))?$/.exec(location.hash);
   if (cy) return setMode('city', {push: false, puzzle: cy[1] || null});
   const hw = /^#hw(?:-([0-9a-z-]+))?$/.exec(location.hash);
@@ -1308,7 +1311,7 @@ function startDemo() {
 
 // ---------- start ----------
 for (const b of document.querySelectorAll('[data-mode-tab]')) b.addEventListener('click', () => setMode(b.dataset.modeTab));
-for (const b of document.querySelectorAll('[data-start]')) b.addEventListener('click', () => setMode(b.dataset.start));
+for (const b of document.querySelectorAll('[data-start]')) b.addEventListener('click', () => { const [m, sub] = b.dataset.start.split('-'); setMode(m, sub ? {puzzle: sub} : {}); });
 $('#voice-toggle').addEventListener('click', () => voice.toggle());
 $('#talk-toggle').addEventListener('click', () => voice.toggle());
 voice.on = !voice.on; voice.toggle(); // paint both switches without changing the setting
@@ -1641,7 +1644,7 @@ if (!IN_APP && 'serviceWorker' in navigator && (!navigator.webdriver || (() => {
   addEventListener('offline', () => banner(t('offlineNote'), '', 'seen'));
 }
 // <X> what the parts loaded on demand share with the page (written by the split tool; mutable ones go through accessors)
-const X = {$, addDays, alertsFor, announce, app, APP_VERSION, atNoon, badges, banner, board, bot, Cancelled, canSign, CAP, catLeap, catPop, cellsFen, Chess, cityEarn, clampEval, clearResult, clock, COACH, coachDraft, coachKey, coachReportPanel, get controller() { return controller; }, set controller(v) { controller = v; }, copyText, COVERS, diploma, EMPTY_CELLS, encodeSet, explainBadText, explainText, fenCells, figurine, findDaily, flyCapture, forcesMate, fullFen, gameId, h, head, hideHud, HOMEWORK, homeworkById, homeworkSheet, HUMAN_MAX, HUMAN_MIN, humanElo, hush, HW_KEEP, hwEntry, hwStore, hwTitle, ic, isMate, iso, jerSmallUrl, jerUrl, keysIn2, lang, LANG_I, learnEntry, learnLog, learnStore, legalFen, LESSONS, levelElo, lineMoves, linkSet, loadArchive, loadDailyAround, loadEco, loadQr, loadStockfish, loadTheme, loadThemes, logStore, longDate, makeWorker, MARK, MATES, matesIn1, mateStart, mateStore, MILESTONES, miniBoard, moveWords, openingInfo, openReview, openReviewT, ownPositions, ownStore, packLink, panel, pause, pick, pickDaily, pieceLabel, pieceSVG, PLAYERS, playNow, playWin, pname, POSE, prefix, printBoard, printOut, PUZZLES, puzzleState, rating, renderHud, repAll, repCheckLine, repClean, repeatEntry, repeatSet, repeatStore, repEntry, REPERTOIRE, repFind, repStore, respect, get reviewWorker() { return reviewWorker; }, set reviewWorker(v) { reviewWorker = v; }, sanOf, sanText, savePuzzles, seenOpenings, setMode, severity, sheetToSan, showNextSteps, showOpening, showResult, simbaLineMove, simbaNap, simbaPeek, site, solvedCount, sound, speak, STAGE_KEY, stockfishReviewer, get stopFilm() { return stopFilm; }, set stopFilm(v) { stopFilm = v; }, stopReview, streak, surname, syncPanel, t, taskOf, TASKS, get THEME_DATA() { return THEME_DATA; }, set THEME_DATA(v) { THEME_DATA = v; }, themeDone, themeRepeat, themeStat, THUMB, today, trainThemes, trustOf, tweakFor, uciMove, unpackLink, verifySheet, voice, waLink, winEntry, winKey, winStore};
+const X = {$, boardHost, confetti, addDays, alertsFor, announce, app, APP_VERSION, atNoon, badges, banner, board, bot, Cancelled, canSign, CAP, catLeap, catPop, cellsFen, Chess, cityEarn, clampEval, clearResult, clock, COACH, coachDraft, coachKey, coachReportPanel, get controller() { return controller; }, set controller(v) { controller = v; }, copyText, COVERS, diploma, EMPTY_CELLS, encodeSet, explainBadText, explainText, fenCells, figurine, findDaily, flyCapture, forcesMate, fullFen, gameId, h, head, hideHud, HOMEWORK, homeworkById, homeworkSheet, HUMAN_MAX, HUMAN_MIN, humanElo, hush, HW_KEEP, hwEntry, hwStore, hwTitle, ic, isMate, iso, jerSmallUrl, jerUrl, keysIn2, lang, LANG_I, learnEntry, learnLog, learnStore, legalFen, LESSONS, levelElo, lineMoves, linkSet, loadArchive, loadDailyAround, loadEco, loadQr, loadStockfish, loadTheme, loadThemes, logStore, longDate, makeWorker, MARK, MATES, matesIn1, mateStart, mateStore, MILESTONES, miniBoard, moveWords, openingInfo, openReview, openReviewT, ownPositions, ownStore, packLink, panel, pause, pick, pickDaily, pieceLabel, pieceSVG, PLAYERS, playNow, playWin, pname, POSE, prefix, printBoard, printOut, PUZZLES, puzzleState, rating, renderHud, repAll, repCheckLine, repClean, repeatEntry, repeatSet, repeatStore, repEntry, REPERTOIRE, repFind, repStore, respect, get reviewWorker() { return reviewWorker; }, set reviewWorker(v) { reviewWorker = v; }, sanOf, sanText, savePuzzles, seenOpenings, setMode, severity, sheetToSan, showNextSteps, showOpening, showResult, simbaLineMove, simbaNap, simbaPeek, site, solvedCount, sound, speak, STAGE_KEY, stockfishReviewer, get stopFilm() { return stopFilm; }, set stopFilm(v) { stopFilm = v; }, stopReview, streak, surname, syncPanel, t, taskOf, TASKS, get THEME_DATA() { return THEME_DATA; }, set THEME_DATA(v) { THEME_DATA = v; }, themeDone, themeRepeat, themeStat, THUMB, today, trainThemes, trustOf, tweakFor, uciMove, unpackLink, verifySheet, voice, waLink, winEntry, winKey, winStore};
 // </X>
 // when the first screen has settled, fetch the parts most people open next, so that the first press does not wait
 // (not on a metered connection that asked to save data)

@@ -34,7 +34,7 @@ async def main():
                 pg.on('pageerror', lambda e: errs.append(str(e)))
                 await pg.clock.set_fixed_time('2026-12-08T15:00:00')   # a fixed day (the fifth night of Hanukkah) and moment
                 await pg.goto(BASE + '/ru-play-with-simba'); await pg.wait_for_timeout(300)
-                stars = '{' + ','.join(f'"L{i}":3' for i in range(1, 25)) + '}'
+                stars = '{' + ','.join(f'"L{i}":3' for i in range(1, 29)) + '}'
                 await pg.evaluate(f"localStorage.clear(); localStorage.setItem('simba-theme', '{theme}'); localStorage.setItem('simba-city', JSON.stringify({{stars: {stars}, last: '', town: []}}))")
                 await pg.reload(); await pg.wait_for_timeout(300)
                 for lid in ('L1', 'L12', 'L24'):

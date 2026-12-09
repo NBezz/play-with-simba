@@ -601,7 +601,8 @@ html{background-color:#0c0720}
 .mode-tabs .short{display:none}
 .hud{position:relative;z-index:5;backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px);background:linear-gradient(90deg,rgba(40,18,80,.85),rgba(28,12,58,.75))}
 .board-host.view-3d{margin-bottom:-3%}
-@media (max-width:520px){.mode-tabs .full{display:none}.mode-tabs .short{display:inline}}
+/* v179: the same short names on a phone and on a laptop; the long ones only where there is room */
+@media (max-width:1560px){.mode-tabs .full{display:none}.mode-tabs .short{display:inline}}
 .move-list{list-style:none;padding:0;columns:auto;display:grid;grid-template-columns:repeat(auto-fill,minmax(11rem,1fr));gap:0 1rem;max-height:16rem}
 .move-list li{display:grid;grid-template-columns:2.4em 1fr 1fr;align-items:center;border-bottom:1px solid rgba(255,255,255,.07);padding:.12rem 0}
 .move-list li b{color:var(--soft);font-weight:400}
@@ -1916,3 +1917,80 @@ html[data-theme=night] .city-svg [fill="#f3ecff"]{fill:#d9cdf2}
 .mix-train .ctl{margin-top:.3rem}
 .mix-due{font-weight:700}
 .mix-was strong{display:block}
+/* v179: the mini games — home cards, the hub, one frame for the three drills */
+.mini-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.7rem}
+.mini-game{clip-path:polygon(14px 0,100% 0,100% calc(100% - 14px),calc(100% - 14px) 100%,0 100%,0 14px);border-radius:0;min-height:74px;transition:transform .12s ease,filter .2s}
+.mini-game:active{transform:scale(.96)}
+.mini-game .new-tag{top:.3rem;inset-inline-end:1rem}
+.mini-game .start-icon svg{width:44px;height:44px}
+.mini-game.g-eye,.arc-card.g-eye{background:repeating-linear-gradient(-55deg,rgba(255,255,255,.1) 0 2px,transparent 2px 9px),linear-gradient(120deg,#ffb23d,#ff5d6c)}
+.mini-game.g-mate,.arc-card.g-mate{background:repeating-linear-gradient(-55deg,rgba(255,255,255,.1) 0 2px,transparent 2px 9px),linear-gradient(120deg,#8a5cff,#ff3d8b)}
+.mini-game.g-coord,.arc-card.g-coord{background:repeating-linear-gradient(-55deg,rgba(255,255,255,.1) 0 2px,transparent 2px 9px),linear-gradient(120deg,#20c997,#3d9bff)}
+.mini-game.g-city,.arc-card.g-city{background:repeating-linear-gradient(-55deg,rgba(255,255,255,.1) 0 2px,transparent 2px 9px),linear-gradient(135deg,#2ab3c8,#7a5cff 60%,#c04dd8)}
+@media (max-width:640px){.mini-grid{grid-template-columns:1fr}}
+.arc-hub{display:grid;gap:.7rem}
+.arc-card{position:relative;display:flex;align-items:center;gap:.9rem;width:100%;padding:.7rem 1rem;border:0;cursor:pointer;color:#fff;font:inherit;text-align:start;min-height:84px;
+  clip-path:polygon(14px 0,100% 0,100% calc(100% - 14px),calc(100% - 14px) 100%,0 100%,0 14px);transition:transform .12s ease,filter .2s}
+.arc-card:hover{filter:brightness(1.08)}.arc-card:active{transform:scale(.97)}
+.arc-card .start-icon{width:58px;height:58px;background:#ffffff26}
+.arc-card .start-icon svg{width:46px;height:46px}
+.arc-card strong{display:block;font-family:var(--display);text-transform:uppercase;letter-spacing:.04em;font-size:1.2rem;line-height:1.15}
+.arc-card small{display:block;opacity:.95}
+.arc-card .arc-best{margin-top:.2rem;font-weight:700}
+.arc-stars i{font-style:normal;color:#ffffff59;font-size:1.05em}
+.arc-stars i.on{color:#ffd36b;text-shadow:0 0 8px #ffb23d99}
+.arc-rules{font-size:1.02rem;line-height:1.45;margin:0 0 .7rem}
+.arc-sides{display:flex;gap:.5rem;margin:.2rem 0 .7rem}
+.arc-hud{margin-top:.35rem}
+.arc-bar{height:10px;border-radius:999px;background:#ffffff1f;overflow:hidden}
+.arc-bar i{display:block;height:100%;border-radius:999px;background:linear-gradient(90deg,#3de0ff,#8a5cff);transition:width .12s linear}
+.arc-bar i.low{background:linear-gradient(90deg,#ff3d8b,#ffa13d);animation:arcLow .6s ease-in-out infinite}
+@keyframes arcLow{50%{opacity:.55}}
+.arc-line{display:flex;gap:.9rem;align-items:baseline;margin:.3rem 0 0;font-weight:700}
+.arc-score{display:inline-block}
+.arc-score.pop{animation:arcPop .35s cubic-bezier(.3,1.8,.5,1)}
+@keyframes arcPop{40%{transform:scale(1.35);color:#ffd36b}}
+.arc-combo{color:#ffd36b}
+.arc-ask .arc-sq{font-family:var(--display);font-size:1.7em;color:#ffd36b;letter-spacing:.04em;padding-inline:.15em}
+.arc-note{min-height:1.5em;font-weight:700;margin:.2rem 0}
+.arc-shake{animation:arcShake .3s}
+@keyframes arcShake{20%{transform:translateX(-6px)}50%{transform:translateX(6px)}80%{transform:translateX(-3px)}}
+.arc-result{position:relative;overflow:hidden;text-align:center;padding:1.1rem 1rem;border:1px solid var(--glass-line,#ffffff33);background:var(--glass,#ffffff10)}
+.arc-result.record{border-color:#ffd36b;box-shadow:0 0 0 2px #ffd36b55,0 0 32px #ffb23d44}
+.arc-big .arc-stars i{font-size:2.6rem;display:inline-block}
+.arc-big .arc-stars i.on{animation:arcStar .5s cubic-bezier(.3,1.8,.5,1) backwards}
+.arc-big .arc-stars i.on:nth-child(2){animation-delay:.18s}.arc-big .arc-stars i.on:nth-child(3){animation-delay:.36s}
+@keyframes arcStar{from{transform:scale(0) rotate(-40deg);opacity:0}}
+.arc-record{font-family:var(--display);text-transform:uppercase;letter-spacing:.06em;font-size:1.4rem;color:#ffd36b;margin:.2rem 0}
+.arc-sum{font-size:1.1rem;font-weight:700;margin:.3rem 0}
+#simba-app[data-mode=arcade][data-level=coord] .board .coord{visibility:hidden}
+#simba-app[data-mode=arcade] .menorah.on-board{display:none}
+#simba-app[data-mode=arcade][data-arcade=run] .square{cursor:pointer}
+html[data-theme=beach] .arc-stars i{color:#0000002e}
+@media (prefers-reduced-motion:reduce){.arc-bar i.low,.arc-score.pop,.arc-shake,.arc-big .arc-stars i.on{animation:none}}
+
+.mini-game strong{font-family:var(--display);text-transform:uppercase;letter-spacing:.04em;font-size:1.15rem;line-height:1.15}
+.mini-game{color:#1a0c38}.mini-game small{opacity:.95}
+.arc-card{color:#1a0c38}
+.arc-card .arc-stars i{color:#1a0c3855}.arc-card .arc-stars i.on{color:#fff;text-shadow:0 0 6px #1a0c3888}
+.mini-game .start-icon,.arc-card .start-icon{background:rgba(20,8,46,.22);box-shadow:inset 0 0 0 1px rgba(255,255,255,.25)}
+
+/* v179: polish — the "listen" link is a link, not a white box; cards and panels arrive softly; presses answer */
+button.text-link{background:none;border:0;cursor:pointer;font:inherit;font-weight:700}
+@media (prefers-reduced-motion:no-preference){
+  #simba-app[data-mode=home] .start,#simba-app[data-mode=home] .mini-game{animation:cardIn .5s cubic-bezier(.2,.9,.3,1.2) backwards}
+  #simba-app[data-mode=home] .start:nth-child(2){animation-delay:.05s}#simba-app[data-mode=home] .start:nth-child(3){animation-delay:.1s}
+  #simba-app[data-mode=home] .start:nth-child(4){animation-delay:.15s}#simba-app[data-mode=home] .start:nth-child(5){animation-delay:.2s}
+  #simba-app[data-mode=home] .start:nth-child(6){animation-delay:.25s}
+  #simba-app[data-mode=home] .mini-game:nth-child(1){animation-delay:.3s}#simba-app[data-mode=home] .mini-game:nth-child(2){animation-delay:.35s}
+  #simba-app[data-mode=home] .mini-game:nth-child(3){animation-delay:.4s}#simba-app[data-mode=home] .mini-game:nth-child(4){animation-delay:.45s}
+  .arc-hub .arc-card{animation:cardIn .4s cubic-bezier(.2,.9,.3,1.2) backwards}
+  .arc-hub .arc-card:nth-child(2){animation-delay:.06s}.arc-hub .arc-card:nth-child(3){animation-delay:.12s}.arc-hub .arc-card:nth-child(4){animation-delay:.18s}
+  .feedback > p{animation:noteIn .28s ease-out backwards}
+  .mini-game .start-icon svg,.arc-card .start-icon svg{transition:transform .25s cubic-bezier(.3,1.6,.5,1)}
+  .mini-game:hover .start-icon svg,.arc-card:hover .start-icon svg{transform:translateY(-5px) rotate(-6deg) scale(1.08)}
+}
+@keyframes cardIn{from{opacity:0;transform:translateY(16px) scale(.97)}}
+@keyframes noteIn{from{opacity:0;transform:translateY(6px)}}
+.mini-game strong{padding-inline-end:3.6rem}
+.arc-ask .arc-sq{text-transform:none}

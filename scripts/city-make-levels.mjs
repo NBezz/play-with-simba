@@ -34,13 +34,18 @@ const SPEC = [
   {ch: 'mix', kit: {library: 1, skate: 1}, n: 5, b: 2, sol: [1, 1], needs: ['library', 'skate']},
   {ch: 'mix', kit: {cafe: 1, library: 1, tram: 1}, n: 6, b: 3, sol: [1, 1], needs: ['cafe', 'library', 'tram']},
   {ch: 'mix', kit: {tram: 1, skate: 1, cafe: 1}, n: 7, b: 3, sol: [1, 1], needs: ['tram', 'skate', 'cafe', 'tram+cafe']},
-  {ch: 'mix', kit: {stadium: 1, skate: 1, cafe: 1}, n: 8, b: 4, sol: [1, 2], needs: ['tram+library', 'skate', 'cafe', 'library']}
+  {ch: 'mix', kit: {stadium: 1, skate: 1, cafe: 1}, n: 8, b: 4, sol: [1, 2], needs: ['tram+library', 'skate', 'cafe', 'library']},
+  // v179: a seventh chapter for those who finished the town: bigger kits, more houses, more in the way (five buildings at once make the search too slow: four levels)
+  {ch: 'pro', kit: {tram: 2, library: 1}, n: 8, b: 3, sol: [1, 2], needs: ['tram', 'library', 'tram']},
+  {ch: 'pro', kit: {skate: 2, cafe: 1}, n: 8, b: 4, sol: [1, 2], needs: ['skate', 'cafe', 'skate']},
+  {ch: 'pro', kit: {library: 2, tram: 1, cafe: 1}, n: 8, b: 4, sol: [1, 2], needs: ['library', 'tram', 'cafe']},
+  {ch: 'pro', kit: {stadium: 1, tram: 1, skate: 1}, n: 9, b: 4, sol: [1, 2], needs: ['tram+library', 'tram', 'skate']}
 ];
 const levels = [];
 import {serves, survey, redundant} from '../src/city-rules.js';
 for (const [k, spec] of SPEC.entries()) {
   let best = null;
-  for (let tries = 0; tries < 20000 && !best; tries++) {
+  for (let tries = 0; tries < (spec.ch === 'pro' ? 60000 : 20000) && !best; tries++) {
     // obstacles first, then the planted answer: the kit's buildings on free squares
     const used = new Set(), blocks = {};
     for (let nb = 0; nb < spec.b; nb++) { const i = pick(64); if (!used.has(i)) { used.add(i); blocks[i] = OBST[pick(3)]; } }
@@ -78,12 +83,12 @@ for (const [k, spec] of SPEC.entries()) {
     const sols = solve(level, hi + 1);
     if (sols.length >= spec.sol[0] && sols.length <= hi && !redundant(level)) best = {...level, sols: sols.length, answer: sols[0]};
   }
-  if (!best) { console.error('no level found for', k, spec); process.exit(1); }
-  levels.push({id: 'L' + (k + 1), ch: spec.ch, ...best});
+  if (!best) { console.error('no level found for', k, spec); if (spec.ch === 'pro') continue; process.exit(1); }
+  levels.push({id: 'L' + (levels.length + 1), ch: spec.ch, ...best});
   console.log(`L${k + 1} ${spec.ch.padEnd(8)} houses ${best.houses.map(sqName).join(' ')} | blocks ${Object.keys(best.blocks).map(i => sqName(+i)).join(' ') || '-'} | solutions ${best.sols} | answer ${best.answer.map(([i, kind]) => kind + '@' + sqName(i)).join(' ')}${best.needs ? ' | needs ' + Object.entries(best.needs).map(([h, n]) => sqName(+h) + ':' + n.join('+')).join(' ') : ''}`);
 }
 writeFileSync(new URL('../src/city-levels.js', import.meta.url), `// «Город на доске»: the levels, made by scripts/city-make-levels.mjs (do not edit by hand: change the description
 // there and run it again). Squares are numbers (a1 = 0, h8 = 63); answer is one solution, used by the hint.
-export const CHAPTERS = ['cafe', 'tram', 'library', 'skate', 'stadium', 'mix'];
+export const CHAPTERS = ['cafe', 'tram', 'library', 'skate', 'stadium', 'mix', 'pro'];
 export const LEVELS = ${JSON.stringify(levels.map(({sols, ...l}) => l))};
 `);

@@ -71,7 +71,12 @@ ${LANGS.map(l => `<link rel="alternate" hreflang="${l}" href="${url(l)}">`).join
       </div>
       <section class="mini-games" aria-label="${t('miniGames')}">
         <h2 class="mini-title">${t('miniGames')}</h2>
-          <button type="button" class="mini-game city" data-start="city"><span class="start-icon city-icon" aria-hidden="true"><svg viewBox="-62 -118 124 124">${CITY_ART.cafe(false)}</svg></span><span><strong>${t('cityTitle')}</strong><small>${t('cityStart')}</small></span><span class="new-tag">${t('cityNew')}</span></button>
+        <div class="mini-grid">
+          <button type="button" class="mini-game g-city" data-start="city"><span class="start-icon city-icon" aria-hidden="true"><svg viewBox="-62 -118 124 124">${CITY_ART.cafe(false)}</svg></span><span><strong>${t('cityTitle')}</strong><small>${t('cityStart')}</small></span></button>
+          <button type="button" class="mini-game g-eye" data-start="arcade-eye"><span class="start-icon" aria-hidden="true"><svg viewBox="0 0 1000 1000"><use href="#pc-wq"/></svg></span><span><strong>${t('arcEye')}</strong><small>${t('arcEyeSub')}</small></span><span class="new-tag">${t('cityNew')}</span></button>
+          <button type="button" class="mini-game g-mate" data-start="arcade-mate"><span class="start-icon" aria-hidden="true"><svg viewBox="0 0 1000 1000"><use href="#pc-bk"/></svg></span><span><strong>${t('arcMate')}</strong><small>${t('arcMateSub')}</small></span><span class="new-tag">${t('cityNew')}</span></button>
+          <button type="button" class="mini-game g-coord" data-start="arcade-coord"><span class="start-icon" aria-hidden="true"><svg viewBox="0 0 1000 1000"><use href="#pc-wn"/></svg></span><span><strong>${t('arcCoord')}</strong><small>${t('arcCoordSub')}</small></span><span class="new-tag">${t('cityNew')}</span></button>
+        </div>
       </section>
     </div>
     <div class="hero-side">
@@ -88,6 +93,7 @@ ${LANGS.map(l => `<link rel="alternate" hreflang="${l}" href="${url(l)}">`).join
     <button type="button" data-mode-tab="daily"><svg class="tab-pc" viewBox="0 0 1000 1000" aria-hidden="true"><use href="#pc-wp"/></svg><span class="full">${t('modeDaily')}</span><span class="short">${t('modeDailyShort')}</span></button>
     <button type="button" data-mode-tab="puzzle"><svg class="tab-pc" viewBox="0 0 1000 1000" aria-hidden="true"><use href="#pc-wq"/></svg><span class="full">${t('modePuzzle')}</span><span class="short">${t('modePuzzleShort')}</span></button>
     <button type="button" data-mode-tab="games"><svg class="tab-pc" viewBox="0 0 1000 1000" aria-hidden="true"><use href="#pc-wr"/></svg><span class="full">${t('modeGames')}</span><span class="short">${t('modeGamesShort')}</span></button>
+    <button type="button" data-mode-tab="arcade"><svg class="tab-pc" viewBox="0 0 1000 1000" aria-hidden="true"><use href="#pc-wb"/></svg><span class="full">${t('miniGames')}</span><span class="short">${t('miniShort')}</span></button>
     <span class="respect" id="respect" aria-live="polite"></span>
     <span class="board-tools">
       <button type="button" id="theme-toggle" class="tool"></button>
