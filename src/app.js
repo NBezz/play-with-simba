@@ -54,7 +54,7 @@ import {makeKey, sign as signCode, signer, canSign, SIG_RE} from './sign.js';
 import {COACH_KEYS} from './coach-keys.js';
 import {HOMEWORK, TOPICS, TASKS, COACH, isMate, matesIn1, forcesMate, keysIn2, taskOf, homeworkById, encodeSet, decodeSet, fullFen} from './homework.js';
 import {icon} from './icons.js';
-import {installPieces, pieceSVG, geoMini} from './pieces.js';
+import {installPieces, pieceSVG, geoMini, stdMini, setRealPieces} from './pieces.js';
 import {sound} from './sound.js';
 import {simbaSVG} from './mascot.js';
 import './fonts.css';
@@ -67,7 +67,7 @@ import bdWeek from './art/badge-week.webp?url';
 import {T, pick, prefix, PUZZLES, PLAYERS, STORIES, VOICE, DONATE, LANGS, OPENINGS, ARCHIVE_NAMES, PIECE_NAMES} from './content.js';
 
 const lang = LANGS.includes(document.documentElement.lang) ? document.documentElement.lang : 'en';
-const APP_VERSION = '179';
+const APP_VERSION = '180';
 // the last few script errors are kept in memory for the "report a problem" text (nothing is sent anywhere)
 const lastErrors = [];
 addEventListener('error', e => { lastErrors.push(String(e.message || e.error || 'error').slice(0, 160) + (e.lineno ? ' @' + e.lineno : '')); if (lastErrors.length > 8) lastErrors.shift(); });
@@ -1336,8 +1336,9 @@ board.onCapture = (rect, code) => {
 // board tools: 3D view and sound
 const viewBtn = $('#view-toggle'), soundBtn = $('#sound-toggle'), themeBtn = $('#theme-toggle'), styleBtn = $('#style-toggle');
 // ---------- piece sets and board skins ----------
-const look = (() => { try { return {pieces: 'club', board: 'club', scene: 'lights', ...JSON.parse(localStorage.getItem('simba-look') || '{}')}; } catch { return {pieces: 'club', board: 'club', scene: 'lights'}; } })();
-const applyLook = () => { document.documentElement.dataset.pieces = look.pieces; document.documentElement.dataset.board = look.board; document.documentElement.dataset.scene = look.scene; try { localStorage.setItem('simba-look', JSON.stringify(look)); } catch {} };
+// v180: the 3D set is the first choice; a player who never chose a set (still on the old first choice) moves to it once
+const look = (() => { try { const a = {pieces: 'real', board: 'club', scene: 'lights', ...JSON.parse(localStorage.getItem('simba-look') || '{}')}; if (!a.v && a.pieces === 'club') a.pieces = 'real'; a.v = 2; return a; } catch { return {pieces: 'real', board: 'club', scene: 'lights', v: 2}; } })();
+const applyLook = () => { setRealPieces(look.pieces === 'real'); document.documentElement.dataset.pieces = look.pieces; document.documentElement.dataset.board = look.board; document.documentElement.dataset.scene = look.scene; try { localStorage.setItem('simba-look', JSON.stringify(look)); } catch {} };
 applyLook();
 function closePop() { $('.tool-pop')?.remove(); styleBtn?.setAttribute('aria-expanded', 'false'); document.removeEventListener('pointerdown', popOutside, true); document.removeEventListener('keydown', popKey); }
 function popOutside(e) { if (!e.target.closest('.tool-pop, #style-toggle, #respect')) closePop(); }
@@ -1355,12 +1356,12 @@ function openPop(anchor, content, label) {
 function styleMenu() {
   const swatch = (kind, value, label) => {
     const b = h('button', {type: 'button', class: 'swatch ' + kind + ' ' + kind + '-' + value, 'aria-pressed': String(look[kind] === value), onclick: () => { look[kind] = value; applyLook(); for (const x of b.parentElement.children) x.setAttribute('aria-pressed', String(x === b)); }},
-      kind === 'pieces' ? (() => { const i = h('span', {class: 'swatch-art', 'data-set': value}); i.innerHTML = value === 'geo' ? geoMini('n', '#ffe9d2', '#a8492f') + geoMini('q', '#17807e', '#021a20') : pieceSVG('wn', 'mini') + pieceSVG('bq', 'mini'); return i; })() : kind === 'scene' ? h('span', {class: 'swatch-art', 'data-scene': value}) : h('span', {class: 'swatch-art', 'data-skin': value}, h('i'), h('i'), h('i'), h('i')),
+      kind === 'pieces' ? (() => { const i = h('span', {class: 'swatch-art', 'data-set': value}); const C = {club: ['#fbf1e6', '#4a2a6e', '#4a2c86', '#12061f'], classic: ['#f6ecd4', '#5a4021', '#4a3226', '#050302'], neon: ['#0f2c3a', '#3df0ff', '#3a0f2c', '#ff4fa3']}[value]; i.innerHTML = value === 'real' ? '' : value === 'geo' ? geoMini('n', '#ffe9d2', '#a8492f') + geoMini('q', '#17807e', '#021a20') : stdMini('n', C[0], C[1]) + stdMini('q', C[2], C[3]); return i; })() : kind === 'scene' ? h('span', {class: 'swatch-art', 'data-scene': value}) : h('span', {class: 'swatch-art', 'data-skin': value}, h('i'), h('i'), h('i'), h('i')),
       h('span', {text: label}));
     return b;
   };
   return h('div', {class: 'style-menu'},
-    h('h3', {text: t('stylePieces')}), h('div', {class: 'swatches'}, swatch('pieces', 'club', t('setClub')), swatch('pieces', 'classic', t('setClassic')), swatch('pieces', 'neon', t('setNeon')), swatch('pieces', 'geo', t('setGeo'))),
+    h('h3', {text: t('stylePieces')}), h('div', {class: 'swatches'}, swatch('pieces', 'real', t('setReal')), swatch('pieces', 'club', t('setClub')), swatch('pieces', 'classic', t('setClassic')), swatch('pieces', 'neon', t('setNeon')), swatch('pieces', 'geo', t('setGeo'))),
     h('h3', {text: t('styleBoard')}), h('div', {class: 'swatches'}, swatch('board', 'club', t('skinClub')), swatch('board', 'wood', t('skinWood')), swatch('board', 'marble', t('skinMarble')), swatch('board', 'sand', t('skinSand'))),
     h('h3', {text: t('styleScene')}), h('div', {class: 'swatches'}, swatch('scene', 'lights', t('sceneLights')), swatch('scene', 'day', t('sceneDay')), swatch('scene', 'hall', t('sceneHall'))),
     comfortMenu());

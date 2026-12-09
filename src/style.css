@@ -1994,3 +1994,7 @@ button.text-link{background:none;border:0;cursor:pointer;font:inherit;font-weigh
 @keyframes noteIn{from{opacity:0;transform:translateY(6px)}}
 .mini-game strong{padding-inline-end:3.6rem}
 .arc-ask .arc-sq{text-transform:none}
+
+/* v180: the "real" set — pictures of pieces turned in 3D */
+.ps-real{display:none}
+.swatch-art[data-set=real]{background:url(./art/pieces/wn.webp) 18% 60%/52% no-repeat,url(./art/pieces/bq.webp) 82% 60%/52% no-repeat}

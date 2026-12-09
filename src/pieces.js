@@ -3,6 +3,7 @@
 // from the top left, a pink rim from the left, a cyan rim from the right, a glossy
 // streak, soft shading at the foot, and a contact shadow on the board.
 import {PATHS} from './piece-paths.js';
+import {REAL} from './pieces-real.js';
 
 // A second set with its own shapes: flat geometric pieces drawn by hand for this room.
 const GEO = {"p": {"o": "M250 -46Q250 -70 274 -70H726Q750 -70 750 -46V10Q750 34 726 34H274Q250 34 250 10ZM410 -390L590 -390L670 -60L330 -60ZM372 -510a128 128 0 1 0 256 0a128 128 0 1 0 -256 0Z", "i": "M395 -372h210v-34h-210z"}, "r": {"o": "M250 -46Q250 -70 274 -70H726Q750 -70 750 -46V10Q750 34 726 34H274Q250 34 250 10ZM345 -60L372 -500L628 -500L655 -60ZM290 -720h96v74h66v-74h96v74h66v-74h96v236h-420z", "i": "M330 -524h340v-34h-340z"}, "n": {"o": "M250 -46Q250 -70 274 -70H726Q750 -70 750 -46V10Q750 34 726 34H274Q250 34 250 10ZM320 -60L352 -300Q318 -470 420 -610Q480 -690 560 -730L596 -800L640 -716Q742 -640 772 -500L788 -392L716 -340L604 -430L556 -372Q650 -280 676 -60Z", "i": "M586 -590a26 26 0 1 0 52 0a26 26 0 1 0 -52 0ZM420 -606Q360 -470 384 -300L352 -300Q318 -470 420 -610Z"}, "b": {"o": "M250 -46Q250 -70 274 -70H726Q750 -70 750 -46V10Q750 34 726 34H274Q250 34 250 10ZM420 -360L580 -360L668 -60L332 -60ZM500 -770Q650 -640 630 -500Q618 -420 590 -372L410 -372Q382 -420 370 -500Q350 -640 500 -770ZM460 -800a40 40 0 1 0 80 0a40 40 0 1 0 -80 0Z", "i": "M520 -640L560 -610L480 -470L440 -500Z"}, "q": {"o": "M250 -46Q250 -70 274 -70H726Q750 -70 750 -46V10Q750 34 726 34H274Q250 34 250 10ZM262 -610L384 -400L398 -690L500 -420L602 -690L616 -400L738 -610L664 -60L336 -60ZM224 -630a38 38 0 1 0 76 0a38 38 0 1 0 -76 0ZM360 -712a38 38 0 1 0 76 0a38 38 0 1 0 -76 0ZM564 -712a38 38 0 1 0 76 0a38 38 0 1 0 -76 0ZM700 -630a38 38 0 1 0 76 0a38 38 0 1 0 -76 0ZM456 -760a44 44 0 1 0 88 0a44 44 0 1 0 -88 0Z", "i": "M345 -150h310l6 -40h-322z"}, "k": {"o": "M250 -46Q250 -70 274 -70H726Q750 -70 750 -46V10Q750 34 726 34H274Q250 34 250 10ZM336 -60L290 -520Q500 -640 710 -520L664 -60ZM468 -850h64v76h76v64h-76v130h-64v-130h-76v-64h76z", "i": "M345 -150h310l6 -40h-322zM318 -470Q500 -560 682 -470L680 -436Q500 -524 320 -436Z"}};
@@ -40,6 +41,7 @@ export function installPieces() {
     <use href="#pi-${t}" fill="${c === 'w' ? '#fffaf2' : '#b79cff'}" opacity="${c === 'w' ? .95 : .45}" transform="translate(0 16)"/>
     <use href="#pi-${t}" fill="${c === 'w' ? '#5b3d7c' : '#020107'}" opacity="${c === 'w' ? .8 : .95}"/>
     </g>
+    <g class="ps-real"><ellipse cx="545" cy="-90" rx="450" ry="185" fill="url(#p-shadow)"/><image data-real="${c}${t}" x="-80" y="-1275" width="1160" height="1400" preserveAspectRatio="none"/></g>
     <g class="ps-geo">
     <use href="#go-${t}" fill="url(#p${c}-edge)" stroke="url(#p${c}-edge)" stroke-width="46" stroke-linejoin="round"/>
     <use href="#go-${t}" fill="url(#p${c}-body)"/>
@@ -68,4 +70,29 @@ export function pieceSVG(code, cls = '') {
 // A flat preview of the geometric set for the style menu (the live set is switched by CSS on <html>).
 export function geoMini(type, fill, edge) {
   return `<svg class="pc-svg mini" viewBox="0 0 1000 1000" aria-hidden="true"><g transform="translate(0 900)"><path d="${GEO[type].o}" fill="${fill}" stroke="${edge}" stroke-width="46" stroke-linejoin="round" paint-order="stroke"/><path d="${GEO[type].i}" fill="${edge}"/></g></svg>`;
+}
+
+// The same small preview for the drawn sets, which the symbols cannot give while the real set is shown.
+export function stdMini(type, fill, edge) {
+  return `<svg class="pc-svg mini" viewBox="0 0 1000 1000" aria-hidden="true"><g transform="translate(0 900)"><path d="${PATHS[type].o}" fill="${fill}" stroke="${edge}" stroke-width="46" stroke-linejoin="round" paint-order="stroke"/><path d="${PATHS[type].i}" fill="${edge}" opacity=".8"/></g></svg>`;
+}
+// The "real" set (v180): twelve pictures of pieces turned in 3D (scripts/piece-render).
+// The groups are shown and hidden by style on the elements themselves: a stylesheet rule for this set did not reach the
+// copies that <use> draws in Chromium (it does for the geometric set), an inline style does. The first time, the set is
+// shown only when all twelve pictures have arrived (until then, and if they never do, the drawn set stays); after
+// that the browser has them, and the set is there from the first frame.
+const realShow = on => {
+  for (const g of document.querySelectorAll('symbol[id^=pc-] .ps-std, symbol[id^=pc-] .pc-ground')) g.style.display = on ? 'none' : '';
+  for (const g of document.querySelectorAll('symbol[id^=pc-] .ps-real')) g.style.display = on ? 'inline' : '';
+};
+let realWanted = false, realSet = false;
+export function setRealPieces(on) {
+  installPieces(); realWanted = on;
+  if (!on) return realShow(false);
+  if (!realSet) { realSet = true; for (const im of document.querySelectorAll('.ps-real image')) im.setAttribute('href', REAL[im.dataset.real]); }
+  let seen = false; try { seen = localStorage.getItem('simba-real-set') === '1'; } catch {}
+  if (seen) realShow(true);
+  Promise.all(Object.values(REAL).map(u => new Promise((ok, no) => { const im = new Image(); im.onload = ok; im.onerror = no; im.src = u; })))
+    .then(() => { try { localStorage.setItem('simba-real-set', '1'); } catch {} if (realWanted) realShow(true); })
+    .catch(() => { try { localStorage.removeItem('simba-real-set'); } catch {} realShow(false); });
 }

@@ -24,3 +24,5 @@ Lichess position evaluations and games (used only to tune Simba; no part of them
   - собственный код игры: в package.json указано "ISC" (значение по умолчанию), отдельного файла LICENSE нет;
   - иллюстрации (кот Симба, фоны, значки, обложки): права на них нужно подтвердить отдельно, в список их вносить рано;
   - шрифт Russo One числится в зависимостях проекта, но в сборку не попадает (проверено); в список его вносить не нужно.
+
+Chess set "real" (src/art/pieces): modelled and rendered for this project with three.js (MIT); the knight's head is extruded from the club's own piece outline. No third-party models.

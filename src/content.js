@@ -697,6 +697,7 @@ export const T = {
   stylePieces: ['Pieces', 'Фигуры', 'כלים', 'Pièces'],
   styleBoard: ['Board', 'Доска', 'לוח', 'Échiquier'],
   styleScene: ['Backdrop', 'Фон', 'רקע', 'Décor'], sceneLights: ['Night lights', 'Огни', 'אורות', 'Lumières'], sceneDay: ['Promenade', 'Набережная', 'טיילת', 'Promenade'], sceneHall: ['Club hall', 'Зал клуба', 'אולם המועדון', 'Salle du club'],
+  setReal: ['3D', 'Объёмные', 'תלת־ממד', '3D'],
   setClub: ['Club', 'Клубные', 'מועדון', 'Club'], setClassic: ['Classic', 'Классика', 'קלאסי', 'Classique'], setNeon: ['Neon', 'Неон', 'ניאון', 'Néon'], setGeo: ['Geometry', 'Геометрия', 'גאומטריה', 'Géométrie'],
   skinClub: ['Club', 'Клуб', 'מועדון', 'Club'], skinWood: ['Wood', 'Дерево', 'עץ', 'Bois'], skinMarble: ['Marble', 'Мрамор', 'שיש', 'Marbre'], skinSand: ['Sand', 'Песок', 'חול', 'Sable'],
   badges: ['Awards', 'Награды', 'פרסים', 'Récompenses'],
