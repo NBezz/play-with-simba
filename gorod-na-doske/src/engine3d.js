@@ -125,7 +125,7 @@ window.makeCity3D = function (opt) {
   const signMat = new T.MeshStandardMaterial({ map: tex(cafeCv), roughness: 0.7 });
   const stadMat = new T.MeshStandardMaterial({ map: tex(stadCv), roughness: 0.6 });
   const clubMat = new T.MeshStandardMaterial({ map: tex(clubCv), roughness: 0.75 });
-  function setSigns(o) { Object.assign(SG, o); drawCafe(cafeCv.getContext('2d')); drawStad(stadCv.getContext('2d')); drawClub(clubCv.getContext('2d')); for (const m of [signMat, stadMat, clubMat]) m.map.needsUpdate = true; }
+  function setSigns(o) { Object.assign(SG, o); if (o.simba) drawName(o.simba, o.rtl); drawCafe(cafeCv.getContext('2d')); drawStad(stadCv.getContext('2d')); drawClub(clubCv.getContext('2d')); for (const m of [signMat, stadMat, clubMat]) m.map.needsUpdate = true; }
   const graffMat = new T.MeshStandardMaterial({ map: tex(cnv(256, 96, (g) => { g.fillStyle = '#e9ecef'; g.fillRect(0, 0, 256, 96); const C = ['#e4572e', '#1e88e5', '#f2c230', '#49c06e', '#b05be0']; for (let i = 0; i < 14; i++) { g.fillStyle = C[i % 5]; g.beginPath(); g.ellipse(18 * i + 10, 48 + 20 * Math.sin(i * 1.7), 20, 14 + (i % 3) * 6, i, 0, PI * 2); g.fill(); } g.font = '900 44px Rubik, system-ui, sans-serif'; g.textAlign = 'center'; g.lineWidth = 6; g.strokeStyle = '#1f2a30'; g.strokeText('SKATE', 128, 64); g.fillStyle = '#fff'; g.fillText('SKATE', 128, 64); })), roughness: 0.9 });
   const fieldMat = new T.MeshStandardMaterial({ map: tex(cnv(256, 256, (g) => { for (let i = 0; i < 8; i++) { g.fillStyle = i % 2 ? '#4caf50' : '#43a047'; g.fillRect(0, i * 32, 256, 32); } g.strokeStyle = '#ffffff'; g.lineWidth = 4; g.beginPath(); g.arc(128, 128, 32, 0, PI * 2); g.moveTo(16, 128); g.lineTo(240, 128); g.stroke(); g.strokeRect(70, 16, 116, 40); g.strokeRect(70, 200, 116, 40); })), roughness: 0.95 });
   const bookMat = new T.MeshStandardMaterial({ map: tex(cnv(64, 32, (g) => { g.fillStyle = '#fffdf6'; g.fillRect(0, 0, 64, 32); g.fillStyle = '#7f6ad0'; g.fillRect(31, 0, 2, 32); g.fillStyle = 'rgba(0,0,0,.35)'; for (let y = 6; y < 28; y += 5) { g.fillRect(5, y, 22, 2); g.fillRect(37, y, 22, 2); } })) });
@@ -479,6 +479,22 @@ window.makeCity3D = function (opt) {
     cand.forEach(([x, y]) => { const f = new T.Mesh(fg, fm); f.position.set(x, y + 0.13, 0); g.add(f); flames.push(f); const hs = new T.Sprite(haloMat); hs.scale.set(0.22, 0.22, 1); hs.position.set(x, y + 0.17, 0); g.add(hs); f.userData.halo = hs; });
     g.position.set(3.6, 0, -6.25); g.rotation.y = 0; g.scale.setScalar(1.15); world.add(g);
   }
+
+  /* ---------- облака над окраинами и морем, с мягкими тенями ---------- */
+  const clouds = [];
+  // всё, что летает, тает вблизи камеры, чтобы не заслонять доску
+  const _v = new T.Vector3(), _c = new T.Vector3();
+  const nearFade = (pos, a = 7.5, b = 2.5) => { _c.copy(camera.position).sub(target); const L = _c.length() || 1; return Math.max(0, Math.min(1, (a - _v.copy(pos).sub(target).dot(_c) / L) / b)); };
+  { const cm0 = new T.MeshStandardMaterial({ color: 0xffffff, roughness: 1, transparent: true, opacity: 0.93, flatShading: true });
+    const sg = new T.IcosahedronGeometry(1, 1);
+    const lanes = [[-10.5, 3.9], [-8.4, 3.4], [9.8, 3.6], [11.6, 4.1], [-13.5, 4.4], [13.4, 3.8]];
+    lanes.forEach(([z, y], i) => { const g = new T.Group(); const n = 3 + (i % 3); const cm = cm0.clone();
+      for (let k = 0; k < n; k++) { const m = new T.Mesh(sg, cm); const q = 0.5 + ((i * 7 + k * 13) % 10) / 22; m.scale.set(q * 1.25, q * 0.62, q * 0.9); m.position.set((k - (n - 1) / 2) * 0.72, ((k * 5 + i) % 3) * 0.08, ((k * 3 + i) % 3 - 1) * 0.22); g.add(m); }
+      const sh = blob(g, 3.2, 0); sh.material = sh.material.clone(); sh.material.opacity *= 0.55; sh.scale.set(3.4, 1, 2.0);
+      g.userData = { z, y, v: 0.16 + (i % 4) * 0.05, x0: -16 + i * 6.1, sh, cm };
+      g.scale.setScalar(0.85 + (i % 3) * 0.2); world.add(g); clouds.push(g); }); }
+  function stepClouds(t) { for (const g of clouds) { const u = g.userData, x = ((u.x0 + t * u.v + 20) % 40) - 20; g.position.set(x, u.y + Math.sin(t * 0.3 + u.z) * 0.1, u.z); u.sh.position.y = (-u.y + (Math.abs(u.z) > 9.4 || Math.abs(x) > 8.5 ? -0.12 : 0.05)) / g.scale.y; const f = nearFade(g.position); u.cm.opacity = 0.93 * f; u.cm.color.set(night ? 0x6f7f96 : 0xffffff); g.visible = f > 0.02; u.sh.visible = !night; } }
+
   /* ---------- чайки над морем ---------- */
   const gulls = [];
   { const wm = new T.MeshStandardMaterial({ color: 0xf6f3ec, roughness: 0.8, side: T.DoubleSide }), bm = new T.MeshStandardMaterial({ color: 0xeeeeee, roughness: 0.8 });
@@ -545,6 +561,33 @@ window.makeCity3D = function (opt) {
     if (on && !flagM) { const e = FX.G.flag_A_yellow; if (!e) return; flagM = new T.Mesh(e.geo, FX.MATS[e.pk]); flagM.castShadow = false; blob(flagM, 0.9, 0.01); flagM.position.set(-4.45, 0.27, -4.45); flagM.userData.s = 0; world.add(flagM); }
     if (!on && flagM) { world.remove(flagM); flagM = null; }
   }
+
+  /* состояние «Город растёт» */
+  const LM = [], pets = [], trams = [], balloons = []; let ferris = null, goldKing = null, landReady = false, growLevel = -1, growShown = -1;
+  const lmPops = [];
+  const nameCv = cnv(256, 64, () => { }), nameTag = new T.Sprite(new T.SpriteMaterial({ map: tex(nameCv), transparent: true, depthWrite: false }));
+  function drawName(txt, rtl) { const g = nameCv.getContext('2d'); g.clearRect(0, 0, 256, 64); g.font = '700 30px Rubik, system-ui, sans-serif'; const w = Math.min(240, g.measureText(txt).width + 36); g.fillStyle = 'rgba(255,253,246,.94)'; const x = 128 - w / 2; g.beginPath(); g.moveTo(x + 22, 8); g.arcTo(x + w, 8, x + w, 56, 22); g.arcTo(x + w, 56, x, 56, 22); g.arcTo(x, 56, x, 8, 22); g.arcTo(x, 8, x + w, 8, 22); g.fill(); g.fillStyle = '#e2572c'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.direction = rtl ? 'rtl' : 'ltr'; g.fillText(txt, 128, 34); nameTag.material.map.needsUpdate = true; }
+  drawName('Симба', false);
+  function applyGrow(animate) {
+    if (!landReady || growLevel < 0) return;
+    for (let i = 0; i < LM.length; i++) { const on = i <= growLevel, was = LM[i].visible; LM[i].visible = on; if (on && !was && animate && i > growShown) { LM[i].scale.setScalar(0.001); lmPops.push({ g: LM[i], t: 0 }); } }
+    growShown = Math.max(growShown, growLevel); markShadow(); poke();
+  }
+  function grow(level, animate) { const up = level > growLevel && growLevel >= 0; growLevel = level; applyGrow(animate && up); if (animate && up && landReady) fireworks(4); }
+  function stepLand(dt, t) {
+    for (let i = lmPops.length - 1; i >= 0; i--) { const p = lmPops[i]; p.t += dt / 0.7; const k = Math.min(1, p.t), c1 = 1.7, e = 1 + (c1 + 1) * Math.pow(k - 1, 3) + c1 * Math.pow(k - 1, 2); p.g.scale.setScalar(Math.max(0.001, e)); if (k >= 1) { lmPops.splice(i, 1); markShadow(); } }
+    for (const p of pets) { if (!p.m.parent.visible) continue;
+      if (p.jump > 0) { p.jump -= dt; p.m.position.y = Math.abs(Math.sin(p.jump * 7)) * 0.28; p.m.rotation.y += dt * 9; continue; }
+      if (p.wait > 0) { p.wait -= dt; p.m.position.set(p.x, 0.02, p.z); continue; }
+      const dx = p.tx - p.x, dz = p.tz - p.z, dist = Math.hypot(dx, dz);
+      if (dist < 0.05) { p.wait = 0.6 + Math.random() * 2.2; p.tx = p.reg[0] + Math.random() * (p.reg[1] - p.reg[0]); p.tz = p.reg[2] + Math.random() * (p.reg[3] - p.reg[2]); continue; }
+      const st = Math.min(dist, p.sp * dt); p.x += (dx / dist) * st; p.z += (dz / dist) * st; p.t += dt * 9;
+      p.m.position.set(p.x, 0.02 + Math.abs(Math.sin(p.t)) * 0.07, p.z); const ry = Math.atan2(dx, dz); let d = ry - p.m.rotation.y; d = Math.atan2(Math.sin(d), Math.cos(d)); p.m.rotation.y += d * Math.min(1, dt * 8); }
+    if (ferris && LM[3].visible) { ferris.wheel.rotation.z = t * 0.22; for (const c of ferris.cabs) { c.rotation.z = -ferris.wheel.rotation.z; c.userData.hl.visible = night; } }
+    for (const c of trams) { if (!c.m.parent.visible) continue; c.d += c.dir * c.v * dt; const q = rsq(c.d, R + 0.17, 0.6); c.m.position.x = q.x; c.m.position.z = q.z; c.m.rotation.y = Math.atan2(q.hx, q.hz); }
+    for (const b of balloons) { const a = t * 0.05 + b.ph; b.g.position.set(Math.cos(a) * b.rad, b.y + Math.sin(t * 0.5 + b.ph) * 0.25, Math.sin(a) * b.rad * 0.9 - 1); b.g.rotation.y = a; const f = nearFade(b.g.position, 6.5, 2); for (const m of b.ms) m.opacity = f; b.g.visible = f > 0.02; }
+    if (goldKing && LM[6].visible) { goldKing.k.rotation.y = t * 0.6; goldKing.h.material.opacity = 1; goldKing.h.visible = night; }
+  }
   function place(G, MATS) {
     const stat = new T.Group();
     const put = (name, x, z, ry, s, y = 0.025, to = stat) => { const e = G[name]; if (!e) return null; const m = new T.Mesh(e.geo, MATS[e.pk]); m.position.set(x, y, z); m.rotation.y = ry; m.scale.setScalar(s); m.castShadow = true; m.receiveShadow = true; to.add(m); return m; };
@@ -591,6 +634,53 @@ window.makeCity3D = function (opt) {
     // машины на кольце
     ['car_taxi', 'car_sedan', 'car_hatchback', 'car_police', 'car_stationwagon'].forEach((n, i) => { const m = put(n, 0, 0, 0, 0.55, 0.08, kitG); if (m) { m.castShadow = false; m.traverse((o) => { o.castShadow = false; }); } if (m) cars.push({ m, d: i * 9.5, v: 0.55 + (i % 3) * 0.12, dir: i % 2 ? -1 : 1 }); });
     bake(stat); kitG.add(stat); markShadow();
+
+    /* ---------- «Город растёт»: достопримечательности открываются за решённые головоломки ---------- */
+    const mesh = (name, s, to) => { const e = G[name]; if (!e) return null; const m = new T.Mesh(e.geo, MATS[e.pk]); m.scale.setScalar(s); m.castShadow = false; m.receiveShadow = true; to.add(m); return m; };
+    const grp = (i, x = 0, y = 0, z = 0) => { const g = new T.Group(); g.position.set(x, y, z); g.visible = false; world.add(g); LM[i] = g; return g; };
+    // 0: кот Симба гуляет по набережной
+    { const g = grp(0); const m = mesh('animal-cat', 0.2, g); if (m) { blob(m, 1.9, 0.02); pets.push({ m, x: -2, z: -6.62, tx: 2, tz: -6.62, t: 0, wait: 0, reg: [-6.2, 6.2, -6.75, -6.5], sp: 0.75, simba: true }); nameTag.position.set(0, 2.5, 0); nameTag.scale.set(3.6, 0.9, 1); m.add(nameTag); } }
+    // 1: питомцы в парке
+    { const g = grp(1); [['animal-dog', -3], ['animal-bunny', 0.5], ['animal-chick', 3.4]].forEach(([n, x], i) => { const m = mesh(n, n === 'animal-chick' ? 0.13 : 0.17, g); if (m) { blob(m, 1.9, 0.02); pets.push({ m, x, z: 6.9, tx: x, tz: 6.9, t: 0, wait: i * 0.7, reg: [-5.2, 5.2, 6.55, 7.25], sp: 0.5 + i * 0.12 }); } }); }
+    // 2: пирс с ларьками
+    { const g = grp(2, -4.4, 0, -7.0), b = mk(g, false);
+      b.box(1.5, 0.08, 4.6, '#a9794d', 0, 0.06, -2.15); for (let i = 0; i < 9; i++) b.box(1.5, 0.012, 0.03, '#8a6038', 0, 0.141, -0.2 - i * 0.5);
+      for (const sx of [-1, 1]) { for (let i = 0; i < 5; i++) b.box(0.1, 0.5, 0.1, '#6b4a2b', sx * 0.68, -0.3, -0.5 - i * 0.95); b.box(0.04, 0.04, 4.3, '#f3ead8', sx * 0.72, 0.34, -2.25); for (let i = 0; i < 8; i++) b.box(0.04, 0.24, 0.04, '#f3ead8', sx * 0.72, 0.14, -0.2 - i * 0.6); }
+      for (const [x, z] of [[-0.66, -1.2], [0.66, -2.6], [-0.66, -4.0]]) b.box(0.04, 0.62, 0.04, '#2f3d4a', x, 0.14, z);
+      bake(g); g.traverse((o) => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } });
+      for (const [x, z] of [[-0.66, -1.2], [0.66, -2.6], [-0.66, -4.0]]) { const l = new T.Mesh(new T.SphereGeometry(0.07, 8, 6), glowMat('#ffd27a')); l.position.set(x, 0.8, z); g.add(l); }
+      const e = mesh('park-entrance', 0.42, g); if (e) { e.position.set(0, 0.1, 0.25); e.castShadow = true; }
+      const f = mesh('stall-food', 0.5, g); if (f) { f.position.set(-0.36, 0.14, -1.9); f.rotation.y = PI / 2; f.castShadow = true; }
+      const d = mesh('stall-drinks', 0.5, g); if (d) { d.position.set(0.36, 0.14, -3.2); d.rotation.y = -PI / 2; d.castShadow = true; } }
+    // 3: колесо обозрения на конце пирса
+    { const g = grp(3, -4.4, 0.14, -11.1), b = mk(g, false), Rw = 1.3, hub = 1.62;
+      for (const sz of [-1, 1]) for (const sx of [-1, 1]) { const leg = new T.Mesh(new T.CylinderGeometry(0.04, 0.05, 1.8, 6), mat('#e9eef2')); leg.position.set(sx * 0.42, 0.82, sz * 0.2); leg.rotation.z = -sx * 0.5; g.add(leg); }
+      b.box(1.3, 0.06, 0.7, '#8a6038', 0, 0, 0);
+      const wheel = new T.Group(); wheel.position.set(0, hub, 0); g.add(wheel);
+      const rimM = mat('#f25c54'), spokeM = mat('#e9eef2');
+      for (const sz of [-0.13, 0.13]) { const rim = new T.Mesh(new T.TorusGeometry(Rw, 0.03, 6, 40), rimM); rim.position.z = sz; wheel.add(rim); const rim2 = new T.Mesh(new T.TorusGeometry(Rw * 0.55, 0.018, 5, 28), spokeM); rim2.position.z = sz; wheel.add(rim2); }
+      for (let i = 0; i < 8; i++) { const a = (i * PI) / 4; const sp = new T.Mesh(new T.CylinderGeometry(0.014, 0.014, Rw * 2, 5), spokeM); sp.rotation.z = a; if (i < 4) wheel.add(sp); }
+      const cols = ['#f25c54', '#f2c230', '#3fa7d6', '#59cd90', '#ee6c9b', '#f79d65', '#7c5bd6', '#35c2c1'], cabs = [];
+      for (let i = 0; i < 8; i++) { const a = (i * PI) / 4, c = new T.Group(); c.position.set(Math.cos(a) * Rw, Math.sin(a) * Rw, 0);
+        const body = new T.Mesh(new T.BoxGeometry(0.24, 0.17, 0.22), mat(cols[i])); body.position.y = -0.17; c.add(body);
+        const roof = new T.Mesh(new T.ConeGeometry(0.19, 0.1, 4), mat('#fff6ea')); roof.position.y = -0.03; roof.rotation.y = PI / 4; c.add(roof);
+        const bulb = new T.Mesh(new T.SphereGeometry(0.045, 6, 5), glowMat(cols[i])); c.add(bulb); const hl = new T.Sprite(haloMat); hl.scale.set(0.42, 0.42, 1); c.add(hl); c.userData.hl = hl; wheel.add(c); cabs.push(c); }
+      const hubM = new T.Mesh(new T.CylinderGeometry(0.12, 0.12, 0.36, 10), glowMat('#ffd27a')); hubM.rotation.x = PI / 2; wheel.add(hubM);
+      ferris = { wheel, cabs }; g.rotation.y = 0.0; }
+    // 4: трамвай на кольце
+    { const g = grp(4); const m = mesh('train-tram-classic', 0.2, g); if (m) { m.position.y = 0.08; trams.push({ m, d: 14, v: 0.42, dir: 1 }); } }
+    // 5: воздушные шары
+    { const g = grp(5); const stripes = (c1, c2) => tex(cnv(64, 32, (q) => { for (let i = 0; i < 8; i++) { q.fillStyle = i % 2 ? c1 : c2; q.fillRect(i * 8, 0, 8, 32); } }));
+      [['#f25c54', '#fff6ea', 9.6, 3.4, 0.0], ['#3fa7d6', '#f2c230', 11.4, 4.2, 2.2], ['#59cd90', '#fff6ea', 10.4, 3.8, 4.3]].forEach(([c1, c2, rad, y, ph]) => { const bl = new T.Group();
+        const env = new T.Mesh(new T.SphereGeometry(0.46, 16, 12), new T.MeshStandardMaterial({ map: stripes(c1, c2), roughness: 0.7, transparent: true })); env.scale.y = 1.18; env.position.y = 0.62; bl.add(env);
+        const neck = new T.Mesh(new T.ConeGeometry(0.2, 0.3, 10, 1, true), new T.MeshStandardMaterial({ color: c1, roughness: 0.7, side: T.DoubleSide, transparent: true })); neck.rotation.x = PI; neck.position.y = 0.06; bl.add(neck);
+        const bas = new T.Mesh(new T.BoxGeometry(0.16, 0.12, 0.16), new T.MeshStandardMaterial({ color: 0x8a6038, transparent: true })); bas.position.y = -0.2; bl.add(bas);
+        const fl = new T.Mesh(new T.SphereGeometry(0.035, 6, 5), glowMat('#ffb347')); fl.position.y = -0.06; bl.add(fl);
+        g.add(bl); balloons.push({ g: bl, rad, y, ph, ms: [env.material, neck.material, bas.material] }); }); }
+    // 6: золотой король на набережной
+    { const g = grp(6, 1.45, 0, -6.3), b = mk(g, false); b.box(0.5, 0.1, 0.5, '#e9e2d0', 0, 0.02, 0); b.box(0.38, 0.14, 0.38, '#f6efe0', 0, 0.12, 0); bake(g);
+      const e = G.chess_white_king; if (e) { const gm = new T.MeshStandardMaterial({ color: 0xf2c230, metalness: 0.85, roughness: 0.28, emissive: 0x6b4a00, emissiveIntensity: 0.35 }); const k = new T.Mesh(e.geo, gm); k.scale.setScalar(0.4); k.position.y = 0.26; k.castShadow = false; g.add(k); const h = new T.Sprite(haloMat); h.scale.set(1.3, 1.3, 1); h.position.y = 0.75; g.add(h); goldKing = { k, h }; blob(g, 0.8, 0.03); } }
+    landReady = true; applyGrow(false);
     // лодки Kenney вместо самодельных
     if (G['boat-sail-a']) {
       boats.forEach((b) => { if (b.own) b.g.visible = false; });
@@ -678,7 +768,7 @@ window.makeCity3D = function (opt) {
       L.parse(u.buffer, '', (gl) => { out[n] = gl; if (--left === 0) { PEOPLE = out; while (walkers.length) { const w = walkers.pop(); walkG.remove(w.g); } ensureWalkers(wantN, wantWc); } }, () => { if (--left === 0 && Object.keys(out).length) { PEOPLE = out; ensureWalkers(wantN, wantWc); } });
     }
   }
-  function cheer() { for (const w of walkers) if (w.act.cheer) { w.wait = 1.6; w.t = 1; setAct(w, 'cheer'); } }
+  function cheer() { for (const p of pets) if (p.simba) p.jump = 1.35; for (const w of walkers) if (w.act.cheer) { w.wait = 1.6; w.t = 1; setAct(w, 'cheer'); } }
   function stepWalker(w, dt) {
     if (w.mixer) w.mixer.update(dt);
     if (w.t >= 1) {
@@ -741,7 +831,7 @@ window.makeCity3D = function (opt) {
     markShadow();
     night = !!dark;
     const sky = night ? '#0f2436' : '#bfe6ee';
-    scene.background = new T.Color(sky); scene.fog = new T.Fog(sky, 28, 60);
+    scene.background = tex(cnv(4, 256, (g) => { const q = g.createLinearGradient(0, 0, 0, 256); q.addColorStop(0, night ? '#050d18' : '#58b6e6'); q.addColorStop(0.55, night ? '#0f2436' : '#bfe6ee'); q.addColorStop(1, sky); g.fillStyle = q; g.fillRect(0, 0, 4, 256); })); scene.fog = new T.Fog(sky, 28, 60);
     hemi.color.set(night ? '#7d93c4' : '#e3f2ff'); hemi.groundColor.set(night ? '#3a3020' : '#e9d6a6'); hemi.intensity = night ? 0.42 : 0.62;
     sun.color.set(night ? '#ffb47a' : '#fff1da'); sun.intensity = night ? 0.8 : 1.75; sun.position.set(night ? -9 : -6, night ? 7.5 : 12, night ? 4 : 7);
     waterMat.color.set(night ? '#5d7f9a' : '#ffffff');
@@ -753,6 +843,12 @@ window.makeCity3D = function (opt) {
 
   /* ---------- камера и касания ---------- */
   const cam = { yaw: PI / 4, yawT: PI / 4, zoom: 1, zoomT: 1, pitch: 0.74 };
+  // кинематографичный влёт при запуске: издалека и низко, по дуге к обычному виду. Любое касание его завершает.
+  let intro = null, shotPending = false;
+  try { if (!navigator.webdriver && !matchMedia('(prefers-reduced-motion: reduce)').matches && !/[?&]nointro/.test(location.search) || /[?&]intro/.test(location.search)) intro = { t: 0, dur: 3.4 }; } catch (e) { }
+  if (intro) { cam.yaw = PI / 4 - 2.1; cam.zoom = 0.4; cam.pitch = 0.3; }
+  function stepIntro(dt) { intro.t += dt; const k = Math.min(1, intro.t / intro.dur), e = k * k * k * (k * (6 * k - 15) + 10); cam.yaw = PI / 4 - 2.1 * (1 - e); cam.zoom = 0.4 + 0.6 * e; cam.pitch = 0.3 + 0.44 * e; if (k >= 1) endIntro(); }
+  function endIntro() { if (!intro) return; intro = null; cam.yaw = cam.yawT; cam.zoom = cam.zoomT; cam.pitch = 0.74; }
   const target = new T.Vector3(0, 0.25, -0.2);
   function placeCamera() {
     const t = Math.tan(T.MathUtils.degToRad(camera.fov / 2)), r = Math.max(8.0 / (2 * t), 12.4 / (2 * t * camera.aspect)) / cam.zoom;
@@ -796,6 +892,7 @@ window.makeCity3D = function (opt) {
   // экономия: через 20 с без касаний город рисуется вдвое реже
   let shadowN = 0, lastPoke = performance.now(), fAcc = 0, fN = 0, fT0 = 0, fpsNow = 0, odd = false;
   function poke() { lastPoke = performance.now(); }
+  for (const ev of ['pointerdown', 'wheel']) canvas.addEventListener(ev, () => endIntro(), { passive: true });
   for (const ev of ['pointerdown', 'wheel', 'keydown']) window.addEventListener(ev, poke, { passive: true });
   function adapt(ms) {
     fAcc += ms; fN++;
@@ -808,13 +905,14 @@ window.makeCity3D = function (opt) {
   function loop(now) {
     requestAnimationFrame(loop); frames++;
     if (document.hidden || !stage.offsetParent) { last = now; skipped++; return; }
-    const busy = fly.length || fw.length || pops.length || puffs.length || Math.abs(cam.yawT - cam.yaw) > 0.002 || Math.abs(cam.zoomT - cam.zoom) > 0.002;
+    const busy = intro || lmPops.length || fly.length || fw.length || pops.length || puffs.length || Math.abs(cam.yawT - cam.yaw) > 0.002 || Math.abs(cam.zoomT - cam.zoom) > 0.002;
     const idle = !busy && now - lastPoke > 20000;
     if (idle) { odd = !odd; if (odd) { skipped++; return; } } else { odd = false; if (!fT0) fT0 = now; if (now - last < 200) adapt(now - last); }
     if (batchWant && !pops.length && now > batchWant) { batchWant = 0; batchBlds(); markShadow(); }
     if (shadowDirty || pops.length) { renderer.shadowMap.needsUpdate = true; shadowDirty = false; shadowN++; }
     const dt = Math.min(0.05, (now - last) / 1000), t = now / 1000; last = now;
-    cam.yaw += (cam.yawT - cam.yaw) * Math.min(1, dt * 9); cam.zoom += (cam.zoomT - cam.zoom) * Math.min(1, dt * 9); placeCamera();
+    if (shotPending) { shotPending = false; } if (intro) stepIntro(dt); else { cam.yaw += (cam.yawT - cam.yaw) * Math.min(1, dt * 9); cam.zoom += (cam.zoomT - cam.zoom) * Math.min(1, dt * 9); }
+    placeCamera();
     waterU.uTime.value = t;
     foamMat.opacity = 0.35 + 0.2 * Math.sin(t * 1.6);
     for (const b of boats) { b.g.position.y = (b.y0 || -0.2) + 0.04 * Math.sin(t * 1.4 + b.ph); b.g.rotation.z = 0.06 * Math.sin(t * 1.1 + b.ph); b.g.position.x = b.x + 0.3 * Math.sin(t * 0.12 + b.ph); }
@@ -828,7 +926,7 @@ window.makeCity3D = function (opt) {
     frameM.hint.opacity = frameM.ghost.opacity = 0.55 + 0.4 * Math.sin(t * 5); hintPlate.opacity = 0.2 + 0.2 * Math.sin(t * 5);
     if (ghostG.children[0]) ghostG.children[0].position.y = 0.04 + 0.03 * Math.sin(t * 4);
     for (const w of walkers) stepWalker(w, dt);
-    stepFx(dt, t); stepGulls(t); stepFw(dt);
+    stepFx(dt, t); stepGulls(t); stepFw(dt); stepClouds(t); stepLand(dt, t);
     for (let i = 0; i < flames.length; i++) { const f = flames[i], k = 0.85 + 0.15 * Math.sin(t * 13 + i * 2.1) + 0.08 * Math.sin(t * 29 + i); f.scale.set(1, k, 1); f.userData.halo.material.opacity = 1; }
     renderer.render(scene, camera);
   }
@@ -838,10 +936,12 @@ window.makeCity3D = function (opt) {
 
   return {
     sync, setTheme, assets, people, cheer, onPieces, coins, flag, setSigns, fireworks, hanukkah: hanuN,
-    rotate(dir) { cam.yawT += (dir * PI) / 2; },
+    snapshot() { endIntro(); const z = cam.zoom; cam.zoom = 0.62; placeCamera(); renderer.render(scene, camera); cam.zoom = z; shotPending = true; try { return canvas.toDataURL('image/jpeg', 0.92); } catch (e) { return null; } },
+    grow, intro: () => !!intro,
+    rotate(dir) { endIntro(); cam.yawT += (dir * PI) / 2; },
     reset() { const k = Math.round((cam.yawT - PI / 4) / (2 * PI)); cam.yawT = PI / 4 + k * 2 * PI; cam.zoomT = 1; },
     screenOf(x, y) { placeCamera(); camera.updateMatrixWorld(); const p = cellPos(x, y); p.y = Y0; p.project(camera); const r = canvas.getBoundingClientRect(); return { x: r.left + ((p.x + 1) / 2) * r.width, y: r.top + ((1 - p.y) / 2) * r.height }; },
     stats() { return { quality, dpr: renderer.getPixelRatio(), fps: fpsNow, shadowN, frames, skipped, hidden: document.hidden, op: !!stage.offsetParent, calls: renderer.info.render.calls, tris: renderer.info.render.triangles, geos: renderer.info.memory.geometries }; },
-    view(yaw, zoom) { cam.yaw = cam.yawT = yaw; cam.zoom = cam.zoomT = zoom; }
+    view(yaw, zoom) { endIntro(); cam.yaw = cam.yawT = yaw; cam.zoom = cam.zoomT = zoom; }
   };
 };

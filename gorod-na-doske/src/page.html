@@ -32,6 +32,16 @@ p{margin:0}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 .top{max-width:1240px;margin:0 auto;padding:14px max(16px,env(safe-area-inset-right)) 4px max(16px,env(safe-area-inset-left));display:flex;align-items:center;gap:10px 14px;flex-wrap:wrap}
 .top h1{font-size:clamp(26px,4.2vw,36px);font-weight:700;letter-spacing:-.02em}
+.pcard{position:fixed;inset:0;z-index:50;background:rgba(20,16,10,.72);display:grid;place-items:center;padding:14px}
+.pcard[hidden]{display:none}
+.pcbox{max-width:min(440px,100%);max-height:100%;display:grid;gap:10px;justify-items:center}
+.pcbox img{max-width:100%;max-height:calc(100vh - 110px);border-radius:14px;box-shadow:0 10px 40px rgba(0,0,0,.5)}
+.pcbox .row{justify-content:center}
+.growbar{height:8px;border-radius:99px;background:var(--line,#e6d7b8);overflow:hidden;margin:6px 0 4px}
+.growbar i{display:block;height:100%;background:linear-gradient(90deg,#f2c230,#e2572c);border-radius:99px}
+.grow .gl{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+.grow .gl span{font-size:12px;padding:3px 8px;border-radius:99px;background:var(--panel2,rgba(0,0,0,.05));opacity:.55}
+.grow .gl span.on{opacity:1;background:#fde9b0;color:#5a3d00}
 .quests summary{display:flex;align-items:center;gap:8px}
 .ql{list-style:none;padding:0;margin:8px 0 0;display:grid;gap:6px}
 .ql li{display:grid;grid-template-columns:44px 1fr auto;gap:8px;align-items:center;font-size:14px}
@@ -148,6 +158,7 @@ details.card ul{margin:6px 0 0;padding-inline-start:20px;display:grid;gap:6px}
     <p class="stagemsg" id="stagemsg" data-i18n="loading3d">Загружаю 3D-город…</p>
     <p class="rothint" id="rothint" data-i18n="rotHint" hidden>Проведи пальцем, чтобы повернуть город. Двумя пальцами можно приблизить.</p>
     <div class="camctl" id="camctl">
+      <button type="button" data-cam="p" data-i18n-aria="pcBtn" aria-label="Открытка"><svg viewBox="0 0 24 24"><path d="M4 8h3l1.6-2.5h6.8L17 8h3v11H4z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/><circle cx="12" cy="13.2" r="3.3" fill="none" stroke="currentColor" stroke-width="2"/></svg></button>
       <button type="button" data-cam="l" data-i18n-aria="camL" aria-label="Повернуть влево"><svg viewBox="0 0 24 24"><path d="M9 7H4V2M4.6 7A8 8 0 1 1 4 12" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
       <button type="button" data-cam="0" data-i18n-aria="cam0" aria-label="Вернуть вид"><svg viewBox="0 0 24 24"><path d="M4 11l8-7 8 7v9h-5v-6H9v6H4z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg></button>
       <button type="button" data-cam="r" data-i18n-aria="camR" aria-label="Повернуть вправо"><svg viewBox="0 0 24 24"><path d="M15 7h5V2M19.4 7A8 8 0 1 0 20 12" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
@@ -157,6 +168,7 @@ details.card ul{margin:6px 0 0;padding-inline-start:20px;display:grid;gap:6px}
 </main>
 <main class="game" id="ideas" hidden></main>
 <footer class="foot"><span><b id="byf"></b> · <span data-i18n="foot">Прототип 0.5 · прогресс хранится только в этом браузере, без регистрации · модели: KayKit City Builder Bits + EXTRA, Forest Nature Pack, Board Game Bits (Kay Lousberg), лодки и жители: Kenney Watercraft, Mini Characters; звуки и музыка: Kenney — всё CC0</span></span><button id="wipe" type="button">Начать всё заново</button></footer>
+<div class="pcard" id="pcard" hidden><div class="pcbox"><img id="pcimg" alt=""><div class="row"><button class="btn pri" id="pcshare"></button><a class="btn" id="pcsave" download="gorod-na-doske.jpg"></a><button class="btn" id="pcclose"></button></div></div></div>
 
 <svg width="0" height="0" style="position:absolute" aria-hidden="true">
   <defs>
@@ -334,7 +346,7 @@ function puzzlePanel() {
   const tools = Object.keys(left).filter(k => left[k] > 0 || l.tray.includes(k)).map(k => `<button class="tool" data-act="tool" data-t="${k}" aria-pressed="${U.tool === k}" ${left[k] ? '' : 'disabled'}>${icon(k)}<span>${kn(k)}<small>${PIECE[k]} · ${tr('left', left[k])}</small></span></button>`);
   if (l.ramps) tools.push(`<button class="tool" data-act="tool" data-t="ramp" aria-pressed="${U.tool === 'ramp'}">${icon('ramp')}<span>${tr('ramp')}<small>${tr('rampLeft', rampsLeft())}</small></span></button>`);
   h += `<div class="card trayc"><h3>${tr('placeB')}</h3><div class="tray">${tools.join('')}</div><p class="msg" aria-live="polite">${esc(U.msg)}</p><div class="row"><button class="btn" data-act="reset">${tr('restart')}</button><button class="btn" data-act="hint">${tr('hint')}</button></div></div>`;
-  return h + selHTML() + RULES();
+  return h + growCard() + selHTML() + RULES();
 }
 
 function freePanel() {
@@ -415,6 +427,42 @@ function bridgeCard() {
   return h + `<div class="row"><a class="btn" href="${simbaUrl()}">${tr('brOpen')}</a></div></div>`;
 }
 function pullSimba() { const g = claimSimba(); if (g > 0) { U.msg = tr('brGain', g); sfx('coin'); render(); } }
+
+
+/* ---------- «Город растёт»: решённые головоломки открывают достопримечательности вокруг доски ---------- */
+const MILE = [0, 3, 6, 10, 15, 20, 25];
+const growLevel = () => { let l = 0; MILE.forEach((n, i) => { if (S.solved.length >= n) l = i; }); return l; };
+function growCard() {
+  const n = S.solved.length, l = growLevel(), next = MILE[l + 1];
+  let h = `<div class="card grow"><h3>${tr('growT')}</h3>`;
+  if (next) { const from = MILE[l]; h += `<p>${tr('growNext', tr('lm_' + (l + 1)), next - n)}</p><div class="growbar"><i style="width:${Math.round(((n - from) / (next - from)) * 100)}%"></i></div>`; }
+  else h += `<p class="msg">${tr('growAll')}</p>`;
+  return h + `<div class="gl">${MILE.map((m, i) => `<span class="${i <= l ? 'on' : ''}">${i <= l ? '✓ ' : m + ' · '}${tr('lm_' + i)}</span>`).join('')}</div></div>`;
+}
+/* ---------- открытка «Мой город» ---------- */
+function postcard() {
+  const shot = G && G.snapshot && G.snapshot(); if (!shot) return;
+  const im = new Image(); im.onload = () => {
+    const W = 1080, H = 1350, c = document.createElement('canvas'); c.width = W; c.height = H; const g = c.getContext('2d'), B = brand(), rtl = tr('dir') === 'rtl';
+    g.fillStyle = '#fbf3e1'; g.fillRect(0, 0, W, H);
+    const P = 44, S2 = W - P * 2, sc = Math.max(S2 / im.width, S2 / im.height), sw = S2 / sc, sh = S2 / sc;
+    g.save(); g.beginPath(); const rr = 36; g.moveTo(P + rr, P); g.arcTo(P + S2, P, P + S2, P + S2, rr); g.arcTo(P + S2, P + S2, P, P + S2, rr); g.arcTo(P, P + S2, P, P, rr); g.arcTo(P, P, P + S2, P, rr); g.clip();
+    g.drawImage(im, (im.width - sw) / 2, (im.height - sh) / 2, sw, sh, P, P, S2, S2); g.restore();
+    g.direction = rtl ? 'rtl' : 'ltr'; g.textAlign = 'center'; g.fillStyle = '#1f2a30'; g.font = '700 68px Rubik, system-ui, sans-serif'; g.fillText(tr('pcTitle'), W / 2, P + S2 + 96);
+    const ev = BC.evaluate(BC.boardFrom(S.free.board));
+    g.font = '500 34px Rubik, system-ui, sans-serif'; g.fillStyle = '#6b5440'; g.fillText(tr('pcStats', S.solved.length, LEVELS.length, ev.filter(x => x.happy >= 2).length), W / 2, P + S2 + 150);
+    g.fillStyle = '#e2572c'; g.font = '700 32px Rubik, system-ui, sans-serif'; g.fillText(tr('title') + ' · ' + tr('by', B), W / 2, H - 70);
+    g.fillStyle = '#8a7a66'; g.font = '400 24px Rubik, system-ui, sans-serif'; g.fillText(tr('copy', B, new Date().getFullYear()), W / 2, H - 30);
+    const url = c.toDataURL('image/jpeg', 0.9); document.getElementById('pcimg').src = url; document.getElementById('pcsave').href = url;
+    document.getElementById('pcshare').textContent = tr('pcShare'); document.getElementById('pcsave').textContent = tr('pcSave'); document.getElementById('pcclose').textContent = tr('pcClose');
+    document.getElementById('pcard').hidden = false; sfx('click');
+    c.toBlob(b => { PCFILE = b ? new File([b], 'gorod-na-doske.jpg', { type: 'image/jpeg' }) : null; document.getElementById('pcshare').hidden = !(PCFILE && navigator.canShare && navigator.canShare({ files: [PCFILE] })); }, 'image/jpeg', 0.9);
+  }; im.src = shot;
+}
+let PCFILE = null;
+document.getElementById('pcclose').addEventListener('click', () => { document.getElementById('pcard').hidden = true; });
+document.getElementById('pcard').addEventListener('click', e => { if (e.target.id === 'pcard') e.currentTarget.hidden = true; });
+document.getElementById('pcshare').addEventListener('click', () => { if (PCFILE) navigator.share({ files: [PCFILE], title: tr('title') }).catch(() => { }); });
 
 /* ---------- действия ---------- */
 function say(m) { U.msg = m; render(); }
@@ -500,7 +548,7 @@ function onSquare(q) {
 
 /* ---------- отрисовка ---------- */
 const main = document.getElementById('main'), ideasEl = document.getElementById('ideas'), panelEl = document.getElementById('panel');
-let G = null, PIECES = null;
+let G = null, PIECES = null, GROWN = -1;
 function applyLang() {
   const D = document.documentElement; D.lang = LANG; D.dir = tr('dir'); document.title = tr('docTitle');
   document.querySelectorAll('[data-i18n]').forEach(e => { e.textContent = tr(e.dataset.i18n); });
@@ -508,7 +556,7 @@ function applyLang() {
   document.getElementById('lang').setAttribute('aria-label', tr('lang'));
   document.getElementById('lang').innerHTML = LANGS.map(l => `<button type="button" data-lang="${l}" lang="${l}" aria-pressed="${l === LANG}" title="${window.I18N[l].langName}">${window.I18N[l].langShort}</button>`).join('');
   const B = brand(); document.getElementById('by').textContent = tr('by', B); document.getElementById('byf').textContent = tr('copy', B, new Date().getFullYear());
-  if (G && G.setSigns) G.setSigns({ cafe: tr('sCafe'), club: tr('sClub', B), org: tr('sOrg', B), school: tr('sSchool', B), rtl: tr('dir') === 'rtl' });
+  if (G && G.setSigns) G.setSigns({ cafe: tr('sCafe'), club: tr('sClub', B), org: tr('sOrg', B), school: tr('sSchool', B), simba: tr('simba'), rtl: tr('dir') === 'rtl' });
 }
 document.getElementById('lang').addEventListener('click', e => { const b = e.target.closest('[data-lang]'); if (!b || b.dataset.lang === LANG) return; LANG = S.lang = b.dataset.lang; U.msg = ''; save(); applyLang(); render(); });
 const SND = {}, sndOn = () => S.snd || (S.snd = { fx: true, mus: true });
@@ -533,13 +581,13 @@ if (G) fetch('people.json').then(r => r.ok ? r.json() : null).then(d => { if (d)
 if (G) { G.setTheme(isDark()); new MutationObserver(() => G.setTheme(isDark())).observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] }); darkQ && darkQ.addEventListener && darkQ.addEventListener('change', () => G.setTheme(isDark())); }
 if (G && G.onPieces) G.onPieces((m) => { PIECES = m; if (S.tab === 'ideas') render(); });
 window.cityDebug = { fw: () => G && G.fireworks && G.fireworks(), sol: (id) => (TXT[id] || {}).sol, levels: () => LEVELS.map(l => l.id), coins: (s) => G && G.coins && G.coins(s), tap: (x, y) => onTile(x, y), screenOf: (x, y) => G && G.screenOf(x, y), view: (yw, z) => G && G.view(yw, z), stats: () => G && G.stats() };
-document.getElementById('camctl').addEventListener('click', e => { const b = e.target.closest('button'); if (!b || !G) return; if (b.dataset.cam === 'l') G.rotate(-1); else if (b.dataset.cam === 'r') G.rotate(1); else G.reset(); });
+document.getElementById('camctl').addEventListener('click', e => { const b = e.target.closest('button'); if (!b || !G) return; if (b.dataset.cam === 'p') return postcard(); if (b.dataset.cam === 'l') G.rotate(-1); else if (b.dataset.cam === 'r') G.rotate(1); else G.reset(); });
 function render() {
   document.querySelectorAll('#tabs button').forEach(b => b.setAttribute('aria-selected', b.dataset.tab === S.tab));
   document.getElementById('stats').innerHTML = `<span class="pill" title="${tr('coinsT')}"><svg><use href="#coin"/></svg>${S.free.coins}</span><span class="pill" title="${tr('ideasT')}"><svg><use href="#paw"/></svg>${S.ideas.n}</span>${freeStar() ? `<span class="pill" title="${tr('starT')}"><svg><use href="#star"/></svg>${tr('starPill')}</span>` : ''}`;
   const isI = S.tab === 'ideas'; main.hidden = isI; ideasEl.hidden = !isI;
   if (isI) ideasEl.innerHTML = ideasHTML();
-  else { panelEl.innerHTML = S.tab === 'puzzle' ? puzzlePanel() : freePanel(); if (G) { G.sync(sceneData()); if (G.flag) G.flag(S.tab === 'puzzle' && S.solved.includes(L().id)); } }
+  else { panelEl.innerHTML = S.tab === 'puzzle' ? puzzlePanel() : freePanel(); if (G) { G.sync(sceneData()); if (G.flag) G.flag(S.tab === 'puzzle' && S.solved.includes(L().id)); if (G.grow) { const gl = growLevel(); if (GROWN >= 0 && gl > GROWN) { U.msg = tr('growGot', tr('lm_' + gl)); } G.grow(gl, GROWN >= 0); GROWN = gl; } } }
   document.getElementById('rothint').hidden = !!S.rot || !G;
   document.getElementById('wipe').textContent = U.wipe ? tr('wipeSure') : tr('wipe');
 }

@@ -8,6 +8,9 @@ const PACKS = {
   wc: { tex: SRC + '/kenney-watercraft/colormap.png', dir: SRC + '/kenney-watercraft', ext: '.glb', names: ['boat-sail-a', 'boat-sail-b', 'boat-fishing-small', 'buoy-flag', 'boat-row-small'] },
   bg: { tex: SRC + '/kaykit-boardgame/boardgame_bits_texture.png', dir: SRC + '/kaykit-boardgame', ext: '.gltf', names: ['white', 'black'].flatMap((c) => ['king', 'queen', 'rook', 'bishop', 'knight', 'pawn'].map((n) => 'chess_' + c + '_' + n)).concat(['coin_gold', 'coin_silver', 'flag_A_yellow', 'flag_A_red']) },
   fo: { tex: SRC + '/kaykit-forest/forest_texture.png', dir: SRC + '/kaykit-forest', ext: '_Color1.gltf', names: ['Tree_1_A', 'Tree_2_B', 'Tree_2_D', 'Tree_3_A', 'Tree_4_B', 'Tree_5_B', 'Tree_6_A', 'Tree_7_B', 'Bush_1_C', 'Bush_2_D', 'Bush_3_A', 'Bush_4_E', 'Rock_1_D', 'Rock_1_J', 'Rock_2_C', 'Rock_3_F', 'Rock_3_M', 'Rock_5_C', 'Grass_1_B', 'Grass_2_C', 'Hill_4x4x2', 'Hill_8x4x2', 'Hill_12x6x2'] },
+  pt: { tex: SRC + '/kenney-pets/colormap.png', dir: SRC + '/kenney-pets', ext: '.glb', names: ['animal-cat', 'animal-dog', 'animal-bunny', 'animal-chick', 'animal-parrot'] },
+  co: { tex: SRC + '/kenney-coaster/colormap.png', dir: SRC + '/kenney-coaster', ext: '.glb', names: ['stall-food', 'stall-drinks', 'park-entrance', 'flowers'] },
+  tr: { tex: SRC + '/kenney-train/colormap.png', dir: SRC + '/kenney-train', ext: '.glb', names: ['train-tram-classic', 'train-tram-modern'] },
   ch: { tex: SRC + '/kenney-characters/colormap.png', dir: SRC + '/kenney-characters', ext: '.glb', names: ['character-female-a', 'character-male-c', 'character-female-d', 'character-male-e', 'wheelchair'] }
 };
 const CT = { 5120: Int8Array, 5121: Uint8Array, 5122: Int16Array, 5123: Uint16Array, 5125: Uint32Array, 5126: Float32Array }, NC = { SCALAR: 1, VEC2: 2, VEC3: 3, VEC4: 4 };
@@ -35,7 +38,7 @@ function trs(n) {
   return [(1 - 2 * (y * y + z * z)) * sx, 2 * (x * y + z * w) * sx, 2 * (x * z - y * w) * sx, 0, 2 * (x * y - z * w) * sy, (1 - 2 * (x * x + z * z)) * sy, 2 * (y * z + x * w) * sy, 0, 2 * (x * z + y * w) * sz, 2 * (y * z - x * w) * sz, (1 - 2 * (x * x + y * y)) * sz, 0, tx, ty, tz, 1];
 }
 const b64 = (ta) => Buffer.from(ta.buffer, ta.byteOffset, ta.byteLength).toString('base64');
-const out = { license: 'KayKit City Builder Bits 1.0 (+EXTRA), Board Game Bits 1.0, Forest Nature Pack 1.0 EXTRA by Kay Lousberg, CC0 1.0; Kenney Watercraft Pack, Mini Characters (kenney.nl), CC0 1.0', packs: {} };
+const out = { license: 'KayKit City Builder Bits 1.0 (+EXTRA), Board Game Bits 1.0, Forest Nature Pack 1.0 EXTRA by Kay Lousberg, CC0 1.0; Kenney Cube Pets, Coaster Kit, Train Kit, Watercraft Pack, Mini Characters (kenney.nl), CC0 1.0', packs: {} };
 for (const [pk, P] of Object.entries(PACKS)) {
   const pack = { texture: 'data:image/png;base64,' + fs.readFileSync(P.tex).toString('base64'), models: {} };
   for (const name of P.names) {
