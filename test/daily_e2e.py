@@ -81,7 +81,7 @@ async def main():
         await pg.wait_for_selector('.theme-btn', timeout=8000)
         await pg.wait_for_function("() => document.querySelectorAll('.theme-train:not(.mate-train):not(.win-train) .theme-btn').length >= 16", timeout=8000)
         n = await pg.locator('.theme-train:not(.mate-train):not(.win-train) .theme-btn').count()
-        check('Sixteen theme buttons', n == 16, n)
+        check('Eighteen theme buttons', n == 18, n)
         await pg.click('.theme-btn:has-text("Вилка")'); await pg.wait_for_timeout(1200)
         kick = await pg.inner_text('#simba-app')
         check('Theme puzzle opens with its name', 'тема: вилка' in kick.lower(), kick[:200])

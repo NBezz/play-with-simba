@@ -4,7 +4,7 @@
   "version": "1.0.0",
   "description": "Играй с Симбой — шахматная комната клуба Цамерет-Дюна",
   "scripts": {
-    "build": "node scripts/pages.mjs && vite build && node scripts/copy-stockfish.mjs && node scripts/split-lang.mjs && node scripts/stamp.mjs && node scripts/pwa.mjs",
+    "build": "node scripts/pages.mjs && vite build && node scripts/copy-stockfish.mjs && node scripts/split-lang.mjs && node scripts/stamp.mjs && node scripts/pwa.mjs && node scripts/privacy.mjs",
     "serve": "node scripts/serve.mjs 4173 dist",
     "test:engine": "node test/perft.mjs"
   },

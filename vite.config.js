@@ -17,8 +17,30 @@ const dailyBands = () => ({
     return 'export const DAILY = ' + JSON.stringify(list.filter(p => bandOf(p[3]) === +m[1])) + ';';
   }
 });
+// Training by theme is one generated file too (src/theme-puzzles.js: every puzzle once, and per theme the places of its
+// puzzles). The build serves each theme as its own part (virtual:theme-<name>) and a small index of how many each has.
+export const THEME_NAMES = ['mateIn1', 'mateIn2', 'backRankMate', 'smotheredMate', 'hangingPiece', 'fork', 'pin', 'skewer', 'discoveredAttack', 'doubleCheck', 'deflection', 'attraction', 'sacrifice', 'trappedPiece', 'capturingDefender', 'promotion', 'pawnEndgame', 'rookEndgame'];
+const themeParts = () => {
+  const data = () => { const text = readFileSync(resolve(import.meta.dirname, 'src/theme-puzzles.js'), 'utf8');
+    const a = text.indexOf('export const PUZ = ') + 19, b = text.indexOf('export const THEMES = ');
+    return {puz: JSON.parse(text.slice(a, text.lastIndexOf(']', b) + 1)), themes: JSON.parse(text.slice(b + 22, text.lastIndexOf('}') + 1))}; };
+  return {
+    name: 'theme-parts',
+    resolveId(id) { return /^virtual:theme-[A-Za-z0-9]+$/.test(id) ? '\0' + id.slice(8) + '.js' : null; },
+    load(id) {
+      const m = /^\0theme-([A-Za-z0-9]+)\.js$/.exec(id); if (!m) return null;
+      this.addWatchFile(resolve(import.meta.dirname, 'src/theme-puzzles.js'));
+      const d = data();
+      if (m[1] === 'index') return 'export const COUNTS = ' + JSON.stringify(Object.fromEntries(Object.entries(d.themes).map(([k, v]) => [k, v.length]))) + ';';
+      if (!d.themes[m[1]]) throw new Error('no such theme: ' + m[1]);
+      return 'export const LIST = ' + JSON.stringify(d.themes[m[1]].map(i => d.puz[i])) + ';';
+    }
+  };
+};
 export default {
-  plugins: [dailyBands()],
+  // the real-device check (test/real_devices.py) reaches the local preview from iPhones as bs-local.com
+  preview: {allowedHosts: ['bs-local.com']},
+  plugins: [dailyBands(), themeParts()],
   publicDir: false,
   build: {
     assetsInlineLimit: file => (file.endsWith('.mp3') ? false : undefined),

@@ -1,0 +1,31 @@
+{
+  "name": "play-with-simba-app",
+  "private": true,
+  "version": "1.0.0",
+  "description": "Play with Simba as an app for iPhone, iPad and Android: the same game, packed with Capacitor, working offline",
+  "scripts": {
+    "www": "node ../scripts/app-www.mjs",
+    "art": "python3 ../scripts/app-art.py",
+    "sync": "npm run www && npx cap sync",
+    "ios": "npm run sync && npx cap open ios",
+    "android": "npm run sync && npx cap open android"
+  },
+  "engines": {
+    "node": ">=24"
+  },
+  "dependencies": {
+    "@capacitor/android": "9.1.0",
+    "@capacitor/app": "^9.0.2",
+    "@capacitor/browser": "9.0.2",
+    "@capacitor/core": "9.1.0",
+    "@capacitor/haptics": "9.0.0",
+    "@capacitor/ios": "9.1.0",
+    "@capacitor/local-notifications": "9.0.0",
+    "@capacitor/preferences": "^9.0.2",
+    "@capacitor/share": "^9.0.2",
+    "@capacitor/splash-screen": "^9.0.2"
+  },
+  "devDependencies": {
+    "@capacitor/cli": "9.1.0"
+  }
+}

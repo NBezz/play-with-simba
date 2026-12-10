@@ -13,6 +13,10 @@ Lichess puzzles (the daily puzzle and training by theme)
 Lichess opening names (the opening shown over the board and in the review)
   From https://github.com/lichess-org/chess-openings, released under CC0 1.0.
 
+KayKit City Builder Bits by Kay Lousberg (the houses of «Город на доске»)
+  3D models, https://kaylousberg.com, released under CC0 1.0. The game shows pictures rendered from them
+  (recoloured, with water heaters added); the models used are in art/kaykit/ with their licence file.
+
 Lichess position evaluations and games (used only to tune Simba; no part of them is shipped in the game)
   https://database.lichess.org, CC0 1.0.
 
@@ -20,3 +24,5 @@ Lichess position evaluations and games (used only to tune Simba; no part of them
   - собственный код игры: в package.json указано "ISC" (значение по умолчанию), отдельного файла LICENSE нет;
   - иллюстрации (кот Симба, фоны, значки, обложки): права на них нужно подтвердить отдельно, в список их вносить рано;
   - шрифт Russo One числится в зависимостях проекта, но в сборку не попадает (проверено); в список его вносить не нужно.
+
+Chess set "real" (src/art/pieces): modelled and rendered for this project with three.js (MIT); the knight's head is extruded from the club's own piece outline. No third-party models.

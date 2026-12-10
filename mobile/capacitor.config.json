@@ -1,0 +1,30 @@
+{
+  "appId": "com.tsamerethashivyon.simba",
+  "appName": "Simba",
+  "webDir": "www",
+  "backgroundColor": "#1a0c38",
+  "ios": {
+    "contentInset": "never",
+    "scheme": "Simba"
+  },
+  "android": {
+    "allowMixedContent": false
+  },
+  "plugins": {
+    "LocalNotifications": {
+      "iconColor": "#ff3d8b"
+    },
+    "SplashScreen": {
+      "launchAutoHide": true,
+      "launchShowDuration": 2500,
+      "backgroundColor": "#1a0c38",
+      "showSpinner": false,
+      "launchFadeOutDuration": 250
+    },
+    "SystemBars": {
+      "insetsHandling": "css",
+      "initialViewportFitValueHint": "cover",
+      "style": "DARK"
+    }
+  }
+}

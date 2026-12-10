@@ -1,7 +1,7 @@
 // Part of the game loaded on demand: play (see PARTS in app.js). It imports nothing from the page:
 // everything shared comes in through X, and what the page needs back is returned at the end.
 export default X => {
-const {$, banner, Cancelled, Chess, HUMAN_MAX, HUMAN_MIN, THUMB, alertsFor, announce, app, badges, board, bot, catPop, clearResult, explainText, figurine, flyCapture, gameId, h, head, hideHud, humanElo, ic, lang, levelElo, loadEco, logStore, longDate, moveWords, openReview, openReviewT, openingInfo, panel, rating, renderHud, repStore, respect, seenOpenings, sheetToSan, showNextSteps, showOpening, showResult, simbaLineMove, simbaNap, simbaPeek, sound, stopReview, t, tweakFor, voice, winStore} = X;
+const {cityEarn, $, banner, Cancelled, Chess, HUMAN_MAX, HUMAN_MIN, THUMB, alertsFor, announce, app, badges, board, bot, catPop, clearResult, explainText, figurine, flyCapture, gameId, h, head, hideHud, humanElo, ic, lang, levelElo, loadEco, logStore, longDate, moveWords, openReview, openReviewT, openingInfo, panel, rating, renderHud, repStore, respect, seenOpenings, sheetToSan, showNextSteps, showOpening, showResult, simbaLineMove, simbaNap, simbaPeek, sound, stopReview, t, tweakFor, voice, winStore} = X;
 function parseGame(text) {
   const src = sheetToSan(String(text || '').slice(0, 20000)).trim();
   if (!src) return null;
@@ -464,7 +464,7 @@ class PlayController {
     if (gain) respect.add(gain);
     this.rate(mood === 'youWin' ? 1 : mood === 'draw' ? .5 : 0);
     if (mood === 'youWin') {
-      badges.earn('firstWin');
+      badges.earn('firstWin'); cityEarn.add('win', this.level);
       if (c.history().length <= 50) badges.earn('quick');
       if (!this.helped) badges.earn('noHints');
       if (this.level === 'master') badges.earn('master');

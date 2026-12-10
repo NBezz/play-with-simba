@@ -1,0 +1,105 @@
+<!doctype html>
+<!-- Renders the "real" chess set (v180): Staunton pieces turned on a lathe in three.js, ivory and dark wood with a gold
+     ring, seen from the tilt of the game's board. Driven by shoot.py. three.js comes from ../city-render/node_modules. -->
+<html><head><meta charset="utf-8"><style>html,body{margin:0;background:transparent}canvas{display:block}</style>
+<script type="importmap">{"imports":{"three":"../city-render/node_modules/three/build/three.module.js","three/addons/":"../city-render/node_modules/three/examples/jsm/"}}</script>
+</head><body><script type="module">
+import * as THREE from 'three';
+import {RoomEnvironment} from 'three/addons/environments/RoomEnvironment.js';
+import {SVGLoader} from 'three/addons/loaders/SVGLoader.js';
+import {PATHS} from '../../src/piece-paths.js';
+const FW = 1.16, FH = 1.5, GROUND = .25, PX = 720, EL = 20 * Math.PI / 180;   // frame in squares, ground line, pixels per square, camera elevation
+const W = Math.round(FW * PX), H = Math.round(FH * PX);
+const renderer = new THREE.WebGLRenderer({antialias: true, alpha: true, preserveDrawingBuffer: true});
+renderer.setPixelRatio(1); renderer.setSize(W, H); renderer.setClearColor(0, 0);
+renderer.outputColorSpace = THREE.SRGBColorSpace; renderer.toneMapping = THREE.NoToneMapping;
+document.body.appendChild(renderer.domElement);
+const pmrem = new THREE.PMREMGenerator(renderer), env = pmrem.fromScene(new RoomEnvironment(), .04).texture;
+// v182: the club's own colours — warm ivory that turns lavender in the shade, and a violet near-black that only the
+// pink and cyan back lights pick out; gold for crowns and rings
+const MAT = {
+  w: new THREE.MeshPhysicalMaterial({color: 0xf5e7cd, roughness: .5, clearcoat: .25, clearcoatRoughness: .45, envMapIntensity: .1, side: THREE.DoubleSide}),
+  b: new THREE.MeshPhysicalMaterial({color: 0x2a1742, roughness: .36, clearcoat: .7, clearcoatRoughness: .22, envMapIntensity: .5, side: THREE.DoubleSide}),
+  gold: new THREE.MeshStandardMaterial({color: 0xf0b33c, metalness: 1, roughness: .22, envMapIntensity: 1.5}),
+  felt: new THREE.MeshStandardMaterial({color: 0x5a1f44, roughness: 1})
+};
+for (const k of ['w', 'b', 'gold']) MAT[k].envMap = env;   // (a scene-wide environment ignores envMapIntensity since r163)
+const lathe = pts => { const curve = new THREE.SplineCurve(pts.map(p => new THREE.Vector2(p[0], p[1]))); return new THREE.LatheGeometry(curve.getPoints(pts.length * 12), 80); };
+const hard = pts => new THREE.LatheGeometry(pts.map(p => new THREE.Vector2(p[0], p[1])), 80);
+// the foot every piece stands on (radius R), then a waisted stem up to a neck of radius n under the collar at height c
+const body = (R, n, c) => [[0, 0], [R * .97, 0], [R, .014], [R, .055], [R * .93, .08], [R * .8, .095], [R * .77, .115], [R * .83, .135], [R * .8, .155],
+  ...(c >= .36 ? [[R * .64, .185], [R * .5, .235], [n * 1.35, .235 + (c - .265) * .5]] : [[R * .62, .18], [n * 1.6, (.15 + c) / 2]]), [n, c - .03], [n, c - .015]];
+const collar = (n, c, k) => [[n * k, c - .003], [n * k * 1.03, c + .014], [n * k * .9, c + .032], [n * 1.05, c + .042]];
+function piece(type, col) {
+  const g = new THREE.Group(), m = MAT[col], add = (geo, mat = m, x = 0, y = 0, z = 0) => { const k = new THREE.Mesh(geo, mat); k.position.set(x, y, z); g.add(k); return k; };
+  const ring = (r, y, t = .013) => { const k = add(new THREE.TorusGeometry(r, t, 16, 80), MAT.gold, 0, y, 0); k.rotation.x = Math.PI / 2; };
+  const ball = (r, x, y, z, mat = m) => add(new THREE.SphereGeometry(r, 40, 28), mat, x, y, z);
+  const foot = R => { add(new THREE.CylinderGeometry(R * .93, R * .93, .008, 48), MAT.felt, 0, .002, 0); ring(R * .79, .105); };
+  if (type === 'p') {
+    const R = .31, n = .09, c = .27; foot(R);
+    add(lathe([...body(R, n, c), ...collar(n, c, 2.15)])); ball(.158, 0, c + .16, 0);
+  }
+  if (type === 'r') {
+    const R = .35, c = .34; foot(R);
+    add(lathe([[0, 0], [R * .97, 0], [R, .014], [R, .055], [R * .93, .08], [R * .8, .095], [R * .77, .115], [R * .83, .135], [R * .8, .155], [R * .68, .185], [.2, c - .07], [.185, c - .02]]));
+    ring(.205, c - .012, .011);
+    add(hard([[.185, c - .02], [.25, c], [.27, c + .025], [.27, c + .17], [.2, c + .17], [.2, c + .15], [0, c + .15]]));
+    for (let i = 0; i < 5; i++) { const a = i / 5 * Math.PI * 2 + .3, w = .78;
+      add(new THREE.CylinderGeometry(.271, .271, .085, 14, 1, false, a, w), m, 0, c + .21, 0); add(new THREE.CylinderGeometry(.201, .201, .085, 14, 1, false, a, w), m, 0, c + .21, 0);
+      const cap = add(new THREE.RingGeometry(.201, .271, 14, 1, a - Math.PI / 2, w), m, 0, c + .2525, 0); cap.rotation.x = -Math.PI / 2; }
+  }
+  if (type === 'b') {
+    const R = .34, n = .088, c = .36; foot(R);
+    add(lathe([...body(R, n, c), ...collar(n, c, 2.25)])); ring(n * 2.2, c + .006, .01);
+    add(lathe([[n * 1.05, c + .042], [.13, c + .1], [.165, c + .18], [.14, c + .27], [.075, c + .35], [.03, c + .385], [0, c + .39]]));
+    ball(.05, 0, c + .425, 0, MAT.gold);
+    const cut = add(new THREE.BoxGeometry(.19, .026, .36), MAT.gold, .075, c + .265, 0); cut.rotation.z = -.95;
+  }
+  if (type === 'q') {
+    const R = .37, n = .095, c = .41; foot(R);
+    add(lathe([...body(R, n, c), ...collar(n, c, 2.3)])); ring(n * 2.25, c + .006, .011);
+    add(lathe([[n * 1.05, c + .042], [.115, c + .1], [.16, c + .19], [.225, c + .27], [.19, c + .255], [.12, c + .215], [0, c + .2]]));
+    ring(.214, c + .262, .013);
+    for (let i = 0; i < 8; i++) { const a = i / 8 * Math.PI * 2; ball(.052, Math.cos(a) * .215, c + .315, Math.sin(a) * .215); }
+    ball(.11, 0, c + .24, 0); ball(.052, 0, c + .365, 0, MAT.gold);
+  }
+  if (type === 'k') {
+    const R = .38, n = .1, c = .43; foot(R);
+    add(lathe([...body(R, n, c), ...collar(n, c, 2.25)])); ring(n * 2.2, c + .006, .011);
+    add(lathe([[n * 1.05, c + .042], [.12, c + .09], [.165, c + .18], [.205, c + .23], [.19, c + .262], [.12, c + .275], [.065, c + .3], [0, c + .31]]));
+    ring(.2, c + .235, .012);
+    const bar = (w, h, y) => add(new THREE.BoxGeometry(w, h, .07), MAT.gold, 0, y, 0);
+    bar(.075, .27, c + .43); bar(.22, .075, c + .46);
+  }
+  if (type === 'n') {
+    const R = .36; foot(R);
+    add(lathe([[0, 0], [R * .97, 0], [R, .014], [R, .055], [R * .93, .08], [R * .8, .095], [R * .77, .115], [R * .83, .135], [R * .8, .155], [R * .7, .185], [R * .62, .21], [0, .225]]));
+    // the head: the club's own knight outline, given thickness and rounded edges
+    const shapes = new SVGLoader().parse(`<svg xmlns="http://www.w3.org/2000/svg"><path d="${PATHS.n.o}"/></svg>`).paths.flatMap(p => SVGLoader.createShapes(p));
+    const geo = new THREE.ExtrudeGeometry(shapes, {depth: 120, bevelEnabled: true, bevelThickness: 85, bevelSize: 36, bevelSegments: 14, curveSegments: 28});
+    geo.computeBoundingBox(); const bb = geo.boundingBox, s = .68 / (bb.max.y - bb.min.y);
+    geo.translate(-(bb.min.x + bb.max.x) / 2, 0, -60); geo.rotateX(Math.PI); geo.scale(s, s, s); geo.computeVertexNormals();
+    add(geo, m, .01, .13, 0);
+    const eye = col === 'w' ? new THREE.MeshStandardMaterial({color: 0x2a1840, roughness: .3}) : MAT.gold;
+    ball(.03, -.076, .585, .112, eye);
+  }
+  return g;
+}
+window.renderPiece = (type, col) => {
+  const scene = new THREE.Scene();
+  scene.add(piece(type, col));
+  const key = new THREE.DirectionalLight(0xfff0d8, col === 'w' ? 3.1 : 3.2); key.position.set(-3, 2.6, 2); scene.add(key);
+  const fill = new THREE.DirectionalLight(0x9a6cff, col === 'w' ? .35 : 1.2); fill.position.set(3, .6, 2.2); scene.add(fill);
+  const pink = new THREE.DirectionalLight(0xff3d8b, col === 'b' ? 5 : 1.1); pink.position.set(-3, 1.4, -2.4); scene.add(pink);
+  const cyan = new THREE.DirectionalLight(0x3de0ff, col === 'b' ? 5.5 : 1.2); cyan.position.set(3, 1.6, -2.2); scene.add(cyan);
+  scene.add(new THREE.AmbientLight(col === 'w' ? 0x9b7fd0 : 0x6a4aa0, col === 'w' ? 1.15 : .35));
+  const cam = new THREE.OrthographicCamera(-FW / 2, FW / 2, FH / 2, -FH / 2, .1, 20);
+  // the ground point sits GROUND above the frame's bottom
+  const up = (FH / 2 - GROUND) / Math.cos(EL);
+  cam.position.set(0, up + 6 * Math.sin(EL), 6 * Math.cos(EL)); cam.lookAt(0, up, 0);
+  renderer.render(scene, cam);
+  return renderer.domElement.toDataURL('image/png');
+};
+window.frame = {FW, FH, GROUND, PX};
+window.ready = true;
+</script></body></html>

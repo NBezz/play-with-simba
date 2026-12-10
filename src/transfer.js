@@ -3,7 +3,7 @@
 // sound settings stay as they are. Nothing in it names the pupil. Merging never loses anything: the better
 // result of the two devices wins, position by position.
 
-export const SYNC_KEYS = ['simba-hw', 'simba-openings', 'simba-themes', 'simba-respect', 'simba-rating', 'simba-mates', 'simba-daily', 'simba-badges', 'simba-own', 'simba-repeat', 'simba-learn', 'simba-wins', 'simba-rep', 'simba-learn-log'];
+export const SYNC_KEYS = ['simba-hw', 'simba-openings', 'simba-themes', 'simba-respect', 'simba-rating', 'simba-mates', 'simba-daily', 'simba-badges', 'simba-own', 'simba-repeat', 'simba-learn', 'simba-wins', 'simba-rep', 'simba-learn-log', 'simba-city', 'simba-city-earn'];
 const MAX_CODE = 60000;
 // the most a link may unpack to: far above any real progress, far below what would freeze a phone
 export const MAX_UNPACKED = 400000;
@@ -101,6 +101,17 @@ export function merge(a = {}, b = {}) {
     ...(Number.isFinite(+rating.rd) && rating.rd !== null ? {rd: Math.max(45, Math.min(350, +rating.rd))} : {}),
     ...(Number.isFinite(+rating.vol) && rating.vol !== null ? {vol: Math.max(.01, Math.min(.2, +rating.vol))} : {}),
     ...(/^\d{4}-\d\d-\d\d$/.test(rating.last || '') ? {last: rating.last} : {})};
+  // «Город на доске»: the more stars of each level; the town of the receiving device, or the other's if it has none
+  const ca = obj(a['simba-city']) || {}, cb = obj(b['simba-city']) || {}, cs = {};
+  for (const src of [obj(ca.stars) || {}, obj(cb.stars) || {}]) for (const [k, v] of Object.entries(src)) if (/^L\d{1,3}$/.test(k)) cs[k] = Math.min(3, Math.max(cs[k] || 0, num(v)));
+  const okTown = t => (Array.isArray(t) ? t.filter(p => Array.isArray(p) && Number.isInteger(p[0]) && p[0] >= 0 && p[0] < 64 && /^[a-z]{1,12}$/.test(p[1])).slice(0, 64).map(p => [p[0], p[1]]) : []);
+  const town = okTown(ca.town).length ? okTown(ca.town) : okTown(cb.town);
+  d['simba-city'] = {stars: cs, last: typeof ca.last === 'string' && /^L\d{1,3}$/.test(ca.last) ? ca.last : '', town};
+  // what was earned for the city in Simba: the days of both devices, the more wins of each level
+  const ea = obj(a['simba-city-earn']) || {}, eb = obj(b['simba-city-earn']) || {}, wins = {};
+  for (const src of [obj(ea.wins) || {}, obj(eb.wins) || {}]) for (const [k, v] of Object.entries(src)) if (/^[a-z]{1,10}$/.test(k)) wins[k] = Math.max(wins[k] || 0, Math.min(9999, num(v)));
+  const days = union(ea.days, eb.days).filter(x => /^\d{4}-\d\d-\d\d$/.test(x)).sort().slice(-400);
+  d['simba-city-earn'] = {days, wins};
   // the daily streak from the device that solved last; the best streak of both
   const da = obj(a['simba-daily']), db = obj(b['simba-daily']);
   const daily = [da, db].filter(Boolean).sort((x, y) => String(y.lastSolved || '').localeCompare(String(x.lastSolved || '')))[0];

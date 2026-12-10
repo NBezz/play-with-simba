@@ -1,0 +1,16 @@
+{
+  "about": "The skin passport of «Город на доске»: every picture a skin must have, and the rules its models follow. A skin is a folder of pictures with these keys; a missing key falls back to the base skin, then to the vector drawing.",
+  "rules": {
+    "square": "2 model units wide; the middle of the square is the model's origin, on the ground (y = 0), y up",
+    "footprint": "at most 1.9 × 1.9 units, so nothing spills onto the next square (shadows may)",
+    "camera": "orthographic, turned 20°, looking down 34°; 100 px per unit in the game",
+    "light": "day: warm sun from the front left; night: lavender sky light, glass glows warm",
+    "formats": "glTF or GLB; textures beside the model"
+  },
+  "keys": {
+    "houses": ["house-{1a,1b,2a,2b,3a,3b}-{d,dl,n,nl}"],
+    "services": ["svc-{cafe,tram,library,skate,stadium}-{d,n}"],
+    "gifts": ["gift-{villa,lighthouse,wheel,statue,observatory,club,palm,fountain,works}-{d,n}"],
+    "hanukkah": ["hanukkiah-{1..8}-{d,n}", "dreidel-{d,n}"]
+  }
+}

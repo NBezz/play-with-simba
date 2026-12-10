@@ -54,25 +54,33 @@ import {makeKey, sign as signCode, signer, canSign, SIG_RE} from './sign.js';
 import {COACH_KEYS} from './coach-keys.js';
 import {HOMEWORK, TOPICS, TASKS, COACH, isMate, matesIn1, forcesMate, keysIn2, taskOf, homeworkById, encodeSet, decodeSet, fullFen} from './homework.js';
 import {icon} from './icons.js';
-import {installPieces, pieceSVG, geoMini} from './pieces.js';
+import {installPieces, pieceSVG, geoMini, stdMini, setRealPieces} from './pieces.js';
 import {sound} from './sound.js';
 import {simbaSVG} from './mascot.js';
 import './fonts.css';
 import {rating, streak, tweakFor, levelElo, today, pickDaily, HUMAN_MIN, HUMAN_MAX, humanElo} from './skill.js';
 import {alertsFor} from './alerts.js';
-import {explainText, explainBadText} from './explain.js';
+import {explainText, explainBadText, trainThemes} from './explain.js';
 import {REPERTOIRE, repById, lineMoves, simbaLineMove} from './repertoire.js';
 import {LESSONS} from './learn-index.js';
 import bdWeek from './art/badge-week.webp?url';
 import {T, pick, prefix, PUZZLES, PLAYERS, STORIES, VOICE, DONATE, LANGS, OPENINGS, ARCHIVE_NAMES, PIECE_NAMES} from './content.js';
 
 const lang = LANGS.includes(document.documentElement.lang) ? document.documentElement.lang : 'en';
-const APP_VERSION = '158';
+const APP_VERSION = '182';
 // the last few script errors are kept in memory for the "report a problem" text (nothing is sent anywhere)
 const lastErrors = [];
 addEventListener('error', e => { lastErrors.push(String(e.message || e.error || 'error').slice(0, 160) + (e.lineno ? ' @' + e.lineno : '')); if (lastErrors.length > 8) lastErrors.shift(); });
 addEventListener('unhandledrejection', e => { lastErrors.push('promise: ' + String(e.reason?.message || e.reason || '').slice(0, 160)); if (lastErrors.length > 8) lastErrors.shift(); });
 try { if (localStorage.getItem('simba-big') === '1') document.documentElement.dataset.big = '1'; } catch {}
+// Safari's engine (every browser on an iPhone or iPad, and Safari on a Mac). On it the tilted board is drawn as one
+// flat picture leaning back, not as a 3D scene of standing pieces: with the scene Safari dropped parts of the board
+// to black at busy moments (see the version 161 notes in style.css). A test may set the attribute itself.
+{
+  const ua = navigator.userAgent || '', apple = /iP(hone|ad|od)/.test(ua) || (/Macintosh/.test(ua) && navigator.maxTouchPoints > 1);
+  const safari = /AppleWebKit/.test(ua) && !/Chrome|Chromium|CriOS|Edg|OPR|Firefox|FxiOS|Android/.test(ua);
+  if (apple || safari) document.documentElement.dataset.engine ||= 'webkit';
+}
 const t = (key, vars = {}) => pick(T[key], lang).replace(/\{(\w+)\}/g, (_, k) => vars[k] ?? '');
 const $ = (sel, root = document) => root.querySelector(sel);
 const h = (tag, attrs = {}, ...children) => {
@@ -87,7 +95,13 @@ const h = (tag, attrs = {}, ...children) => {
   el.append(...children.filter(c => c !== null && c !== undefined && c !== false));
   return el;
 };
-const site = path => '/' + prefix(lang) + path;
+// ---- inside the store app (Capacitor): the game's own files are in the app, the club's site is elsewhere ----
+const IN_APP = !!(window.Capacitor && typeof window.Capacitor.isNativePlatform === 'function' && window.Capacitor.isNativePlatform());
+const SITE = 'https://tsamerethashivyon.com';
+if (IN_APP) document.documentElement.dataset.app = window.Capacitor.getPlatform?.() || '1';
+// a path on the club's site: on the web it stays a path, in the app it becomes the site's full address
+const siteUrl = u => (IN_APP && typeof u === 'string' && u.startsWith('/') && !u.startsWith('//')) ? SITE + u : u;
+const site = path => siteUrl('/' + prefix(lang) + path);
 const ic = (name, extra = {}) => { const w = document.createElement('span'); w.className = 'ico-wrap'; w.setAttribute('aria-hidden', 'true'); w.innerHTML = icon(name, {rtl: lang === 'he', ...extra}); return w; };
 const sanText = san => h('bdi', {dir: 'ltr', class: 'san'}, san);
 
@@ -271,8 +285,8 @@ const loadDailyAround = async (r, reach = 200) => { const ks = []; for (let k = 
 const findDaily = async id => { for (let k = 0; k < DAILY_PARTS.length; k++) { const p = (await dailyBand(k)).find(x => x[0] === id); if (p) return p; } return null; };
 const F = {}, partLoads = {};
 const PARTS = {review: () => import('./feat/review.js'), games: () => import('./feat/games.js'), mate: () => import('./feat/mate.js'), play: () => import('./feat/play.js'), coach: () => import('./feat/coach.js'), hw: () => import('./feat/hw.js'),
-  learn: () => import('./feat/learn.js'), rep: () => import('./feat/rep.js'), daily: () => import('./feat/daily.js'), puzzle: () => import('./feat/puzzle.js')};
-const MODE_PART = {play: 'play', games: 'games', mate: 'mate', coach: 'coach', hw: 'hw', learn: 'learn', rep: 'rep', daily: 'daily', puzzle: 'puzzle'};
+  learn: () => import('./feat/learn.js'), rep: () => import('./feat/rep.js'), daily: () => import('./feat/daily.js'), puzzle: () => import('./feat/puzzle.js'), city: () => import('./feat/city.js'), arcade: () => import('./feat/arcade.js')};
+const MODE_PART = {play: 'play', games: 'games', mate: 'mate', coach: 'coach', hw: 'hw', learn: 'learn', rep: 'rep', daily: 'daily', puzzle: 'puzzle', city: 'city', arcade: 'arcade'};
 const part = name => partLoads[name] ||= PARTS[name]().then(m => { Object.assign(F, m.default(X)); F['$' + name] = true; return F; }, e => { delete partLoads[name]; throw e; });
 // a function that lives in a part: the part is loaded on the first call
 const lazyFn = (name, fn) => (...args) => part(name).then(() => F[fn](...args));
@@ -298,7 +312,7 @@ function setModeNow(mode, {push = true, puzzle, game} = {}) {
   app.dataset.mode = mode;
   $('#next-steps').hidden = true;
   hideHud(); clearResult();
-  for (const b of document.querySelectorAll('[data-mode-tab]')) b.setAttribute('aria-current', b.dataset.modeTab === (['mate', 'hw', 'coach', 'learn', 'rep'].includes(mode) ? 'daily' : mode) ? 'page' : 'false');
+  for (const b of document.querySelectorAll('[data-mode-tab]')) b.setAttribute('aria-current', b.dataset.modeTab === (['mate', 'hw', 'coach', 'learn', 'rep'].includes(mode) ? 'daily' : mode === 'city' ? 'arcade' : mode) ? 'page' : 'false');
   if (mode === 'home') {
     panel.replaceChildren(); head.replaceChildren();
     if (push) history.pushState(null, '', location.pathname + location.search);
@@ -307,13 +321,15 @@ function setModeNow(mode, {push = true, puzzle, game} = {}) {
   if (mode === 'play') controller = new F.PlayController();
   if (mode === 'puzzle') controller = new F.PuzzleController(puzzle ?? 0);
   if (mode === 'games') controller = new F.GamesController(game);
-  if (mode === 'daily') controller = new F.DailyController();
+  if (mode === 'daily') controller = new F.DailyController(puzzle);
   if (mode === 'mate') controller = new F.MateController(puzzle);
   if (mode === 'hw') controller = new F.HomeworkController(puzzle);
   if (mode === 'coach') controller = new F.CoachController();
   if (mode === 'learn') controller = new F.LearnController(puzzle);
   if (mode === 'rep') controller = new F.RepController(puzzle);
-  const hash = mode === 'hw' || mode === 'learn' || mode === 'rep' ? controller.hash() : mode === 'coach' ? '#coach' : mode === 'play' ? '#play' : mode === 'daily' ? '#daily' : mode === 'mate' ? '#mate-' + (puzzle || 'q') : mode === 'games' ? (game ? '#game-' + game.id + (game.ply ? '-' + game.ply : '') : '#games') : '#position-' + ((puzzle ?? 0) + 1);
+  if (mode === 'city') controller = new F.CityController(puzzle);
+  if (mode === 'arcade') controller = new F.ArcadeController(puzzle);
+  const hash = mode === 'hw' || mode === 'learn' || mode === 'rep' || mode === 'city' || mode === 'arcade' ? controller.hash() : mode === 'coach' ? '#coach' : mode === 'play' ? '#play' : mode === 'daily' ? '#daily' : mode === 'mate' ? '#mate-' + (puzzle || 'q') : mode === 'games' ? (game ? '#game-' + game.id + (game.ply ? '-' + game.ply : '') : '#games') : '#position-' + ((puzzle ?? 0) + 1);
   if (push && location.hash !== hash) history.pushState(null, '', hash);
   if (push) $('.mode-tabs').scrollIntoView({block: 'start', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth'});
 }
@@ -323,6 +339,10 @@ function fromHash() {
   if (m && PUZZLES[+m[1] - 1]) return setMode('puzzle', {push: false, puzzle: +m[1] - 1});
   if (location.hash === '#play') return setMode('play', {push: false});
   if (location.hash === '#daily') return setMode('daily', {push: false});
+  const ar = /^#arcade(?:-(eye|mate|coord|color))?$/.exec(location.hash);
+  if (ar) return setMode('arcade', {push: false, puzzle: ar[1] || null});
+  const cy = /^#city(?:-(L\d+|town|day))?$/.exec(location.hash);
+  if (cy) return setMode('city', {push: false, puzzle: cy[1] || null});
   const hw = /^#hw(?:-([0-9a-z-]+))?$/.exec(location.hash);
   if (hw) return setMode('hw', {push: false, puzzle: hw[1] || null});
   const hl = /^#hw=([A-Za-z0-9_-]+)(?:\.([A-Za-z0-9_-]{80,90}))?$/.exec(location.hash);
@@ -663,6 +683,17 @@ const winStore = {
   addOwn(fen, colour) { const d = this.get(); if (!d.own.some(x => x.fen === fen)) d.own = [{fen, colour, d: today()}, ...d.own].slice(0, 12); this.save(d); },
   win(key, moves) { const d = this.get(); d.done[key] = Math.min(d.done[key] || 999, moves); this.save(d); }
 };
+// what the player earns in Simba for «Город на доске»: the days of a solved puzzle of the day (a resident each)
+// and wins by level (landmarks); the city reads it, together with the badges, the lessons and the homework
+const cityEarn = {
+  get() { try { const d = JSON.parse(localStorage.getItem('simba-city-earn') || '{}'); return {days: Array.isArray(d.days) ? d.days.filter(x => typeof x === 'string') : [], wins: d.wins && typeof d.wins === 'object' ? d.wins : {}}; } catch { return {days: [], wins: {}}; } },
+  add(kind, key) {
+    const d = this.get();
+    if (kind === 'day') { if (d.days.includes(key)) return; d.days = [...d.days, key].slice(-400); }
+    else if (kind === 'win') d.wins[key] = (+d.wins[key] || 0) + 1;
+    try { localStorage.setItem('simba-city-earn', JSON.stringify(d)); } catch {}
+  }
+};
 const winKey = fen => { let x = 0; for (const ch of fen) x = (x * 31 + ch.charCodeAt(0)) | 0; return 'o' + (x >>> 0).toString(36); };
 async function playWin(fen, colour, label, key) {
   await playNow();
@@ -934,8 +965,26 @@ function diploma(n, forWhat) {
     h('div', {class: 'dip-sign'}, h('span', {text: t('dipDate') + ': ' + longDate(today())}), h('span', {text: t('dipCoach') + ' ____________'})));
 }
 // (hw: src/feat/hw.js, loaded on demand)
+// (the browser's speech machinery is touched only when somebody asks to listen: on some systems merely calling it
+// starts a speech service, and a lesson must not depend on that)
+let spoke = false;
+const hush = () => { if (!spoke) return; try { speechSynthesis.cancel(); } catch {} };
+// Simba reads aloud only with a voice of the page's language: a phone without a Hebrew voice must not read Hebrew
+// with an English one. If the phone has voices but none of this language, a note says how to add one.
+const voiceFor = () => { try { const want = lang === 'he' ? ['he', 'iw'] : [lang], vs = speechSynthesis.getVoices() || [];
+  const mine = vs.filter(v => want.some(w => String(v.lang).toLowerCase().replace('_', '-').startsWith(w)));
+  return {any: vs.length > 0, voice: mine.find(v => v.localService) || mine[0] || null}; } catch { return {any: false, voice: null}; } };
 function speak(text) {
-  try { const u = new SpeechSynthesisUtterance(text); u.lang = {en: 'en-US', ru: 'ru-RU', he: 'he-IL', fr: 'fr-FR'}[lang]; u.rate = .92; speechSynthesis.cancel(); speechSynthesis.speak(u); } catch {}
+  spoke = true;
+  try {
+    const {any, voice} = voiceFor();
+    if (any && !voice) { banner(t('voiceMissing'), '', 'failed'); return; }
+    const u = new SpeechSynthesisUtterance(text); u.lang = {en: 'en-US', ru: 'ru-RU', he: 'he-IL', fr: 'fr-FR'}[lang]; if (voice) try { u.voice = voice; } catch {} u.rate = .92;
+    // a reading the child asked for is heard even with the silent switch on; the game's knocks go back to quiet after it
+    const as = navigator.audioSession; try { if (as) as.type = 'playback'; } catch {}
+    u.onend = u.onerror = () => { try { if (as) as.type = 'ambient'; } catch {} };
+    speechSynthesis.cancel(); speechSynthesis.speak(u);
+  } catch {}
 }
 // ---------- the course "From zero": lessons with mini-games for children who do not know the moves yet ----------
 const learnStore = {
@@ -1025,11 +1074,42 @@ const cellsFen = (cells, side) => cells.reduce((rows, c, k) => { (rows[k >> 3] |
 const fenCells = board => { const out = []; for (const ch of board) { if (ch === '/') continue; if (/\d/.test(ch)) for (let i = 0; i < +ch; i++) out.push(''); else out.push((ch === ch.toUpperCase() ? 'w' : 'b') + ch.toLowerCase()); } return out.length === 64 ? out : null; };
 // (coach: src/feat/coach.js, loaded on demand)
 let THEME_DATA = null;
-const loadThemes = () => THEME_DATA ? Promise.resolve(THEME_DATA) : Promise.all([import('./theme-puzzles.js'), import('./themes-know.js')])
-  .then(([d, k]) => (THEME_DATA = {puz: d.PUZ, themes: d.THEMES, info: k.THEME_INFO})).catch(() => null);
+// the themes come in parts (see vite.config.js): first only how many puzzles each has and what each means, then the
+// puzzles of the one theme that is opened
+const loadThemes = () => THEME_DATA ? Promise.resolve(THEME_DATA) : Promise.all([import('virtual:theme-index'), import('./themes-know.js')])
+  .then(([d, k]) => (THEME_DATA = {counts: d.COUNTS, info: k.THEME_INFO})).catch(() => null);
+const THEME_PARTS = {mateIn1: () => import('virtual:theme-mateIn1'), mateIn2: () => import('virtual:theme-mateIn2'), backRankMate: () => import('virtual:theme-backRankMate'), smotheredMate: () => import('virtual:theme-smotheredMate'),
+  hangingPiece: () => import('virtual:theme-hangingPiece'), fork: () => import('virtual:theme-fork'), pin: () => import('virtual:theme-pin'), skewer: () => import('virtual:theme-skewer'),
+  discoveredAttack: () => import('virtual:theme-discoveredAttack'), doubleCheck: () => import('virtual:theme-doubleCheck'), deflection: () => import('virtual:theme-deflection'), attraction: () => import('virtual:theme-attraction'),
+  sacrifice: () => import('virtual:theme-sacrifice'), trappedPiece: () => import('virtual:theme-trappedPiece'), capturingDefender: () => import('virtual:theme-capturingDefender'), promotion: () => import('virtual:theme-promotion'), pawnEndgame: () => import('virtual:theme-pawnEndgame'), rookEndgame: () => import('virtual:theme-rookEndgame')};
+const themeGot = {};
+// the puzzles of one theme, easy to hard: [id, FEN before the opponent's move, moves, rating]
+const loadTheme = k => themeGot[k] ||= (THEME_PARTS[k] ? THEME_PARTS[k]().then(m => m.LIST, e => { delete themeGot[k]; throw e; }) : Promise.resolve([]));
 const themeDone = {
   get() { try { return JSON.parse(localStorage.getItem('simba-themes') || '{}'); } catch { return {}; } },
   add(theme, id) { const s = this.get(); s[theme] = [...new Set([...(s[theme] || []), id])]; try { localStorage.setItem('simba-themes', JSON.stringify(s)); } catch {} return s[theme].length; }
+};
+// what the player gets right in each theme, first tries only (v178): {theme: {a: tries, c: clean}}; and theme puzzles
+// missed, which come back after 1, 3, 7 and 21 days like the homework ones: {id: {th, p, box, due}}
+const themeStat = {
+  get() { try { const a = JSON.parse(localStorage.getItem('simba-theme-stat') || '{}'); return a && typeof a === 'object' && !Array.isArray(a) ? a : {}; } catch { return {}; } },
+  add(theme, clean) { const a = this.get(), x = a[theme] ||= {a: 0, c: 0}; x.a++; if (clean) x.c++; try { localStorage.setItem('simba-theme-stat', JSON.stringify(a)); } catch {} },
+  acc(x) { return x && x.a >= 5 ? Math.round(100 * x.c / x.a) : null; }
+};
+const themeRepeat = {
+  all() { try { const a = JSON.parse(localStorage.getItem('simba-theme-repeat') || '{}'); return a && typeof a === 'object' && !Array.isArray(a) ? a : {}; } catch { return {}; } },
+  save(a) { try { localStorage.setItem('simba-theme-repeat', JSON.stringify(a)); } catch {} },
+  // returns what happens next: 'later' (back tomorrow), a number of days, 'learned', or null when it was not a repeat
+  record(th, p, clean) {
+    const a = this.all(), it = a[p[0]], day = today();
+    if (!clean) { a[p[0]] = {th, p: p.slice(0, 4), box: 0, due: addDays(day, 1)}; this.save(a); return 'later'; }
+    if (!it || it.due > day) return null;
+    it.box++;
+    let next;
+    if (it.box >= REPEAT_DAYS.length) { delete a[p[0]]; next = 'learned'; } else { it.due = addDays(day, REPEAT_DAYS[it.box]); next = REPEAT_DAYS[it.box]; }
+    this.save(a); return next;
+  },
+  due(th) { const day = today(); return Object.values(this.all()).filter(it => it && it.due <= day && Array.isArray(it.p) && (!th || it.th === th)).sort((x, y) => x.due < y.due ? -1 : 1); }
 };
 // (daily: src/feat/daily.js, loaded on demand)
 // (puzzle: src/feat/puzzle.js, loaded on demand)
@@ -1112,16 +1192,19 @@ function buildStories() {
     let media;
     if (s.photo) {
       media = h('figure', {class: 'story-media'},
-        h('img', {src: s.photo.src, width: s.photo.w, height: s.photo.h, loading: 'lazy', decoding: 'async', alt: pick(s.photo.caption, lang)}),
+        h('img', {src: siteUrl(s.photo.src), width: s.photo.w, height: s.photo.h, loading: 'lazy', decoding: 'async', alt: pick(s.photo.caption, lang),
+          // without the internet (the app in a car or a plane) the club's photo cannot come: Simba the coach stands in,
+          // with a line saying the photo will appear online, instead of an empty frame
+          onerror: e => { const img = e.target, fig = img.closest('figure'); if (!fig || fig.classList.contains('offline')) return; fig.classList.add('offline'); img.dataset.photo = img.getAttribute('src'); img.removeAttribute('width'); img.removeAttribute('height'); img.src = coachUrl; img.alt = ''; fig.append(h('p', {class: 'fine', text: t('photoOffline')})); }}),
         h('figcaption', {text: pick(s.photo.caption, lang)}));
     } else {
       media = h('figure', {class: 'story-media diagram'}, miniBoard(s.diagram, {flipped: s.flipped, label: pick(s.diagramAlt, lang)}), h('figcaption', {text: pick(s.diagramAlt, lang)}));
     }
     const a = s.action;
     const action = a.kind === 'link'
-      ? h('a', {class: 'button primary', href: a.href(lang)}, t(a.label), ic('external'))
-      : h('button', {type: 'button', class: 'primary', onclick: () => a.kind === 'play' ? setMode('play') : setMode('puzzle', {puzzle: a.puzzle})}, t(a.label));
-    const srcUrl = typeof s.source.url === 'function' ? s.source.url(lang) : s.source.url;
+      ? h('a', {class: 'button primary', href: siteUrl(a.href(lang))}, t(a.label), ic('external'))
+      : h('button', {type: 'button', class: 'primary', onclick: () => a.kind === 'play' ? setMode('play') : a.kind === 'hw' ? setMode('hw') : setMode('puzzle', {puzzle: a.puzzle})}, t(a.label));
+    const srcUrl = siteUrl(typeof s.source.url === 'function' ? s.source.url(lang) : s.source.url);
     track.append(h('li', {class: 'story', id: 'story-' + s.id, onpointermove: tiltCard, onpointerleave: untiltCard, 'aria-roledescription': 'slide', 'aria-label': t('cardOf', {n: i + 1, total: STORIES.length})},
       media,
       h('div', {class: 'story-body'},
@@ -1192,6 +1275,8 @@ function hanukkah() {
   const n = hanukkahNight();
   if (!n) return;
   document.documentElement.dataset.holiday = 'hanukkah';
+  document.documentElement.dataset.hanukkahNight = n;   // the city game lights as many candles
+  if (app.dataset.mode === 'city') controller?.paint?.();
   const label = t('hanukkahGreeting', {n});
   const make = cls => { const el = h('div', {class: 'menorah ' + cls, role: 'img', 'aria-label': label, title: label}); el.innerHTML = menorahSVG(n, cls); return el; };
   $('.board-col')?.append(make('on-board'));
@@ -1225,8 +1310,27 @@ function startDemo() {
 }
 
 // ---------- start ----------
-for (const b of document.querySelectorAll('[data-mode-tab]')) b.addEventListener('click', () => setMode(b.dataset.modeTab));
-for (const b of document.querySelectorAll('[data-start]')) b.addEventListener('click', () => setMode(b.dataset.start));
+// The mini games live in one window (v182): the home screen has a single button for them, and so has the tab bar.
+function openMiniGames() {
+  const dlg = h('dialog', {class: 'sync-dialog mini-dialog', dir: lang === 'he' ? 'rtl' : 'ltr', 'aria-label': t('miniGames')});
+  const close = () => { dlg.close(); dlg.remove(); };
+  let best = {}; try { best = JSON.parse(localStorage.getItem('simba-arcade') || '{}') || {}; } catch {}
+  let city = {}; try { city = JSON.parse(localStorage.getItem('simba-city') || '{}') || {}; } catch {}
+  const card = (g, piece, name, sub, note, go) => { const b = h('button', {type: 'button', class: 'arc-card g-' + g, 'data-mini': g, onclick: () => { close(); go(); }},
+    h('span', {class: 'start-icon', 'aria-hidden': 'true'}), h('span', {}, h('strong', {text: name}), h('small', {text: sub}), note ? h('small', {class: 'arc-best', text: note}) : '')); b.firstChild.innerHTML = pieceSVG(piece, 'mini'); return b; };
+  const rec = g => +best[g]?.best > 0 ? t('arcBest', {n: +best[g].best}) : '';
+  const stars = Object.values(city.stars && typeof city.stars === 'object' ? city.stars : {}).reduce((a, n) => a + (+n || 0), 0);
+  dlg.append(h('h2', {text: t('miniGames')}), h('p', {class: 'fine', text: t('arcLead')}), h('div', {class: 'arc-hub'},
+    card('city', 'wr', t('cityTitle'), t('cityStart'), stars ? '★ ' + stars : '', () => setMode('city')),
+    ...[['eye', 'wq', 'arcEye'], ['mate', 'bk', 'arcMate'], ['coord', 'wn', 'arcCoord'], ['color', 'bb', 'arcColor']].map(([g, pc, k]) => card(g, pc, t(k), t(k + 'Sub'), rec(g), () => setMode('arcade', {puzzle: g})))),
+    h('div', {class: 'hw-share'}, h('button', {type: 'button', class: 'ctl', onclick: close}, t('reportClose'))));
+  dlg.addEventListener('click', e => { if (e.target === dlg) close(); });
+  dlg.addEventListener('cancel', () => dlg.remove());
+  document.body.append(dlg); try { dlg.showModal(); } catch { dlg.setAttribute('open', ''); }
+}
+for (const b of document.querySelectorAll('[data-minis]')) b.addEventListener('click', openMiniGames);
+for (const b of document.querySelectorAll('[data-mode-tab]')) b.addEventListener('click', () => b.dataset.modeTab === 'arcade' ? openMiniGames() : setMode(b.dataset.modeTab));
+for (const b of document.querySelectorAll('[data-start]')) b.addEventListener('click', () => { const [m, sub] = b.dataset.start.split('-'); setMode(m, sub ? {puzzle: sub} : {}); });
 $('#voice-toggle').addEventListener('click', () => voice.toggle());
 $('#talk-toggle').addEventListener('click', () => voice.toggle());
 voice.on = !voice.on; voice.toggle(); // paint both switches without changing the setting
@@ -1251,8 +1355,10 @@ board.onCapture = (rect, code) => {
 // board tools: 3D view and sound
 const viewBtn = $('#view-toggle'), soundBtn = $('#sound-toggle'), themeBtn = $('#theme-toggle'), styleBtn = $('#style-toggle');
 // ---------- piece sets and board skins ----------
-const look = (() => { try { return {pieces: 'club', board: 'club', scene: 'lights', ...JSON.parse(localStorage.getItem('simba-look') || '{}')}; } catch { return {pieces: 'club', board: 'club', scene: 'lights'}; } })();
-const applyLook = () => { document.documentElement.dataset.pieces = look.pieces; document.documentElement.dataset.board = look.board; document.documentElement.dataset.scene = look.scene; try { localStorage.setItem('simba-look', JSON.stringify(look)); } catch {} };
+// v181: the club's drawn set is the first choice again; the 3D set of v180 stays in the menu. A player whom v180 moved
+// to the 3D set (mark v: 2) goes back to the club set once; a set chosen after that is kept
+const look = (() => { try { const a = {pieces: 'club', board: 'club', scene: 'lights', ...JSON.parse(localStorage.getItem('simba-look') || '{}')}; if (a.v !== 3 && a.pieces === 'real') a.pieces = 'club'; a.v = 3; return a; } catch { return {pieces: 'club', board: 'club', scene: 'lights', v: 3}; } })();
+const applyLook = () => { setRealPieces(look.pieces === 'real'); document.documentElement.dataset.pieces = look.pieces; document.documentElement.dataset.board = look.board; document.documentElement.dataset.scene = look.scene; try { localStorage.setItem('simba-look', JSON.stringify(look)); } catch {} };
 applyLook();
 function closePop() { $('.tool-pop')?.remove(); styleBtn?.setAttribute('aria-expanded', 'false'); document.removeEventListener('pointerdown', popOutside, true); document.removeEventListener('keydown', popKey); }
 function popOutside(e) { if (!e.target.closest('.tool-pop, #style-toggle, #respect')) closePop(); }
@@ -1270,12 +1376,12 @@ function openPop(anchor, content, label) {
 function styleMenu() {
   const swatch = (kind, value, label) => {
     const b = h('button', {type: 'button', class: 'swatch ' + kind + ' ' + kind + '-' + value, 'aria-pressed': String(look[kind] === value), onclick: () => { look[kind] = value; applyLook(); for (const x of b.parentElement.children) x.setAttribute('aria-pressed', String(x === b)); }},
-      kind === 'pieces' ? (() => { const i = h('span', {class: 'swatch-art', 'data-set': value}); i.innerHTML = value === 'geo' ? geoMini('n', '#ffe9d2', '#a8492f') + geoMini('q', '#17807e', '#021a20') : pieceSVG('wn', 'mini') + pieceSVG('bq', 'mini'); return i; })() : kind === 'scene' ? h('span', {class: 'swatch-art', 'data-scene': value}) : h('span', {class: 'swatch-art', 'data-skin': value}, h('i'), h('i'), h('i'), h('i')),
+      kind === 'pieces' ? (() => { const i = h('span', {class: 'swatch-art', 'data-set': value}); const C = {club: ['#fbf1e6', '#4a2a6e', '#4a2c86', '#12061f'], classic: ['#f6ecd4', '#5a4021', '#4a3226', '#050302'], neon: ['#0f2c3a', '#3df0ff', '#3a0f2c', '#ff4fa3']}[value]; i.innerHTML = value === 'real' ? '' : value === 'geo' ? geoMini('n', '#ffe9d2', '#a8492f') + geoMini('q', '#17807e', '#021a20') : stdMini('n', C[0], C[1]) + stdMini('q', C[2], C[3]); return i; })() : kind === 'scene' ? h('span', {class: 'swatch-art', 'data-scene': value}) : h('span', {class: 'swatch-art', 'data-skin': value}, h('i'), h('i'), h('i'), h('i')),
       h('span', {text: label}));
     return b;
   };
   return h('div', {class: 'style-menu'},
-    h('h3', {text: t('stylePieces')}), h('div', {class: 'swatches'}, swatch('pieces', 'club', t('setClub')), swatch('pieces', 'classic', t('setClassic')), swatch('pieces', 'neon', t('setNeon')), swatch('pieces', 'geo', t('setGeo'))),
+    h('h3', {text: t('stylePieces')}), h('div', {class: 'swatches'}, swatch('pieces', 'club', t('setClub')), swatch('pieces', 'classic', t('setClassic')), swatch('pieces', 'neon', t('setNeon')), swatch('pieces', 'geo', t('setGeo')), swatch('pieces', 'real', t('setReal'))),
     h('h3', {text: t('styleBoard')}), h('div', {class: 'swatches'}, swatch('board', 'club', t('skinClub')), swatch('board', 'wood', t('skinWood')), swatch('board', 'marble', t('skinMarble')), swatch('board', 'sand', t('skinSand'))),
     h('h3', {text: t('styleScene')}), h('div', {class: 'swatches'}, swatch('scene', 'lights', t('sceneLights')), swatch('scene', 'day', t('sceneDay')), swatch('scene', 'hall', t('sceneHall'))),
     comfortMenu());
@@ -1292,17 +1398,19 @@ function comfortMenu() {
   }}, label); return b; };
   const note = h('p', {class: 'fine', text: t(pref === 'auto' ? (root.dataset.lite ? 'liteAutoOn' : 'liteAutoNote') : pref === 'on' ? 'liteOnNote' : 'liteOffNote')});
   const bigBtn = h('button', {type: 'button', class: 'ctl small', id: 'big-text', 'aria-pressed': String(big), onclick: () => { big = !big; try { localStorage.setItem('simba-big', big ? '1' : '0'); } catch {} if (big) root.dataset.big = '1'; else delete root.dataset.big; bigBtn.setAttribute('aria-pressed', String(big)); }}, t('bigText'));
-  return h('div', {class: 'comfort'}, h('h3', {text: t('liteTitle')}), h('div', {class: 'comfort-row'}, liteBtn('auto', t('liteAuto')), liteBtn('on', t('liteOn')), liteBtn('off', t('liteOff'))), note,
+  // on a phone the toolbar keeps fewer buttons: the day/night switch and Simba's remarks are here instead
+  const proxy = id => { const src = $('#' + id); if (!src) return ''; const b = h('button', {type: 'button', class: 'ctl small phone-only', 'data-proxy': id, onclick: () => { src.click(); sync(); }}); const sync = () => { b.replaceChildren(...[...src.childNodes].map(n => n.cloneNode(true)), h('span', {text: src.getAttribute('aria-label') || src.title || ''})); const ap = src.getAttribute('aria-pressed'); if (ap) b.setAttribute('aria-pressed', ap); }; sync(); return b; };
+  return h('div', {class: 'comfort'}, h('div', {class: 'comfort-row phone-only'}, proxy('theme-toggle'), proxy('talk-toggle')), reminderRow(), h('h3', {text: t('liteTitle')}), h('div', {class: 'comfort-row'}, liteBtn('auto', t('liteAuto')), liteBtn('on', t('liteOn')), liteBtn('off', t('liteOff'))), note,
     h('div', {class: 'comfort-row'}, bigBtn, h('button', {type: 'button', class: 'ctl small', id: 'report-problem', onclick: () => { closePop(); problemDialog(); }}, t('problemBtn'))),
     // the licences of everything the game is built from: the list kept on the site, and Stockfish's own notes
-    h('p', {class: 'fine licences'}, h('a', {id: 'licences-link', href: '/play-with-simba/licenses.txt', target: '_blank', rel: 'noopener', text: t('licences')}), ' · ', h('a', {href: '/play-with-simba/stockfish/SOURCE.txt', target: '_blank', rel: 'noopener', text: t('licencesEngine')})));
+    h('p', {class: 'fine licences'}, h('a', {id: 'licences-link', href: '/play-with-simba/licenses.txt', target: '_blank', rel: 'noopener', text: t('licences')}), ' · ', h('a', {href: '/play-with-simba/stockfish/SOURCE.txt', target: '_blank', rel: 'noopener', text: t('licencesEngine')}), ' · ', h('a', {href: '/play-with-simba/privacy.html', target: '_blank', rel: 'noopener', text: t('privacy')})));
 }
 function problemText() {
   const root = document.documentElement, nav = navigator;
   let keys = 0, bytes = 0; try { for (let i = 0; i < localStorage.length; i++) { const k = localStorage.key(i); if (k.startsWith('simba-')) { keys++; bytes += (localStorage.getItem(k) || '').length; } } } catch {}
   return [t('pageTitle') + ' ' + APP_VERSION + ' · ' + lang, location.pathname + (location.hash ? ' ' + location.hash.replace(/=.*/, '=…') : ''),
     'mode: ' + (app.dataset.mode || '-') + (app.dataset.level ? ' / ' + app.dataset.level : ''),
-    'screen: ' + innerWidth + '×' + innerHeight + ' @' + (devicePixelRatio || 1) + (matchMedia('(display-mode: standalone)').matches || nav.standalone ? ' · app' : '') + (nav.onLine === false ? ' · offline' : ''),
+    'screen: ' + innerWidth + '×' + innerHeight + ' @' + (devicePixelRatio || 1) + (IN_APP ? ' · store app ' + (root.dataset.app || '') : matchMedia('(display-mode: standalone)').matches || nav.standalone ? ' · app' : '') + (nav.onLine === false ? ' · offline' : ''),
     'view: ' + (view3d ? '3d' : 'flat') + ' · theme ' + theme + ' · lite ' + (root.dataset.lite || 'no') + (root.dataset.big ? ' · big' : ''),
     'worker: ' + ('serviceWorker' in nav ? (nav.serviceWorker.controller ? 'on' : 'no') : 'none') + ' · saved: ' + keys + ' / ' + Math.round(bytes / 1024) + ' KB',
     nav.userAgent, 'errors: ' + (lastErrors.length ? lastErrors.join(' | ') : 'none')].join('\n');
@@ -1323,6 +1431,7 @@ styleBtn?.addEventListener('click', () => { if ($('.tool-pop .style-menu')) retu
 // ---------- awards ----------
 const BADGES = [['firstWin', 'wk'], ['quick', 'wn'], ['noHints', 'wb'], ['master', 'wr'], ['stockfish', 'wq'], ['puzzles', 'bq'], ['openings', 'bn'], ['draw', 'bk'], ['week', 'wp']];
 const badgeKey = id => 'b' + id[0].toUpperCase() + id.slice(1);
+let badgeToastFree = 0;
 const badges = {
   get all() { try { return JSON.parse(localStorage.getItem('simba-badges') || '[]'); } catch { return []; } },
   has(id) { return this.all.includes(id); },
@@ -1330,10 +1439,10 @@ const badges = {
     if (this.has(id)) return;
     try { localStorage.setItem('simba-badges', JSON.stringify([...this.all, id])); } catch { return; }
     const code = BADGES.find(b => b[0] === id)[1];
+    // (several awards at once come one after another, not as a stack over the controls)
     const toast = h('div', {class: 'badge-toast', role: 'status'}, badgeArt(id, true), h('span', {}, h('small', {text: t('badgeNew')}), h('strong', {text: t(badgeKey(id))})));
-    document.body.append(toast);
-    const n = document.querySelectorAll('.badge-toast').length - 1; toast.style.setProperty('--n', n);
-    setTimeout(() => { toast.classList.add('out'); setTimeout(() => toast.remove(), 600); }, 4200 + n * 600);
+    const at = Math.max(Date.now(), badgeToastFree), wait = at - Date.now(); badgeToastFree = at + 2800;
+    setTimeout(() => { document.body.append(toast); toast.style.setProperty('--n', 0); setTimeout(() => { toast.classList.add('out'); setTimeout(() => toast.remove(), 600); }, 2600); }, wait);
     respect.paint();
   }
 };
@@ -1430,9 +1539,101 @@ if (app.dataset.mode === 'home') setTimeout(backupRemind, 1500);
     buttons.hidden = true; buttons.before(card);
   }
 }
+// ---------- the store app ----------
+// Links: the game's own pages open inside the app; anything else (the club's site, the press, Lichess, WhatsApp)
+// leaves the app, and only after a grown-up answers a sum (the stores ask this of games for children).
+const GAME_PAGE = /^\/((ru|he|fr)-)?play-with-simba(\.html)?$/;
+function grownUpGate(then) {
+  const a = 3 + Math.floor(Math.random() * 7), b = 4 + Math.floor(Math.random() * 6), right = a * b;
+  const choices = [right, right + a, right - b, right + 10].sort(() => Math.random() - .5);
+  const dlg = h('dialog', {class: 'sync-dialog grown-up-gate', dir: lang === 'he' ? 'rtl' : 'ltr'});
+  const close = () => { dlg.close(); dlg.remove(); };
+  dlg.append(h('h2', {text: t('gateTitle')}), h('p', {text: t('gateAsk', {a, b})}),
+    h('div', {class: 'gate-choices'}, ...choices.map(n => h('button', {type: 'button', class: 'ctl', onclick: () => { close(); if (n === right) then(); }}, String(n)))),
+    h('div', {class: 'hw-share'}, h('button', {type: 'button', class: 'text-link', onclick: close}, t('syncCancel'))));
+  document.body.append(dlg); try { dlg.showModal(); } catch { dlg.setAttribute('open', ''); }
+}
+const openOutside = url => { const B = window.Capacitor?.Plugins?.Browser; if (B?.open) B.open({url}).catch(() => window.open(url, '_blank')); else window.open(url, '_blank'); };
+if (IN_APP) {
+  document.addEventListener('click', e => {
+    const a = e.target.closest?.('a[href]'); if (!a || e.defaultPrevented) return;
+    const raw = a.getAttribute('href'); if (!raw || raw.startsWith('#') || raw.startsWith('javascript:')) return;
+    const u = new URL(raw, location.href);
+    if (u.origin === location.origin) {
+      if (GAME_PAGE.test(u.pathname)) { if (!u.pathname.endsWith('.html')) { e.preventDefault(); location.href = u.pathname + '.html' + u.hash; } return; }
+      e.preventDefault(); grownUpGate(() => openOutside(SITE + u.pathname + u.search + u.hash)); return;
+    }
+    e.preventDefault(); grownUpGate(() => openOutside(u.href));
+  }, true);
+}
+// a light tap of the phone with the sounds of the game (only in the app, and only while the sound is on)
+if (IN_APP) {
+  const feel = {move: 'LIGHT', capture: 'MEDIUM', check: 'HEAVY', win: 'success', wrong: 'error'}, play = sound.play.bind(sound);
+  sound.play = kind => { const r = play(kind); try { const H = window.Capacitor?.Plugins?.Haptics, f = feel[kind]; if (H && f && sound.on !== false) (f === f.toUpperCase() ? H.impact({style: f}) : H.notification({type: f.toUpperCase()})).catch(() => {}); } catch {} return r; };
+}
+// The phone side of the app: a second copy of the progress, the back button, sharing, the bar at the top, the splash.
+if (IN_APP) {
+  const P = window.Capacitor?.Plugins || {};
+  // Progress lives in the page's storage, which iOS may clear when the phone runs out of room. Every key of the game
+  // ("simba-…") is also kept in the app's own settings; the first page puts them back when the page's storage is empty.
+  let kept = '';
+  // (only after the first page has checked the copy at this launch: a launch that could not read it must not overwrite it)
+  const keep = () => {
+    if (!P.Preferences?.set) return;
+    try { if (sessionStorage.getItem('simba-kept') !== '1') return; } catch { return; }
+    const all = {}; try { for (let i = 0; i < localStorage.length; i++) { const k = localStorage.key(i); if (k && k.startsWith('simba-')) all[k] = localStorage.getItem(k); } } catch { return; }
+    const s = JSON.stringify(all); if (s === kept) return; kept = s;
+    P.Preferences.set({key: 'simba-all', value: s}).catch(() => { kept = ''; });
+  };
+  document.addEventListener('visibilitychange', () => { if (document.hidden) keep(); });
+  addEventListener('pagehide', keep); setInterval(keep, 20000); setTimeout(keep, 3000);
+  P.App?.addListener?.('pause', keep);
+  // Android's back button: close what is open, then step back through the game's screens, then leave the app
+  P.App?.addListener?.('backButton', () => {
+    const dlg = [...document.querySelectorAll('dialog[open]')].pop();
+    if (dlg) { dlg.dispatchEvent(new Event('cancel', {cancelable: true})); dlg.close(); if (dlg.classList.contains('grown-up-gate')) dlg.remove(); return; }
+    const open = document.querySelector('[aria-expanded="true"]'); if (open) { open.click(); return; }
+    if (app.dataset.mode && app.dataset.mode !== 'home') { setMode('home'); return; }
+    P.App.minimizeApp?.();
+  });
+  // sharing (a homework result, a puzzle, the game): the phone's own share sheet; Android's web view has none
+  if (P.Share?.share) navigator.share = d => P.Share.share({title: d?.title, text: d?.text, url: d?.url, dialogTitle: d?.title}).then(() => {});
+  // the bar with the clock and battery follows the day and night look
+  const bars = () => { const day = document.documentElement.dataset.theme === 'beach'; P.SystemBars?.setStyle?.({style: day ? 'LIGHT' : 'DARK'}).catch?.(() => {}); };
+  bars(); new MutationObserver(bars).observe(document.documentElement, {attributes: true, attributeFilter: ['data-theme']});
+  // a homework link from the coach, opened on a phone that has the app, comes here
+  P.App?.addListener?.('appUrlOpen', ({url}) => {
+    try { const u = new URL(url); const m = u.pathname.match(/^\/((ru|he|fr)-)?play-with-simba(\.html)?$/); if (!m) return;
+      const page = '/' + (m[1] || '') + 'play-with-simba.html'; if (location.pathname === page) { location.hash = u.hash; fromHash(); } else location.href = page + u.hash; } catch {}
+  });
+  // the launch picture stays until the game has drawn its first screen
+  requestAnimationFrame(() => requestAnimationFrame(() => P.SplashScreen?.hide?.({fadeOutDuration: 250}).catch?.(() => {})));
+}
+// the reminder of the day's puzzle: asked for in the look menu, at the hour the player picks; kept by the phone itself
+const reminder = {
+  get() { try { const d = JSON.parse(localStorage.getItem('simba-reminder') || 'null'); return d && Number.isInteger(d.h) ? d : null; } catch { return null; } },
+  async set(hour) {
+    const N = window.Capacitor?.Plugins?.LocalNotifications; if (!N) return false;
+    try { await N.cancel({notifications: [{id: 1}]}); } catch {}
+    if (hour == null) { try { localStorage.removeItem('simba-reminder'); } catch {} return true; }
+    const p = await N.requestPermissions().catch(() => ({display: 'denied'})); if (p.display !== 'granted') return false;
+    await N.schedule({notifications: [{id: 1, title: t('reminderTitle'), body: t('reminderBody'), schedule: {on: {hour, minute: 0}, allowWhileIdle: true}, extra: {open: '#daily'}}]});
+    try { localStorage.setItem('simba-reminder', JSON.stringify({h: hour})); } catch {} return true;
+  }
+};
+if (IN_APP) window.Capacitor?.Plugins?.LocalNotifications?.addListener?.('localNotificationActionPerformed', a => { const to = a?.notification?.extra?.open; if (to === '#daily') setMode('daily'); });
+function reminderRow() {
+  if (!IN_APP || !window.Capacitor?.Plugins?.LocalNotifications) return '';
+  const cur = reminder.get(), sel = h('select', {'aria-label': t('reminderTitle')}, h('option', {value: '', text: t('reminderOff')}), ...[8, 13, 16, 17, 18, 19].map(n => h('option', {value: String(n), text: String(n).padStart(2, '0') + ':00'})));
+  sel.value = cur ? String(cur.h) : '';
+  const note = h('p', {class: 'fine', role: 'status'});
+  sel.addEventListener('change', async () => { const ok = await reminder.set(sel.value === '' ? null : +sel.value); note.textContent = ok ? '' : t('reminderDenied'); if (!ok) sel.value = ''; });
+  return h('div', {class: 'comfort-row reminder-row'}, h('label', {}, t('reminderTitle') + ' ', sel), note);
+}
 // ---------- the installable app: a service worker keeps the game for instant starts and for playing offline ----------
 // (each page registers the worker for its own address only; automated browsers skip it unless a test asks for it)
-if ('serviceWorker' in navigator && (!navigator.webdriver || (() => { try { return sessionStorage.getItem('simba-sw') === '1'; } catch { return false; } })())) {
+// (the store app carries every file itself and needs no worker)
+if (!IN_APP && 'serviceWorker' in navigator && (!navigator.webdriver || (() => { try { return sessionStorage.getItem('simba-sw') === '1'; } catch { return false; } })())) {
   // a new version took over while the game is open: say so and offer to reload (never in the middle of a move by itself)
   const had = !!navigator.serviceWorker.controller;
   navigator.serviceWorker.addEventListener('controllerchange', () => {
@@ -1453,21 +1654,24 @@ if ('serviceWorker' in navigator && (!navigator.webdriver || (() => { try { retu
       h('div', {class: 'hw-share'}, offer ? h('button', {type: 'button', class: 'ctl strong', onclick: async () => { const o = offer; offer = null; close(); try { o.prompt(); const r = await o.userChoice; if (r?.outcome === 'accepted') { btn.hidden = true; banner(t('installDone'), '', 'passed'); } } catch {} }}, t('installDo')) : '',
         h('button', {type: 'button', class: 'ctl', onclick: close}, t('reportClose'))));
     document.body.append(dlg); try { dlg.showModal(); } catch { dlg.setAttribute('open', ''); }
-  }}, ic('plus'));
+  }}, ic('install'));
   $('.board-tools')?.prepend(btn);
-  addEventListener('beforeinstallprompt', e => { e.preventDefault(); offer = e; btn.hidden = false; });
+  addEventListener('beforeinstallprompt', e => { e.preventDefault(); if (IN_APP) return; offer = e; btn.hidden = false; });
   addEventListener('appinstalled', () => { btn.hidden = true; });
-  if (ios && !standalone) btn.hidden = false;
+  // (only Safari can put the game on the home screen: inside another app's viewer, such as a chat app's built-in
+  // browser, the button would only lead to instructions that cannot be followed there)
+  const inApp = ios && !/Safari\//.test(navigator.userAgent);
+  if (ios && !standalone && !inApp && !IN_APP) btn.hidden = false;
   addEventListener('offline', () => banner(t('offlineNote'), '', 'seen'));
 }
 // <X> what the parts loaded on demand share with the page (written by the split tool; mutable ones go through accessors)
-const X = {$, addDays, alertsFor, announce, app, APP_VERSION, atNoon, badges, banner, board, bot, Cancelled, canSign, CAP, catLeap, catPop, cellsFen, Chess, clampEval, clearResult, clock, COACH, coachDraft, coachKey, coachReportPanel, get controller() { return controller; }, set controller(v) { controller = v; }, copyText, COVERS, diploma, EMPTY_CELLS, encodeSet, explainBadText, explainText, fenCells, figurine, findDaily, flyCapture, forcesMate, fullFen, gameId, h, head, hideHud, HOMEWORK, homeworkById, homeworkSheet, HUMAN_MAX, HUMAN_MIN, humanElo, HW_KEEP, hwEntry, hwStore, hwTitle, ic, isMate, iso, jerSmallUrl, jerUrl, keysIn2, lang, LANG_I, learnEntry, learnLog, learnStore, legalFen, LESSONS, levelElo, lineMoves, linkSet, loadArchive, loadDailyAround, loadEco, loadQr, loadStockfish, loadThemes, logStore, longDate, makeWorker, MARK, MATES, matesIn1, mateStart, mateStore, MILESTONES, miniBoard, moveWords, openingInfo, openReview, openReviewT, ownPositions, ownStore, packLink, panel, pause, pick, pickDaily, pieceLabel, pieceSVG, PLAYERS, playNow, playWin, pname, POSE, prefix, printBoard, printOut, PUZZLES, puzzleState, rating, renderHud, repAll, repCheckLine, repClean, repeatEntry, repeatSet, repeatStore, repEntry, REPERTOIRE, repFind, repStore, respect, get reviewWorker() { return reviewWorker; }, set reviewWorker(v) { reviewWorker = v; }, sanOf, sanText, savePuzzles, seenOpenings, setMode, severity, sheetToSan, showNextSteps, showOpening, showResult, simbaLineMove, simbaNap, simbaPeek, site, solvedCount, sound, speak, STAGE_KEY, stockfishReviewer, get stopFilm() { return stopFilm; }, set stopFilm(v) { stopFilm = v; }, stopReview, streak, surname, syncPanel, t, taskOf, TASKS, get THEME_DATA() { return THEME_DATA; }, set THEME_DATA(v) { THEME_DATA = v; }, themeDone, THUMB, today, trustOf, tweakFor, uciMove, unpackLink, verifySheet, voice, waLink, winEntry, winKey, winStore};
+const X = {$, boardHost, confetti, addDays, alertsFor, announce, app, APP_VERSION, atNoon, badges, banner, board, bot, Cancelled, canSign, CAP, catLeap, catPop, cellsFen, Chess, cityEarn, clampEval, clearResult, clock, COACH, coachDraft, coachKey, coachReportPanel, get controller() { return controller; }, set controller(v) { controller = v; }, copyText, COVERS, diploma, EMPTY_CELLS, encodeSet, explainBadText, explainText, fenCells, figurine, findDaily, flyCapture, forcesMate, fullFen, gameId, h, head, hideHud, HOMEWORK, homeworkById, homeworkSheet, HUMAN_MAX, HUMAN_MIN, humanElo, hush, HW_KEEP, hwEntry, hwStore, hwTitle, ic, isMate, iso, jerSmallUrl, jerUrl, keysIn2, lang, LANG_I, learnEntry, learnLog, learnStore, legalFen, LESSONS, levelElo, lineMoves, linkSet, loadArchive, loadDailyAround, loadEco, loadQr, loadStockfish, loadTheme, loadThemes, logStore, longDate, makeWorker, MARK, MATES, matesIn1, mateStart, mateStore, MILESTONES, miniBoard, moveWords, openingInfo, openReview, openReviewT, ownPositions, ownStore, packLink, panel, pause, pick, pickDaily, pieceLabel, pieceSVG, PLAYERS, playNow, playWin, pname, POSE, prefix, printBoard, printOut, PUZZLES, puzzleState, rating, renderHud, repAll, repCheckLine, repClean, repeatEntry, repeatSet, repeatStore, repEntry, REPERTOIRE, repFind, repStore, respect, get reviewWorker() { return reviewWorker; }, set reviewWorker(v) { reviewWorker = v; }, sanOf, sanText, savePuzzles, seenOpenings, setMode, severity, sheetToSan, showNextSteps, showOpening, showResult, simbaLineMove, simbaNap, simbaPeek, site, solvedCount, sound, speak, STAGE_KEY, stockfishReviewer, get stopFilm() { return stopFilm; }, set stopFilm(v) { stopFilm = v; }, stopReview, streak, surname, syncPanel, t, taskOf, TASKS, get THEME_DATA() { return THEME_DATA; }, set THEME_DATA(v) { THEME_DATA = v; }, themeDone, themeRepeat, themeStat, THUMB, today, trainThemes, trustOf, tweakFor, uciMove, unpackLink, verifySheet, voice, waLink, winEntry, winKey, winStore};
 // </X>
 // when the first screen has settled, fetch the parts most people open next, so that the first press does not wait
 // (not on a metered connection that asked to save data)
 if (!navigator.connection?.saveData) setTimeout(() => { for (const p of ['play', 'daily', 'puzzle']) part(p).catch(() => {}); }, 2500);
 // (the game's internals are reachable from outside only in an automated browser, for the checks)
-if (navigator.webdriver) window.__simba = {version: APP_VERSION, bot, board, get controller() { return controller; }, PUZZLES, puzzleState, openReview, showResult, WINS};
+if (navigator.webdriver || window.__simbaSmoke === true) window.__simba = {version: APP_VERSION, bot, board, get controller() { return controller; }, PUZZLES, puzzleState, openReview, showResult, WINS};
 
 // the origin comic slides in when it scrolls into view
 { const o = $('#origin'); if (o) { if ('IntersectionObserver' in window) new IntersectionObserver((es, io) => { if (es.some(e => e.isIntersecting)) { o.classList.add('seen'); io.disconnect(); } }, {threshold: .2}).observe(o); else o.classList.add('seen'); } }

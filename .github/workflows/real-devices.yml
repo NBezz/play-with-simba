@@ -1,0 +1,51 @@
+# The game on real phones in BrowserStack's device cloud: an iPhone with Safari and a Samsung with Chrome open the
+# home screen and «Город на доске» in Russian and Hebrew, check that every picture loads and no error is shown,
+# and keep screenshots. Started by hand (Actions → Real devices → Run workflow), so it spends the device minutes
+# only when asked. Needs two repository secrets: BROWSERSTACK_USERNAME and BROWSERSTACK_ACCESS_KEY
+# (BrowserStack → Account → Access keys). The keys stay in GitHub and are never written to the log.
+name: Real devices
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  devices:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: 22
+          cache: npm
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5
+        with:
+          python-version: '3.12'
+      - name: Check the keys are set
+        env:
+          BS_USER: ${{ secrets.BROWSERSTACK_USERNAME }}
+          BS_KEY: ${{ secrets.BROWSERSTACK_ACCESS_KEY }}
+        run: |
+          if [ -z "$BS_USER" ] || [ -z "$BS_KEY" ]; then
+            echo "::error::Add the secrets BROWSERSTACK_USERNAME and BROWSERSTACK_ACCESS_KEY in Settings → Secrets and variables → Actions"; exit 1
+          fi
+      - run: npm ci
+      - run: pip install selenium==4.27.1 browserstack-local==1.2.12
+      - run: npm run build
+      - name: Serve the game
+        run: |
+          nohup ./scripts/serve-test.sh > /tmp/serve.log 2>&1 &
+          for i in $(seq 1 30); do curl -sf http://localhost:4173/ru-play-with-simba > /dev/null && break; sleep 1; done
+      - name: Real devices
+        env:
+          BROWSERSTACK_USERNAME: ${{ secrets.BROWSERSTACK_USERNAME }}
+          BROWSERSTACK_ACCESS_KEY: ${{ secrets.BROWSERSTACK_ACCESS_KEY }}
+        run: python test/real_devices.py
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        if: always()
+        with:
+          name: real-device-shots
+          path: shots/real
