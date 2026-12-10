@@ -60,7 +60,7 @@ const sq = s => ({ x: s.charCodeAt(0) - 97, y: +s[1] - 1 });
 
   // свободный квартал
   // «Город растёт»: после всех головоломок открыты все 7 достопримечательностей; открытка собирается
-  const lmOn = await page.locator('.grow .gl span.on').count(); console.log('достопримечательностей открыто:', lmOn); check(lmOn === 7, 'достопримечательности ' + lmOn);
+  const lmOn = await page.locator('.grow .gl span.on').count(); console.log('достопримечательностей открыто:', lmOn); check(lmOn === 8, 'достопримечательности ' + lmOn);
   await page.locator('[data-cam="p"]').click(); await page.waitForFunction(() => !document.getElementById('pcard').hidden, null, { timeout: 30000 });
   const pcLen = (await page.locator('#pcimg').getAttribute('src') || '').length; console.log('открытка, символов:', pcLen); check(pcLen > 20000, 'открытка ' + pcLen);
   await page.screenshot({ path: OUT + '/11-phone-postcard.png' }); await page.locator('#pcclose').click();

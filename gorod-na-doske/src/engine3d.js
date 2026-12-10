@@ -34,7 +34,7 @@ window.makeCity3D = function (opt) {
 
   const Y0 = 0.12, PI = Math.PI, R = 5.4, ROAD_ROT = 0, CORNER_ROT = Math.PI, CAR_ROT = 0;
   const cellPos = (x, y) => new T.Vector3(x - 3.5, 0, 3.5 - y);
-  let night = false;
+  let night = false, landGrass = null;
 
   /* ---------- материалы, геометрия, текстуры ---------- */
   const GC = new Map(), MC = new Map();
@@ -316,7 +316,7 @@ window.makeCity3D = function (opt) {
   const world = new T.Group(); scene.add(world);
   const sway = [];
   {
-    const grass = new T.MeshStandardMaterial({ color: '#9cc46a', roughness: 1 }), earth = new T.MeshStandardMaterial({ color: '#a7834f', roughness: 1, flatShading: true });
+    const grass = landGrass = new T.MeshStandardMaterial({ color: '#9cc46a', roughness: 1 }), earth = new T.MeshStandardMaterial({ color: '#a7834f', roughness: 1, flatShading: true });
     const land = new T.Mesh(new T.BoxGeometry(17, 1, 15.8), [earth, earth, grass, earth, earth, earth]); land.position.set(0, -0.5, 1.6); land.receiveShadow = true; world.add(land);
     const d = new T.Group(); world.add(d); const b = mk(d, false);
     b.box(9.5, 0.025, 9.5, '#e3d3ae', 0, 0, 0);
@@ -562,8 +562,12 @@ window.makeCity3D = function (opt) {
     if (!on && flagM) { world.remove(flagM); flagM = null; }
   }
 
+  /* ---------- времена года: лесной пак KayKit хранит 8 палитр в одной текстуре, сезон — сдвиг по ней ---------- */
+  let foMat = null, season = 1;
+  const SEASON = [{ u: 0.25, grass: '#aed477' }, { u: 0, grass: '#9cc46a' }, { u: 0.5, grass: '#c9b86a' }, { u: 0.375, grass: '#a9c9a4' }]; // весна, лето, осень, зима
+  function setSeason(i) { season = ((i % 4) + 4) % 4; const q = SEASON[season]; if (foMat && foMat.map) { foMat.map.wrapS = T.RepeatWrapping; foMat.map.offset.x = q.u; foMat.map.needsUpdate = true; } if (landGrass) landGrass.color.set(q.grass); markShadow(); }
   /* состояние «Город растёт» */
-  const LM = [], pets = [], trams = [], balloons = []; let ferris = null, goldKing = null, landReady = false, growLevel = -1, growShown = -1;
+  const LM = [], pets = [], trams = [], balloons = []; let coaster = null, ferris = null, goldKing = null, landReady = false, growLevel = -1, growShown = -1;
   const lmPops = [];
   const nameCv = cnv(256, 64, () => { }), nameTag = new T.Sprite(new T.SpriteMaterial({ map: tex(nameCv), transparent: true, depthWrite: false }));
   function drawName(txt, rtl) { const g = nameCv.getContext('2d'); g.clearRect(0, 0, 256, 64); g.font = '700 30px Rubik, system-ui, sans-serif'; const w = Math.min(240, g.measureText(txt).width + 36); g.fillStyle = 'rgba(255,253,246,.94)'; const x = 128 - w / 2; g.beginPath(); g.moveTo(x + 22, 8); g.arcTo(x + w, 8, x + w, 56, 22); g.arcTo(x + w, 56, x, 56, 22); g.arcTo(x, 56, x, 8, 22); g.arcTo(x, 8, x + w, 8, 22); g.fill(); g.fillStyle = '#e2572c'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.direction = rtl ? 'rtl' : 'ltr'; g.fillText(txt, 128, 34); nameTag.material.map.needsUpdate = true; }
@@ -586,7 +590,9 @@ window.makeCity3D = function (opt) {
     if (ferris && LM[3].visible) { ferris.wheel.rotation.z = t * 0.22; for (const c of ferris.cabs) { c.rotation.z = -ferris.wheel.rotation.z; c.userData.hl.visible = night; } }
     for (const c of trams) { if (!c.m.parent.visible) continue; c.d += c.dir * c.v * dt; const q = rsq(c.d, R + 0.17, 0.6); c.m.position.x = q.x; c.m.position.z = q.z; c.m.rotation.y = Math.atan2(q.hx, q.hz); }
     for (const b of balloons) { const a = t * 0.05 + b.ph; b.g.position.set(Math.cos(a) * b.rad, b.y + Math.sin(t * 0.5 + b.ph) * 0.25, Math.sin(a) * b.rad * 0.9 - 1); b.g.rotation.y = a; const f = nearFade(b.g.position, 6.5, 2); for (const m of b.ms) m.opacity = f; b.g.visible = f > 0.02; }
-    if (goldKing && LM[6].visible) { goldKing.k.rotation.y = t * 0.6; goldKing.h.material.opacity = 1; goldKing.h.visible = night; }
+    if (coaster && LM[5].visible) { const c = coaster, h = c.curve.getPointAt(c.u).y; c.v = Math.sqrt(Math.max(0.5, 5.2 - 3.0 * (h - 1.1))); c.u = (c.u + (c.v * dt) / c.len) % 1;
+      c.cars.forEach((m, i) => { const u = (c.u - i * (0.27 / c.len) + 1) % 1, pt = c.curve.getPointAt(u), tg = c.curve.getTangentAt(u); m.position.copy(pt); m.position.y += 0.01; m.lookAt(pt.x + tg.x, pt.y + 0.01 + tg.y, pt.z + tg.z); }); }
+    if (goldKing && LM[7].visible) { goldKing.k.rotation.y = t * 0.6; goldKing.h.material.opacity = 1; goldKing.h.visible = night; }
   }
   function place(G, MATS) {
     const stat = new T.Group();
@@ -669,17 +675,31 @@ window.makeCity3D = function (opt) {
       ferris = { wheel, cabs }; g.rotation.y = 0.0; }
     // 4: трамвай на кольце
     { const g = grp(4); const m = mesh('train-tram-classic', 0.2, g); if (m) { m.position.y = 0.08; trams.push({ m, d: 14, v: 0.42, dir: 1 }); } }
-    // 5: воздушные шары
-    { const g = grp(5); const stripes = (c1, c2) => tex(cnv(64, 32, (q) => { for (let i = 0; i < 8; i++) { q.fillStyle = i % 2 ? c1 : c2; q.fillRect(i * 8, 0, 8, 32); } }));
+    // 5: американские горки над левой аллеей (вагончики Kenney Coaster Kit, рельсы строятся по кривой)
+    { const g = grp(5); const P = [[-7.0, 1.2, -4.6], [-8.1, 1.8, -3.6], [-8.25, 2.6, -1.5], [-7.4, 1.5, -0.2], [-8.1, 1.25, 1.2], [-8.25, 2.3, 3.2], [-7.7, 1.7, 4.9], [-6.85, 1.2, 4.3], [-6.9, 1.55, 2.0], [-6.75, 1.1, -0.5], [-6.8, 1.5, -2.8]].map((q) => new T.Vector3(q[0], q[1], q[2]));
+      const curve = new T.CatmullRomCurve3(P, true, 'catmullrom', 0.5), N = 220, up = new T.Vector3(0, 1, 0), L = [], Rr = [];
+      const railM = mat('#e2572c'), supM = matNS('#e9eef2'), tieM = matNS('#8a6038');
+      const ties = new T.InstancedMesh(new T.BoxGeometry(0.2, 0.02, 0.035), tieM, N / 2), sups = new T.InstancedMesh(new T.CylinderGeometry(0.022, 0.022, 1, 5), supM, N / 11 | 0), d = new T.Object3D(); let ns = 0;
+      for (let i = 0; i < N; i++) { const u = i / N, pt = curve.getPointAt(u), tg = curve.getTangentAt(u), side = new T.Vector3().crossVectors(tg, up).normalize();
+        L.push(pt.clone().addScaledVector(side, 0.075)); Rr.push(pt.clone().addScaledVector(side, -0.075));
+        if (i % 2 === 0) { d.position.copy(pt); d.position.y -= 0.02; d.lookAt(pt.clone().add(tg)); d.rotateY(PI / 2); d.scale.set(1, 1, 1); d.updateMatrix(); ties.setMatrixAt(i / 2, d.matrix); }
+        if (i % 11 === 0 && ns < sups.count) { d.rotation.set(0, 0, 0); d.position.set(pt.x, pt.y / 2 - 0.02, pt.z); d.scale.set(1, pt.y - 0.02, 1); d.updateMatrix(); sups.setMatrixAt(ns++, d.matrix); } }
+      for (const pts of [L, Rr]) { const tube = new T.Mesh(new T.TubeGeometry(new T.CatmullRomCurve3(pts, true), N, 0.02, 5, true), railM); tube.castShadow = true; g.add(tube); }
+      ties.castShadow = false; sups.castShadow = true; g.add(ties, sups);
+      const cars = ['coaster-train-front', 'coaster-train', 'coaster-train'].map((n) => { const m = mesh(n, 0.2, g); return m; }).filter(Boolean);
+      coaster = { curve, cars, u: 0, v: 1.2, len: curve.getLength() }; }
+    // 6: воздушные шары
+    { const g = grp(6); const stripes = (c1, c2) => tex(cnv(64, 32, (q) => { for (let i = 0; i < 8; i++) { q.fillStyle = i % 2 ? c1 : c2; q.fillRect(i * 8, 0, 8, 32); } }));
       [['#f25c54', '#fff6ea', 9.6, 3.4, 0.0], ['#3fa7d6', '#f2c230', 11.4, 4.2, 2.2], ['#59cd90', '#fff6ea', 10.4, 3.8, 4.3]].forEach(([c1, c2, rad, y, ph]) => { const bl = new T.Group();
         const env = new T.Mesh(new T.SphereGeometry(0.46, 16, 12), new T.MeshStandardMaterial({ map: stripes(c1, c2), roughness: 0.7, transparent: true })); env.scale.y = 1.18; env.position.y = 0.62; bl.add(env);
         const neck = new T.Mesh(new T.ConeGeometry(0.2, 0.3, 10, 1, true), new T.MeshStandardMaterial({ color: c1, roughness: 0.7, side: T.DoubleSide, transparent: true })); neck.rotation.x = PI; neck.position.y = 0.06; bl.add(neck);
         const bas = new T.Mesh(new T.BoxGeometry(0.16, 0.12, 0.16), new T.MeshStandardMaterial({ color: 0x8a6038, transparent: true })); bas.position.y = -0.2; bl.add(bas);
         const fl = new T.Mesh(new T.SphereGeometry(0.035, 6, 5), glowMat('#ffb347')); fl.position.y = -0.06; bl.add(fl);
         g.add(bl); balloons.push({ g: bl, rad, y, ph, ms: [env.material, neck.material, bas.material] }); }); }
-    // 6: золотой король на набережной
-    { const g = grp(6, 1.45, 0, -6.3), b = mk(g, false); b.box(0.5, 0.1, 0.5, '#e9e2d0', 0, 0.02, 0); b.box(0.38, 0.14, 0.38, '#f6efe0', 0, 0.12, 0); bake(g);
+    // 7: золотой король на набережной
+    { const g = grp(7, 1.45, 0, -6.3), b = mk(g, false); b.box(0.5, 0.1, 0.5, '#e9e2d0', 0, 0.02, 0); b.box(0.38, 0.14, 0.38, '#f6efe0', 0, 0.12, 0); bake(g);
       const e = G.chess_white_king; if (e) { const gm = new T.MeshStandardMaterial({ color: 0xf2c230, metalness: 0.85, roughness: 0.28, emissive: 0x6b4a00, emissiveIntensity: 0.35 }); const k = new T.Mesh(e.geo, gm); k.scale.setScalar(0.4); k.position.y = 0.26; k.castShadow = false; g.add(k); const h = new T.Sprite(haloMat); h.scale.set(1.3, 1.3, 1); h.position.y = 0.75; g.add(h); goldKing = { k, h }; blob(g, 0.8, 0.03); } }
+    foMat = MATS.fo || null; setSeason(season);
     landReady = true; applyGrow(false);
     // лодки Kenney вместо самодельных
     if (G['boat-sail-a']) {
@@ -727,6 +747,7 @@ window.makeCity3D = function (opt) {
   const hintPlate = new T.MeshBasicMaterial({ color: '#e4572e', transparent: true, opacity: 0.35, depthWrite: false, toneMapped: false });
   function frame(x, y, m) { const p = cellPos(x, y), g = new T.Group(); for (const [dx, dz, w, d] of [[0, -0.48, 1, 0.05], [0, 0.48, 1, 0.05], [-0.48, 0, 0.05, 1], [0.48, 0, 0.05, 1]]) { const me = new T.Mesh(BOX, m); me.scale.set(w, 0.03, d); me.position.set(p.x + dx, Y0 + 0.017, p.z + dz); g.add(me); } return g; }
   function plate(x, y, m, s = 0.9) { const p = cellPos(x, y), me = new T.Mesh(BOX, m); me.scale.set(s, 0.012, s); me.position.set(p.x, Y0 + 0.009, p.z); return me; }
+  const wishDot = spriteMat('wishdot', 32, 32, (g) => { g.beginPath(); g.arc(16, 16, 12, 0, PI * 2); g.fillStyle = '#fffdf6'; g.fill(); g.lineWidth = 3; g.strokeStyle = '#c9b89a'; g.stroke(); });
   const plaque = (k, ring, glyph) => spriteMat('pl' + k, 128, 128, (g) => { g.beginPath(); g.arc(64, 64, 54, 0, PI * 2); g.fillStyle = '#fffdf6'; g.fill(); g.lineWidth = 10; g.strokeStyle = ring; g.stroke(); g.font = '68px "Apple Symbols","Segoe UI Symbol","Noto Sans Symbols 2","DejaVu Sans",serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillStyle = '#1f2a30'; g.fillText(glyph + '︎', 64, 70); });
   const pips = (n, ok) => spriteMat('pp' + n + ok, 160, 56, (g) => { for (let i = 0; i < 3; i++) { g.beginPath(); g.arc(30 + i * 50, 28, 17, 0, PI * 2); g.fillStyle = i < n ? (ok ? '#2c9f52' : '#f0a23a') : '#fffdf6'; g.fill(); g.lineWidth = 4; g.strokeStyle = 'rgba(0,0,0,.45)'; g.stroke(); } });
   const tip = (n) => spriteMat('tp' + n, 128, 64, (g) => { g.font = '700 48px Rubik, system-ui, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.lineWidth = 10; g.strokeStyle = '#ffffff'; g.strokeText('+' + n, 64, 34); g.fillStyle = '#1d7a3e'; g.fillText('+' + n, 64, 34); });
@@ -775,7 +796,9 @@ window.makeCity3D = function (opt) {
       w.wait -= dt; if (w.wait > 0) { if (w.cur !== 'cheer' || w.wait < 0.2) setAct(w, 'idle'); return; }
       const opts = []; for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [-1, -1], [1, -1], [-1, 1]]) { const x = w.x + dx, y = w.y + dy; if (x >= 0 && y >= 0 && x < 8 && y < 8 && !occupied.has(x + ',' + y)) opts.push([x, y]); }
       if (!opts.length) { w.wait = 1; return; }
-      const [nx, ny] = opts[(Math.random() * opts.length) | 0]; w.fx = w.x; w.fy = w.y; w.x = nx; w.y = ny; w.t = 0; w.wait = Math.random() < 0.35 ? 1 + Math.random() * 2.5 : 0;
+      let pick = opts[(Math.random() * opts.length) | 0];
+      if (attract) { const dist = (x, y) => Math.max(Math.abs(x - attract.x), Math.abs(y - attract.y)); if (dist(w.x, w.y) <= 1) { w.wait = 1.4; if (w.act && w.act.cheer) { setAct(w, 'cheer'); } return; } opts.sort((a, b) => dist(a[0], a[1]) - dist(b[0], b[1])); pick = opts[0]; }
+      const [nx, ny] = pick; w.fx = w.x; w.fy = w.y; w.x = nx; w.y = ny; w.t = 0; w.wait = !attract && Math.random() < 0.35 ? 1 + Math.random() * 2.5 : 0;
       setAct(w, 'move');
     }
     w.t = Math.min(1, w.t + dt * (w.wc ? 0.5 : 0.6) / (Math.abs(w.x - w.fx) + Math.abs(w.y - w.fy) > 1 ? 1.41 : 1));
@@ -786,19 +809,38 @@ window.makeCity3D = function (opt) {
 
   /* ---------- синхронизация с игрой ---------- */
   const puffGeo = new T.IcosahedronGeometry(0.06, 0), puffMat = new T.MeshStandardMaterial({ color: '#fffaf0', roughness: 1, transparent: true, opacity: 0.85, depthWrite: false });
+  const sites = [], scafM = matNS('#f2c230'), craneM = matNS('#e2572c');
+  function scaffold(g) {
+    const h = Math.max(0.5, (g.userData.top || 0.6) - Y0 + 0.12), s = new T.Group(), b = mk(s, false); s.position.copy(g.position);
+    for (const [x, z] of [[-0.42, -0.42], [0.42, -0.42], [-0.42, 0.42], [0.42, 0.42]]) b.box(0.035, h, 0.035, scafM, x, Y0, z);
+    for (let y = 0.28; y < h; y += 0.3) { for (const z of [-0.42, 0.42]) b.box(0.87, 0.025, 0.025, scafM, 0, Y0 + y, z); for (const x of [-0.42, 0.42]) b.box(0.025, 0.025, 0.87, scafM, x, Y0 + y, 0); }
+    b.box(0.05, h + 0.5, 0.05, craneM, 0.5, Y0, -0.5);
+    const jib = new T.Group(); jib.position.set(0.5, Y0 + h + 0.45, -0.5); const jb = mk(jib, false); jb.box(0.9, 0.04, 0.04, craneM, -0.3, 0, 0); jb.box(0.012, 0.3, 0.012, '#2f3d4a', -0.62, -0.3, 0); jb.box(0.07, 0.05, 0.07, '#2f3d4a', -0.62, -0.33, 0); s.add(jib);
+    s.traverse((o) => { o.castShadow = false; }); fxG.add(s); sites.push({ s, jib, t: 0, dur: 1.15 });
+  }
+  function stepSites(dt) { for (let i = sites.length - 1; i >= 0; i--) { const q = sites[i]; q.t += dt; q.jib.rotation.y = -0.6 + q.t * 2.6; const k = q.t / q.dur; if (k > 0.82) q.s.scale.setScalar(Math.max(0.001, 1 - (k - 0.82) / 0.18)); if (k >= 1) { fxG.remove(q.s); dispose(q.s); sites.splice(i, 1); } } }
   function pop(g, from, fresh) {
-    g.scale.setScalar(Math.max(0.001, from)); pops.push({ g, t: 0, from });
+    const build = fresh && !quiet && g.userData.kind !== 'T';
+    g.scale.setScalar(Math.max(0.001, from)); pops.push({ g, t: 0, from, build }); if (build) { g.scale.set(1, 0.001, 1); scaffold(g); }
     if (fresh) for (let i = 0; i < 10; i++) { const m = new T.Mesh(puffGeo, puffMat), a = (i / 10) * PI * 2; m.position.set(g.position.x, Y0 + 0.05, g.position.z); fxG.add(m); puffs.push({ m, a, t: 0, x: g.position.x, z: g.position.z }); }
   }
+  const heartMat = spriteMat('heart', 64, 64, (g) => { g.fillStyle = '#ef476f'; g.beginPath(); g.moveTo(32, 54); g.bezierCurveTo(4, 34, 10, 8, 32, 22); g.bezierCurveTo(54, 8, 60, 34, 32, 54); g.fill(); });
+  const hearts = [], prevHappy = new Map(); let attract = null, firstSync = true, quiet = true, lastScene = null;
+  function stepHearts(dt, t) {
+    for (let i = hearts.length - 1; i >= 0; i--) { const h = hearts[i]; h.t += dt; const k = h.t / 1.3; h.s.position.y = h.y0 + k * 0.7; const q = 0.2 + 0.16 * Math.min(1, h.t * 6); h.s.scale.set(q, q, 1); h.s.material.opacity = 1; h.s.visible = k < 1 && h.t > 0; if (k >= 1) { fxG.remove(h.s); h.s.material.dispose(); hearts.splice(i, 1); } }
+    for (const s of sprG.children) if (s.userData.wish) { s.position.y = s.userData.y0 + 0.035 * Math.sin(t * 2.4 + s.userData.ph); }
+    if (attract) { attract.ttl -= dt; if (attract.ttl <= 0) attract = null; }
+  }
   function sync(d) {
-    markShadow(); poke(); unbatch(); batchWant = performance.now() + 700;
+    markShadow(); poke(); unbatch(); batchWant = performance.now() + 1300; quiet = firstSync || d.scene !== lastScene; if (d.scene !== lastScene) { prevHappy.clear(); attract = null; } lastScene = d.scene;
     const seen = new Set();
     for (const o of d.list) {
       const k = o.x + ',' + o.y, lv = o.k === 'H' ? (d.ev.get(k) || { level: 1 }).level : 1;
       const sig = [o.k, o.style, lv, o.wc ? 1 : 0, o.ramp ? 1 : 0].join('|'); seen.add(k);
       const cur = blds.get(k); if (cur && cur.sig === sig) continue;
       if (cur) { bldG.remove(cur.g); dispose(cur.g); }
-      const g = build(o, lv, false), p = cellPos(o.x, o.y); g.position.copy(p); g.userData.cell = { x: o.x, y: o.y };
+      const g = build(o, lv, false), p = cellPos(o.x, o.y); g.position.copy(p); g.userData.cell = { x: o.x, y: o.y }; g.userData.kind = o.k;
+      if (!cur && !quiet && o.k !== 'H' && o.k !== 'T') attract = { x: o.x, y: o.y, ttl: 7 };
       bldG.add(g); blds.set(k, { g, sig, top: g.userData.top }); pop(g, cur && cur.sig.split('|')[0] === o.k ? 0.75 : 0, !cur);
     }
     for (const [k, v] of blds) if (!seen.has(k)) { bldG.remove(v.g); dispose(v.g); blds.delete(k); }
@@ -821,7 +863,11 @@ window.makeCity3D = function (opt) {
       const k = h.x + ',' + h.y, p = cellPos(h.x, h.y), top = d.ghost && d.ghost.x === h.x && d.ghost.y === h.y ? ghostTop : (blds.get(k) || { top: 0.5 }).top;
       sprG.add(spr(pips(Math.min(h.happy, 3), h.happy >= d.need), 0.5, 0.175, p.x, top + 0.17, p.z));
       if (h.delta > 0) sprG.add(spr(tip(h.delta), 0.56, 0.28, p.x, top + 0.45, p.z));
+      else if (h.wish && !d.ghost) { const w = spr(plaque(h.wish, NEEDC[opt.KINDS[h.wish].need], opt.GL[h.wish]), 0.26, 0.26, p.x + 0.3, top + 0.42, p.z); w.userData = { wish: true, y0: top + 0.42, ph: h.x * 1.7 + h.y }; sprG.add(w); const q = spr(wishDot, 0.07, 0.07, p.x + 0.17, top + 0.27, p.z); q.userData = { wish: true, y0: top + 0.27, ph: h.x * 1.7 + h.y + 0.6 }; sprG.add(q); }
+      if (!d.ghost) { const was = prevHappy.get(k); if (!quiet && was !== undefined && h.happy > was) for (let j = 0; j < Math.min(3, h.happy - was + 1); j++) { const s = new T.Sprite(heartMat.clone()); s.position.set(p.x + (j - 1) * 0.16, top + 0.3, p.z); s.renderOrder = 21; s.visible = false; fxG.add(s); hearts.push({ s, t: -j * 0.16, y0: top + 0.3 }); } prevHappy.set(k, h.happy); }
     }
+    if (!d.ghost) for (const k of [...prevHappy.keys()]) if (!d.houses.some((h) => h.x + ',' + h.y === k)) prevHappy.delete(k);
+    firstSync = false;
     occupied = new Set(d.list.map((o) => o.x + ',' + o.y));
     ensureWalkers(d.walkers, d.wc || 0);
   }
@@ -905,7 +951,7 @@ window.makeCity3D = function (opt) {
   function loop(now) {
     requestAnimationFrame(loop); frames++;
     if (document.hidden || !stage.offsetParent) { last = now; skipped++; return; }
-    const busy = intro || lmPops.length || fly.length || fw.length || pops.length || puffs.length || Math.abs(cam.yawT - cam.yaw) > 0.002 || Math.abs(cam.zoomT - cam.zoom) > 0.002;
+    const busy = intro || sites.length || hearts.length || attract || lmPops.length || fly.length || fw.length || pops.length || puffs.length || Math.abs(cam.yawT - cam.yaw) > 0.002 || Math.abs(cam.zoomT - cam.zoom) > 0.002;
     const idle = !busy && now - lastPoke > 20000;
     if (idle) { odd = !odd; if (odd) { skipped++; return; } } else { odd = false; if (!fT0) fT0 = now; if (now - last < 200) adapt(now - last); }
     if (batchWant && !pops.length && now > batchWant) { batchWant = 0; batchBlds(); markShadow(); }
@@ -920,7 +966,8 @@ window.makeCity3D = function (opt) {
     for (const c of bldG.children) if (c.userData.sway) c.userData.sway.rotation.z = 0.04 * Math.sin(t * 1.3 + c.id);
     for (const c of cars) { c.d += c.dir * c.v * dt; const p = rsq(c.d, R + (c.dir > 0 ? 0.17 : -0.17), 0.6); c.m.position.x = p.x; c.m.position.z = p.z; c.m.rotation.y = Math.atan2(p.hx * c.dir, p.hz * c.dir) + CAR_ROT; }
     if (beam.visible) beam.rotation.y = 0.65 + 1.55 * Math.sin(t * 0.45);
-    for (let i = pops.length - 1; i >= 0; i--) { const p = pops[i]; p.t += dt / 0.42; const k = Math.min(1, p.t), c1 = 1.9, e = 1 + (c1 + 1) * Math.pow(k - 1, 3) + c1 * Math.pow(k - 1, 2); p.g.scale.setScalar(Math.max(0.001, p.from + (1 - p.from) * e)); if (k >= 1) { p.g.scale.setScalar(1); pops.splice(i, 1); } }
+    stepSites(dt); stepHearts(dt, t);
+    for (let i = pops.length - 1; i >= 0; i--) { const p = pops[i]; p.t += dt / (p.build ? 0.95 : 0.42); const k = Math.min(1, p.t), c1 = 1.9, e = 1 + (c1 + 1) * Math.pow(k - 1, 3) + c1 * Math.pow(k - 1, 2); if (p.build) p.g.scale.set(1, Math.max(0.001, k < 0.85 ? (k / 0.85) * 0.96 : 0.96 + 0.04 * e), 1); else p.g.scale.setScalar(Math.max(0.001, p.from + (1 - p.from) * e)); if (k >= 1) { p.g.scale.setScalar(1); pops.splice(i, 1); } }
     for (let i = puffs.length - 1; i >= 0; i--) { const p = puffs[i]; p.t += dt / 0.6; const r = 0.25 + p.t * 0.35; p.m.position.set(p.x + Math.cos(p.a) * r, Y0 + 0.05 + p.t * 0.15, p.z + Math.sin(p.a) * r); p.m.scale.setScalar(Math.max(0.001, 1.4 * (1 - p.t))); if (p.t >= 1) { fxG.remove(p.m); puffs.splice(i, 1); } }
     const pulse = 0.42 + 0.14 * Math.sin(t * 4); for (const n in plateM) plateM[n].opacity = pulse;
     frameM.hint.opacity = frameM.ghost.opacity = 0.55 + 0.4 * Math.sin(t * 5); hintPlate.opacity = 0.2 + 0.2 * Math.sin(t * 5);
@@ -937,7 +984,7 @@ window.makeCity3D = function (opt) {
   return {
     sync, setTheme, assets, people, cheer, onPieces, coins, flag, setSigns, fireworks, hanukkah: hanuN,
     snapshot() { endIntro(); const z = cam.zoom; cam.zoom = 0.62; placeCamera(); renderer.render(scene, camera); cam.zoom = z; shotPending = true; try { return canvas.toDataURL('image/jpeg', 0.92); } catch (e) { return null; } },
-    grow, intro: () => !!intro,
+    grow, setSeason, intro: () => !!intro,
     rotate(dir) { endIntro(); cam.yawT += (dir * PI) / 2; },
     reset() { const k = Math.round((cam.yawT - PI / 4) / (2 * PI)); cam.yawT = PI / 4 + k * 2 * PI; cam.zoomT = 1; },
     screenOf(x, y) { placeCamera(); camera.updateMatrixWorld(); const p = cellPos(x, y); p.y = Y0; p.project(camera); const r = canvas.getBoundingClientRect(); return { x: r.left + ((p.x + 1) / 2) * r.width, y: r.top + ((1 - p.y) / 2) * r.height }; },

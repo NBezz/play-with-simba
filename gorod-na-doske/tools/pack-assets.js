@@ -9,7 +9,7 @@ const PACKS = {
   bg: { tex: SRC + '/kaykit-boardgame/boardgame_bits_texture.png', dir: SRC + '/kaykit-boardgame', ext: '.gltf', names: ['white', 'black'].flatMap((c) => ['king', 'queen', 'rook', 'bishop', 'knight', 'pawn'].map((n) => 'chess_' + c + '_' + n)).concat(['coin_gold', 'coin_silver', 'flag_A_yellow', 'flag_A_red']) },
   fo: { tex: SRC + '/kaykit-forest/forest_texture.png', dir: SRC + '/kaykit-forest', ext: '_Color1.gltf', names: ['Tree_1_A', 'Tree_2_B', 'Tree_2_D', 'Tree_3_A', 'Tree_4_B', 'Tree_5_B', 'Tree_6_A', 'Tree_7_B', 'Bush_1_C', 'Bush_2_D', 'Bush_3_A', 'Bush_4_E', 'Rock_1_D', 'Rock_1_J', 'Rock_2_C', 'Rock_3_F', 'Rock_3_M', 'Rock_5_C', 'Grass_1_B', 'Grass_2_C', 'Hill_4x4x2', 'Hill_8x4x2', 'Hill_12x6x2'] },
   pt: { tex: SRC + '/kenney-pets/colormap.png', dir: SRC + '/kenney-pets', ext: '.glb', names: ['animal-cat', 'animal-dog', 'animal-bunny', 'animal-chick', 'animal-parrot'] },
-  co: { tex: SRC + '/kenney-coaster/colormap.png', dir: SRC + '/kenney-coaster', ext: '.glb', names: ['stall-food', 'stall-drinks', 'park-entrance', 'flowers'] },
+  co: { tex: SRC + '/kenney-coaster/colormap.png', dir: SRC + '/kenney-coaster', ext: '.glb', names: ['stall-food', 'stall-drinks', 'park-entrance', 'flowers', 'coaster-train-front', 'coaster-train'] },
   tr: { tex: SRC + '/kenney-train/colormap.png', dir: SRC + '/kenney-train', ext: '.glb', names: ['train-tram-classic', 'train-tram-modern'] },
   ch: { tex: SRC + '/kenney-characters/colormap.png', dir: SRC + '/kenney-characters', ext: '.glb', names: ['character-female-a', 'character-male-c', 'character-female-d', 'character-male-e', 'wheelchair'] }
 };
