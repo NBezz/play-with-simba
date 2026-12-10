@@ -14,8 +14,8 @@ async def main():
         for tag, vw, vh, lang in (('phone', 402, 874, 'ru'), ('desk', 1440, 900, 'he')):
             pg = await b.new_page(viewport={'width': vw, 'height': vh}); errs = []; pg.on('pageerror', lambda e: errs.append(str(e)))
             await pg.goto(f'{BASE}/{lang}-play-with-simba'); await pg.evaluate("localStorage.clear()"); await pg.reload(); await pg.wait_for_timeout(800)
-            check(f'{tag}: four mini games on the home screen', await pg.locator('.mini-games .mini-game').count() == 4)
-            await pg.click('.mini-game.g-coord'); await pg.wait_for_selector('.arc-go', timeout=10000)
+            check(f'{tag}: one button for the mini games on the home screen (v182)', await pg.locator('[data-minis]').count() == 1 and await pg.locator('.mini-games').count() == 0)
+            await pg.click('[data-minis]'); await pg.wait_for_selector('.mini-dialog [data-mini=coord]'); await pg.click('.mini-dialog [data-mini=coord]'); await pg.wait_for_selector('.arc-go', timeout=10000)
             check(f'{tag}: a card opens its game', await pg.evaluate("location.hash") == '#arcade-coord' and await pg.evaluate("document.querySelector('[data-mode-tab=arcade]').getAttribute('aria-current')") == 'page')
             short = await pg.evaluate("[...document.querySelectorAll('.mode-tabs [data-mode-tab]')].map(b => [getComputedStyle(b.querySelector('.short')).display, getComputedStyle(b.querySelector('.full')).display])")
             check(f'{tag}: five tabs with the short names', len(short) == 5 and all(s != 'none' and f == 'none' for s, f in short), short)
@@ -66,7 +66,7 @@ async def main():
             await pg.screenshot(path=f'shots/v179-{tag}-mate.png')
             # ---- hub and the city's new chapter
             await pg.goto('about:blank'); await pg.goto(f'{BASE}/{lang}-play-with-simba#arcade'); await pg.wait_for_selector('.arc-hub', timeout=10000)
-            check(f'{tag}: the hub lists four games with the record', await pg.locator('.arc-hub .arc-card').count() == 4 and '30' in await pg.inner_text('.arc-card.g-coord'))
+            check(f'{tag}: the hub lists five games with the record', await pg.locator('.arc-hub .arc-card').count() == 5 and '30' in await pg.inner_text('.arc-card.g-coord'))
             await pg.click('.arc-card.g-city'); await pg.wait_for_selector('.city-menu', timeout=15000)
             check(f'{tag}: the city has a seventh chapter of four levels', await pg.locator('.city-ch').count() == 7 and await pg.locator('.city-lv').count() == 28)
             check(f'{tag}: no errors on the page', not errs, errs[:3])

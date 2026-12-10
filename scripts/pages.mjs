@@ -68,16 +68,8 @@ ${LANGS.map(l => `<link rel="alternate" hreflang="${l}" href="${url(l)}">`).join
         <button type="button" class="start puzzle" data-start="puzzle"><span class="start-icon" aria-hidden="true"><svg viewBox="0 0 1000 1000"><use href="#pc-bq"/></svg></span><span><strong>${t('modePuzzle')}</strong><small>${t('modePuzzleSub')}</small></span></button>
         <button type="button" class="start games" data-start="games"><span class="start-icon" aria-hidden="true"><svg viewBox="0 0 1000 1000"><use href="#pc-wr"/></svg></span><span><strong>${t('modeGames')}</strong><small>${t('modeGamesSub')}</small></span></button>
         <button type="button" class="start daily" data-start="daily"><span class="start-icon" aria-hidden="true"><svg viewBox="0 0 1000 1000"><use href="#pc-wp"/></svg></span><span><strong>${t('modeDaily')}</strong><small>${t('modeDailySub')}</small></span></button>
+        <button type="button" class="start minis" data-minis><span class="start-icon" aria-hidden="true"><svg viewBox="0 0 1000 1000"><use href="#pc-wb"/></svg></span><span><strong>${t('miniGames')}</strong><small>${t('miniSub')}</small></span></button>
       </div>
-      <section class="mini-games" aria-label="${t('miniGames')}">
-        <h2 class="mini-title">${t('miniGames')}</h2>
-        <div class="mini-grid">
-          <button type="button" class="mini-game g-city" data-start="city"><span class="start-icon city-icon" aria-hidden="true"><svg viewBox="-62 -118 124 124">${CITY_ART.cafe(false)}</svg></span><span><strong>${t('cityTitle')}</strong><small>${t('cityStart')}</small></span></button>
-          <button type="button" class="mini-game g-eye" data-start="arcade-eye"><span class="start-icon" aria-hidden="true"><svg viewBox="0 0 1000 1000"><use href="#pc-wq"/></svg></span><span><strong>${t('arcEye')}</strong><small>${t('arcEyeSub')}</small></span><span class="new-tag">${t('cityNew')}</span></button>
-          <button type="button" class="mini-game g-mate" data-start="arcade-mate"><span class="start-icon" aria-hidden="true"><svg viewBox="0 0 1000 1000"><use href="#pc-bk"/></svg></span><span><strong>${t('arcMate')}</strong><small>${t('arcMateSub')}</small></span><span class="new-tag">${t('cityNew')}</span></button>
-          <button type="button" class="mini-game g-coord" data-start="arcade-coord"><span class="start-icon" aria-hidden="true"><svg viewBox="0 0 1000 1000"><use href="#pc-wn"/></svg></span><span><strong>${t('arcCoord')}</strong><small>${t('arcCoordSub')}</small></span><span class="new-tag">${t('cityNew')}</span></button>
-        </div>
-      </section>
     </div>
     <div class="hero-side">
       <div class="hero-demo board-host view-3d" aria-hidden="true">

@@ -43,7 +43,7 @@ try:
                     stars = '{' + ','.join(f'"L{i}":3' for i in range(1, 25)) + '}'
                     drv.execute_script(f"localStorage.clear(); localStorage.setItem('simba-theme', '{theme}'); localStorage.setItem('simba-city', JSON.stringify({{stars: {stars}, last: '', town: []}}))")
                     drv.get(f'{BASE}/{lang}-play-with-simba'); time.sleep(3); drv.execute_script(ERRS)
-                    check(f'{tag}: the home screen shows the city button', drv.execute_script("return !!document.querySelector('[data-start=city]')"))
+                    check(f'{tag}: the home screen shows the mini games button', drv.execute_script("return !!document.querySelector('[data-minis]')"))
                     drv.save_screenshot(f'{OUT}/{d["name"]}-{lang}-{theme}-home.png')
                     drv.get(f'{BASE}/{lang}-play-with-simba#city-L12'); time.sleep(4)
                     n, bad = drv.execute_async_script(LOADED)

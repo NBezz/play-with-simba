@@ -67,7 +67,7 @@ import bdWeek from './art/badge-week.webp?url';
 import {T, pick, prefix, PUZZLES, PLAYERS, STORIES, VOICE, DONATE, LANGS, OPENINGS, ARCHIVE_NAMES, PIECE_NAMES} from './content.js';
 
 const lang = LANGS.includes(document.documentElement.lang) ? document.documentElement.lang : 'en';
-const APP_VERSION = '181';
+const APP_VERSION = '182';
 // the last few script errors are kept in memory for the "report a problem" text (nothing is sent anywhere)
 const lastErrors = [];
 addEventListener('error', e => { lastErrors.push(String(e.message || e.error || 'error').slice(0, 160) + (e.lineno ? ' @' + e.lineno : '')); if (lastErrors.length > 8) lastErrors.shift(); });
@@ -339,9 +339,9 @@ function fromHash() {
   if (m && PUZZLES[+m[1] - 1]) return setMode('puzzle', {push: false, puzzle: +m[1] - 1});
   if (location.hash === '#play') return setMode('play', {push: false});
   if (location.hash === '#daily') return setMode('daily', {push: false});
-  const ar = /^#arcade(?:-(eye|mate|coord))?$/.exec(location.hash);
+  const ar = /^#arcade(?:-(eye|mate|coord|color))?$/.exec(location.hash);
   if (ar) return setMode('arcade', {push: false, puzzle: ar[1] || null});
-  const cy = /^#city(?:-(L\d+|town))?$/.exec(location.hash);
+  const cy = /^#city(?:-(L\d+|town|day))?$/.exec(location.hash);
   if (cy) return setMode('city', {push: false, puzzle: cy[1] || null});
   const hw = /^#hw(?:-([0-9a-z-]+))?$/.exec(location.hash);
   if (hw) return setMode('hw', {push: false, puzzle: hw[1] || null});
@@ -1310,7 +1310,26 @@ function startDemo() {
 }
 
 // ---------- start ----------
-for (const b of document.querySelectorAll('[data-mode-tab]')) b.addEventListener('click', () => setMode(b.dataset.modeTab));
+// The mini games live in one window (v182): the home screen has a single button for them, and so has the tab bar.
+function openMiniGames() {
+  const dlg = h('dialog', {class: 'sync-dialog mini-dialog', dir: lang === 'he' ? 'rtl' : 'ltr', 'aria-label': t('miniGames')});
+  const close = () => { dlg.close(); dlg.remove(); };
+  let best = {}; try { best = JSON.parse(localStorage.getItem('simba-arcade') || '{}') || {}; } catch {}
+  let city = {}; try { city = JSON.parse(localStorage.getItem('simba-city') || '{}') || {}; } catch {}
+  const card = (g, piece, name, sub, note, go) => { const b = h('button', {type: 'button', class: 'arc-card g-' + g, 'data-mini': g, onclick: () => { close(); go(); }},
+    h('span', {class: 'start-icon', 'aria-hidden': 'true'}), h('span', {}, h('strong', {text: name}), h('small', {text: sub}), note ? h('small', {class: 'arc-best', text: note}) : '')); b.firstChild.innerHTML = pieceSVG(piece, 'mini'); return b; };
+  const rec = g => +best[g]?.best > 0 ? t('arcBest', {n: +best[g].best}) : '';
+  const stars = Object.values(city.stars && typeof city.stars === 'object' ? city.stars : {}).reduce((a, n) => a + (+n || 0), 0);
+  dlg.append(h('h2', {text: t('miniGames')}), h('p', {class: 'fine', text: t('arcLead')}), h('div', {class: 'arc-hub'},
+    card('city', 'wr', t('cityTitle'), t('cityStart'), stars ? '★ ' + stars : '', () => setMode('city')),
+    ...[['eye', 'wq', 'arcEye'], ['mate', 'bk', 'arcMate'], ['coord', 'wn', 'arcCoord'], ['color', 'bb', 'arcColor']].map(([g, pc, k]) => card(g, pc, t(k), t(k + 'Sub'), rec(g), () => setMode('arcade', {puzzle: g})))),
+    h('div', {class: 'hw-share'}, h('button', {type: 'button', class: 'ctl', onclick: close}, t('reportClose'))));
+  dlg.addEventListener('click', e => { if (e.target === dlg) close(); });
+  dlg.addEventListener('cancel', () => dlg.remove());
+  document.body.append(dlg); try { dlg.showModal(); } catch { dlg.setAttribute('open', ''); }
+}
+for (const b of document.querySelectorAll('[data-minis]')) b.addEventListener('click', openMiniGames);
+for (const b of document.querySelectorAll('[data-mode-tab]')) b.addEventListener('click', () => b.dataset.modeTab === 'arcade' ? openMiniGames() : setMode(b.dataset.modeTab));
 for (const b of document.querySelectorAll('[data-start]')) b.addEventListener('click', () => { const [m, sub] = b.dataset.start.split('-'); setMode(m, sub ? {puzzle: sub} : {}); });
 $('#voice-toggle').addEventListener('click', () => voice.toggle());
 $('#talk-toggle').addEventListener('click', () => voice.toggle());

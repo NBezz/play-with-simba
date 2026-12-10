@@ -21,8 +21,9 @@ async def main():
             pg.on('pageerror', lambda e: errs.append(str(e)))
             await pg.goto(BASE + '/ru-play-with-simba'); await pg.evaluate('localStorage.clear()'); await pg.reload(); await pg.wait_for_timeout(800)
             tag = 'phone' if vp['width'] < 500 else 'desk'
-            check(f'{tag}: the home screen has the city button', await pg.is_visible('[data-start=city]'))
-            await pg.click('[data-start=city]'); await pg.wait_for_selector('.city-svg', timeout=10000); await pg.wait_for_timeout(1200)   # (the page scrolls smoothly to the game)
+            await pg.click('[data-minis]'); await pg.wait_for_selector('.mini-dialog')
+            check(f'{tag}: the mini games window has the city', await pg.is_visible('.mini-dialog [data-mini=city]'))
+            await pg.click('.mini-dialog [data-mini=city]'); await pg.wait_for_selector('.city-svg', timeout=10000); await pg.wait_for_timeout(1200)   # (the page scrolls smoothly to the game)
             check(f'{tag}: the city opens on its first level', pg.url.endswith('#city-L1') and await pg.evaluate("document.querySelector('#simba-app').dataset.mode") == 'city')
             check(f'{tag}: the chess board is hidden in the city', not await pg.is_visible('#board-host'))
             locked = await pg.evaluate("[...document.querySelectorAll('.city-lv')].map(b => b.disabled)")

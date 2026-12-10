@@ -1998,3 +1998,22 @@ button.text-link{background:none;border:0;cursor:pointer;font:inherit;font-weigh
 /* v180: the "real" set — pictures of pieces turned in 3D */
 .ps-real{display:none}
 .swatch-art[data-set=real]{background:url(./art/pieces/wn.webp) 18% 60%/52% no-repeat,url(./art/pieces/bq.webp) 82% 60%/52% no-repeat}
+
+/* v182: the mini games in one window; «Цвет клетки»; the town of the day */
+.start.minis{background-image:repeating-linear-gradient(-55deg,rgba(255,255,255,.14) 0 2px,transparent 2px 9px),linear-gradient(100deg,#7ad7ff,#8a7bff 55%,#ff7ad1);color:#1a0c38}
+.start.minis .start-icon{background:rgba(255,255,255,.3)}
+@media (prefers-reduced-motion:no-preference){#simba-app[data-mode=home] .start:nth-child(7){animation-delay:.3s}}
+.mini-dialog{width:min(34rem,94vw);max-height:92dvh;overflow:auto}
+.mini-dialog h2{margin:0 0 .2rem}
+.mini-dialog .arc-hub{margin:.7rem 0}
+.mini-dialog .arc-card{min-height:72px}
+.arc-card.g-color,.mini-game.g-color{background:repeating-linear-gradient(-55deg,rgba(255,255,255,.1) 0 2px,transparent 2px 9px),linear-gradient(120deg,#ffe3b8,#b98cff 55%,#5d3596)}
+#simba-app[data-mode=arcade][data-level=color] .board .coord{visibility:hidden}
+#simba-app[data-mode=arcade][data-level=color] .square:not([data-arc-show]){background:#6b55a0!important}
+#simba-app[data-mode=arcade][data-level=color] .square:not([data-arc-show])::before{display:none}
+#simba-app[data-mode=arcade][data-level=color] .square[data-arc-show]{box-shadow:inset 0 0 0 4px #ffd36b}
+.ctl.arc-light{background:linear-gradient(150deg,#fff3e0,#f3d2a8);color:#3b1d63}
+.ctl.arc-dark{background:linear-gradient(150deg,#7a4fc0,#4a2a80);color:#fff}
+.city-day-btn{background:linear-gradient(120deg,#ffb23d33,#ff5d6c33)}
+.city-day-btn.done{opacity:.92}
+.city-day-run{color:#ffd36b;font-weight:700}

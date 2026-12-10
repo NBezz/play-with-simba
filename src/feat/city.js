@@ -7,18 +7,22 @@ import {SPRITES} from '../city-sprites.js';
 import {TILES} from '../city-tiles.js';
 useSprites(SPRITES, TILES);
 import {survey, serves, solve, sqName} from '../city-rules.js';
-import {LEVELS, CHAPTERS} from '../city-levels.js';
+import {LEVELS, CHAPTERS, DAILY} from '../city-levels.js';
 export default X => {
-const {$, app, badges, banner, cityEarn, h, head, ic, lang, learnStore, panel, setMode, solvedCount, sound, streak, t} = X;
+const {$, addDays, app, badges, banner, cityEarn, h, head, ic, lang, learnStore, panel, setMode, solvedCount, sound, streak, t, today} = X;
+// the town of the day (v182): one of sixty extra levels for each day in turn, the same for everybody
+const dayLevel = day => DAILY[((Math.round((Date.parse(day) - Date.parse('2026-12-01')) / 864e5) % DAILY.length) + DAILY.length) % DAILY.length];
 const SX = 40, SY = 132, W = SX + 8 * S + 18, H = SY + 8 * D + 40;
 const reduced = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
 let warmed = null;   // the time of day whose pictures were already asked for
 // progress: stars per level (3 without a hint, 2 with one, 1 with more), kept with the rest of the game's progress
 const cityStore = {
-  get() { try { const d = JSON.parse(localStorage.getItem('simba-city') || '{}'); return {stars: d.stars && typeof d.stars === 'object' ? d.stars : {}, last: typeof d.last === 'string' ? d.last : '', town: Array.isArray(d.town) ? d.town.filter(p => Array.isArray(p) && Number.isInteger(p[0]) && p[0] >= 0 && p[0] < 64 && typeof p[1] === 'string') : []}; } catch { return {stars: {}, last: '', town: []}; } },
+  get() { try { const d = JSON.parse(localStorage.getItem('simba-city') || '{}'); return {day: d.day && typeof d.day === 'object' && !Array.isArray(d.day) ? d.day : {}, stars: d.stars && typeof d.stars === 'object' ? d.stars : {}, last: typeof d.last === 'string' ? d.last : '', town: Array.isArray(d.town) ? d.town.filter(p => Array.isArray(p) && Number.isInteger(p[0]) && p[0] >= 0 && p[0] < 64 && typeof p[1] === 'string') : []}; } catch { return {stars: {}, last: '', town: []}; } },
   save(d) { try { localStorage.setItem('simba-city', JSON.stringify(d)); } catch {} },
   star(id, n) { const d = this.get(); d.stars[id] = Math.max(d.stars[id] || 0, n); d.last = id; this.save(d); },
-  town(list) { const d = this.get(); d.town = list; this.save(d); }
+  town(list) { const d = this.get(); d.town = list; this.save(d); },
+  // the town of the day: the date it was last built, its stars, days in a row, and how many were built in all
+  dayDone(date, stars) { const d = this.get(), x = d.day; if (x.date === date) { x.stars = Math.max(x.stars || 0, stars); } else { x.run = x.date === addDays(date, -1) ? (x.run || 0) + 1 : 1; x.n = (x.n || 0) + 1; x.date = date; x.stars = stars; } this.save(d); return x; }
 };
 // ---------- «Мой город»: the player's own town, built from what was earned ----------
 const SERVICES = ['cafe', 'tram', 'library', 'skate', 'stadium'];
@@ -45,6 +49,7 @@ const HOW = {lighthouse: ['cityHow_lighthouse', 'play'], wheel: ['cityHow_wheel'
 function stock() {
   const st = cityStore.get().stars, e = earned(), out = {house: 3};
   for (const k of SERVICES) out[k] = 0;
+  out.house += Math.min(60, +cityStore.get().day.n || 0);   // a house for each town of the day
   for (const l of LEVELS) if (st[l.id]) { out.house++; if (SERVICES.includes(l.ch)) out[l.ch]++; else out.house++; }
   for (const k of LANDMARKS) if (e[k]) out[k] = 1;
   if (e.palms) out.palm = e.palms;
@@ -71,18 +76,18 @@ class CityController {
     this.svg = this.stage.firstChild;
     $('#board-host').after(this.stage);
     this.bind();
-    if (id === 'town') this.startTown(); else this.start(isOpen(k) ? k : 0);
+    if (id === 'town') this.startTown(); else if (id === 'day') this.start('day'); else this.start(isOpen(k) ? k : 0);
   }
   destroy() { this.stage?.remove(); this.token = (this.token || 0) + 1; }
-  hash() { return this.town ? '#city-town' : '#city-' + this.level.id; }
+  hash() { return this.town ? '#city-town' : this.day ? '#city-day' : '#city-' + this.level.id; }
   start(k) {
-    this.town = false; this.k = k; this.level = LEVELS[k]; this.placed = []; this.wasHappy = null; this.hints = 0; this.done = false; this.mark = null; this.aim = null; this.confettiShown = false;
+    this.town = false; this.day = k === 'day'; this.k = this.day ? -1 : k; this.level = this.day ? dayLevel(today()) : LEVELS[k]; this.placed = []; this.wasHappy = null; this.hints = 0; this.done = false; this.mark = null; this.aim = null; this.confettiShown = false;
     this.kit = {...this.level.kit};
     this.sel = Object.keys(this.kit)[0];
     history.replaceState(null, '', this.hash());
     const ch = this.level.ch, inCh = LEVELS.filter(l => l.ch === ch), n = inCh.indexOf(this.level) + 1;
     head.replaceChildren(
-      h('p', {class: 'kicker', text: t('cityKicker', {ch: t('cityCh_' + ch), n, m: inCh.length})}),
+      h('p', {class: 'kicker', text: this.day ? t('cityDayKicker') : t('cityKicker', {ch: t('cityCh_' + ch), n, m: inCh.length})}),
       h('h2', {class: 'question', text: t(this.level.needs ? 'cityTaskNeeds' : 'cityTask')}),
       this.count = h('p', {class: 'meta city-count', role: 'status'}));
     this.say = h('p', {class: 'theme-what city-rule'});
@@ -185,11 +190,13 @@ class CityController {
   win() {
     this.done = true;
     const stars = Math.max(1, 3 - this.hints);
-    cityStore.star(this.level.id, stars);
+    const dayNow = this.day ? cityStore.dayDone(today(), stars) : null;
+    if (!this.day) cityStore.star(this.level.id, stars);
     sound.play('win');
     setTimeout(() => banner(t('cityDone'), '★'.repeat(stars) + '☆'.repeat(3 - stars), 'passed'), 450);
     this.paint();
     panel.replaceChildren(this.say, this.menu());
+    if (this.day) return this.say.replaceChildren(h('strong', {text: t('cityDone') + ' '}), t('cityDayWon', {n: dayNow.run}));
     this.say.replaceChildren(h('strong', {text: t('cityDone') + ' '}), t('cityWhy') + ' ' + t('cityWonGift', {what: t('cityB_' + (SERVICES.includes(this.level.ch) ? this.level.ch : 'house'))}));
   }
   // ---------- the picture ----------
@@ -306,10 +313,11 @@ class CityController {
       this.actions.replaceChildren(h('button', {type: 'button', class: 'ctl strong', onclick: () => this.start(k)}, t('cityLevels'), ic('next')));
       return;
     }
-    const next = LEVELS[this.k + 1];
+    const next = this.day ? null : LEVELS[this.k + 1];
     this.actions.replaceChildren(...[
       !this.done ? h('button', {type: 'button', class: 'ctl', onclick: () => this.hint()}, ic('hint'), t('hint')) : null,
-      h('button', {type: 'button', class: 'ctl', onclick: () => this.start(this.k)}, ic('retry'), t('cityAgain')),
+      h('button', {type: 'button', class: 'ctl', onclick: () => this.start(this.day ? 'day' : this.k)}, ic('retry'), t('cityAgain')),
+      this.done && this.day ? h('button', {type: 'button', class: 'ctl strong', onclick: () => this.startTown()}, t('cityTown'), ic('next')) : null,
       this.done && next ? h('button', {type: 'button', class: 'ctl strong', onclick: () => this.start(this.k + 1)}, t('cityNext'), ic('next')) : null].filter(Boolean));
   }
   // pressing and aiming on the board: the building follows the finger and is put down where it is let go;
@@ -329,7 +337,11 @@ class CityController {
     const st = cityStore.get().stars;
     const town = h('button', {type: 'button', class: 'city-town-btn' + (this.town ? ' current' : ''), onclick: () => this.startTown()}, h('span', {class: 'city-ch-pic'}), h('span', {}, h('strong', {text: t('cityTown')}), h('small', {text: t('cityTownLead')})));
     town.firstChild.innerHTML = mini('house', 4);
-    return h('section', {class: 'theme-train city-menu'}, h('h3', {text: t('cityTitle')}), h('p', {class: 'fine', text: t('cityLead')}), town,
+    const dd = cityStore.get().day, built = dd.date === today(), run = built || dd.date === addDays(today(), -1) ? dd.run || 0 : 0;
+    const dayBtn = h('button', {type: 'button', class: 'city-town-btn city-day-btn' + (this.day ? ' current' : '') + (built ? ' done' : ''), onclick: () => this.start('day')}, h('span', {class: 'city-ch-pic'}),
+      h('span', {}, h('strong', {text: t('cityDay')}), h('small', {text: built ? '★'.repeat(dd.stars || 1) + '☆'.repeat(3 - (dd.stars || 1)) + ' ' + t('cityDayBuilt') : t('cityDayLead')}), run > 1 ? h('small', {class: 'city-day-run', text: t('cityDayRun', {n: run})}) : ''));
+    dayBtn.firstChild.innerHTML = mini('stadium');
+    return h('section', {class: 'theme-train city-menu'}, h('h3', {text: t('cityTitle')}), h('p', {class: 'fine', text: t('cityLead')}), dayBtn, town,
       ...CHAPTERS.map(ch => h('div', {class: 'city-ch'},
         h('h4', {}, pic(ch), t('cityCh_' + ch), h('small', {text: ' ' + t('cityChPiece_' + ch)})),
         h('div', {class: 'city-levels'}, ...LEVELS.map((l, k) => [l, k]).filter(([l]) => l.ch === ch).map(([l, k]) => {

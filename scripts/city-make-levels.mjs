@@ -43,9 +43,9 @@ const SPEC = [
 ];
 const levels = [];
 import {serves, survey, redundant} from '../src/city-rules.js';
-for (const [k, spec] of SPEC.entries()) {
-  let best = null;
-  for (let tries = 0; tries < (spec.ch === 'pro' ? 60000 : 20000) && !best; tries++) {
+function make(spec, levels) {
+  let best = null; const until = spec.ms ? Date.now() + spec.ms : Infinity;
+  for (let tries = 0; tries < (spec.ch === 'pro' ? 60000 : 20000) && !best && Date.now() < until; tries++) {
     // obstacles first, then the planted answer: the kit's buildings on free squares
     const used = new Set(), blocks = {};
     for (let nb = 0; nb < spec.b; nb++) { const i = pick(64); if (!used.has(i)) { used.add(i); blocks[i] = OBST[pick(3)]; } }
@@ -83,12 +83,35 @@ for (const [k, spec] of SPEC.entries()) {
     const sols = solve(level, hi + 1);
     if (sols.length >= spec.sol[0] && sols.length <= hi && !redundant(level)) best = {...level, sols: sols.length, answer: sols[0]};
   }
+  return best;
+}
+for (const [k, spec] of SPEC.entries()) {
+  const best = make(spec, levels);
   if (!best) { console.error('no level found for', k, spec); if (spec.ch === 'pro') continue; process.exit(1); }
   levels.push({id: 'L' + (levels.length + 1), ch: spec.ch, ...best});
-  console.log(`L${k + 1} ${spec.ch.padEnd(8)} houses ${best.houses.map(sqName).join(' ')} | blocks ${Object.keys(best.blocks).map(i => sqName(+i)).join(' ') || '-'} | solutions ${best.sols} | answer ${best.answer.map(([i, kind]) => kind + '@' + sqName(i)).join(' ')}${best.needs ? ' | needs ' + Object.entries(best.needs).map(([h, n]) => sqName(+h) + ':' + n.join('+')).join(' ') : ''}`);
 }
+// v182: the town of the day — sixty more levels, one for each day in turn, from kits of three or four buildings
+// (the kinds the search finds in a moment), each with wishes on the houses
+const DAY_KITS = [
+  [{tram: 1, library: 1, cafe: 1}, 7, ['tram', 'library', 'cafe']], [{skate: 1, tram: 1, cafe: 1}, 7, ['skate', 'tram', 'cafe']],
+  [{tram: 2, library: 1}, 8, ['tram', 'library', 'tram']], [{skate: 2, cafe: 1}, 8, ['skate', 'cafe', 'skate']],
+  [{library: 2, tram: 1}, 8, ['library', 'tram', 'library']], [{stadium: 1, skate: 1, cafe: 1}, 8, ['tram+library', 'skate', 'cafe']],
+  [{library: 2, tram: 1, cafe: 1}, 9, ['library', 'tram', 'cafe']], [{stadium: 1, tram: 1, skate: 1}, 9, ['tram+library', 'tram', 'skate']],
+  [{tram: 1, skate: 2}, 8, ['tram', 'skate', 'skate']]
+];
+const daily = [];
+for (let d = 0, t = 0; daily.length < 60 && t < 600; t++) {
+  const [kit, n, needs] = DAY_KITS[(d + t) % DAY_KITS.length];
+  const t0 = Date.now(), best = make({ch: 'day', kit, n: n - (t % 2), b: 3 + (t % 3), sol: [1, 2], needs, ms: 1500}, [...levels, ...daily]);
+  if (!best) continue;
+  daily.push({id: 'D' + (daily.length + 1), ch: 'day', ...best}); d++;
+}
+if (daily.length < 60) { console.error('only', daily.length, 'levels of the day'); process.exit(1); }
+console.log('levels', levels.length, 'of the day', daily.length);
 writeFileSync(new URL('../src/city-levels.js', import.meta.url), `// «Город на доске»: the levels, made by scripts/city-make-levels.mjs (do not edit by hand: change the description
 // there and run it again). Squares are numbers (a1 = 0, h8 = 63); answer is one solution, used by the hint.
 export const CHAPTERS = ['cafe', 'tram', 'library', 'skate', 'stadium', 'mix', 'pro'];
 export const LEVELS = ${JSON.stringify(levels.map(({sols, ...l}) => l))};
+// the town of the day: one of these for each day in turn
+export const DAILY = ${JSON.stringify(daily.map(({sols, ...l}) => l))};
 `);

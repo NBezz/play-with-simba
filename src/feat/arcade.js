@@ -8,7 +8,9 @@ const reduced = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
 // time in seconds, and right answers for one, two and three stars
 const GAMES = {eye: {time: 60, stars: [4, 8, 12], piece: 'wq', name: 'arcEye', sub: 'arcEyeSub', rules: 'arcEyeRules'},
   mate: {time: 60, stars: [6, 11, 16], piece: 'bk', name: 'arcMate', sub: 'arcMateSub', rules: 'arcMateRules'},
-  coord: {time: 30, stars: [8, 15, 22], piece: 'wn', name: 'arcCoord', sub: 'arcCoordSub', rules: 'arcCoordRules'}};
+  coord: {time: 30, stars: [8, 15, 22], piece: 'wn', name: 'arcCoord', sub: 'arcCoordSub', rules: 'arcCoordRules'},
+  color: {time: 30, stars: [8, 15, 22], piece: 'bb', name: 'arcColor', sub: 'arcColorSub', rules: 'arcColorRules'}};
+const isLight = sq => ('abcdefgh'.indexOf(sq[0]) + +sq[1]) % 2 === 0;
 const arcStore = {
   get() { try { const a = JSON.parse(localStorage.getItem('simba-arcade') || '{}'); return a && typeof a === 'object' && !Array.isArray(a) ? a : {}; } catch { return {}; } },
   best(g) { const x = this.get()[g]; return x && +x.best > 0 ? {best: +x.best, n: +x.n || 0} : null; },
@@ -37,7 +39,8 @@ class ArcadeController {
     this.sub ? this.intro(this.sub) : this.hub();
   }
   hash() { return this.sub ? '#arcade-' + this.sub : '#arcade'; }
-  destroy() { this.stop(); boardHost.removeEventListener('click', this.tap); board.clearMarks(); board.clearArrows(); delete app.dataset.level; delete app.dataset.arcade; }
+  destroy() { this.stop(); this.unshow(); boardHost.removeEventListener('click', this.tap); board.clearMarks(); board.clearArrows(); delete app.dataset.level; delete app.dataset.arcade; }
+  unshow() { for (const c of boardHost.querySelectorAll('[data-arc-show]')) delete c.dataset.arcShow; }
   stop() { clearInterval(this.clock); clearTimeout(this.later); this.running = false; }
   card(g, extra) {
     const G = GAMES[g], b = arcStore.best(g);
@@ -51,7 +54,7 @@ class ArcadeController {
     board.set({chess: new Chess(), orientation: 'w', interactive: false, last: null});
     head.replaceChildren(h('h2', {class: 'panel-title', text: t('miniGames')}), h('p', {class: 'meta', text: t('arcLead')}));
     $('#board-controls').replaceChildren();
-    panel.replaceChildren(h('div', {class: 'arc-hub'}, this.card('eye'), this.card('mate'), this.card('coord'),
+    panel.replaceChildren(h('div', {class: 'arc-hub'}, this.card('eye'), this.card('mate'), this.card('coord'), this.card('color'),
       h('button', {type: 'button', class: 'arc-card g-city', 'data-arc': 'city', onclick: () => setMode('city')},
         pc('wr'), h('span', {}, h('strong', {text: t('cityTitle')}), h('small', {text: t('cityStart')})))));
   }
@@ -62,7 +65,8 @@ class ArcadeController {
     this.stop(); const G = GAMES[g], b = arcStore.best(g);
     app.dataset.level = g; delete app.dataset.arcade;
     board.clearMarks(); board.clearArrows();
-    board.set({chess: g === 'coord' ? new Chess('4k3/8/8/8/8/8/8/4K3 w - - 0 1') : new Chess(), orientation: g === 'coord' ? this.side : 'w', interactive: false, last: null});
+    this.unshow();
+    board.set({chess: g === 'coord' || g === 'color' ? new Chess('4k3/8/8/8/8/8/8/4K3 w - - 0 1') : new Chess(), orientation: g === 'coord' ? this.side : 'w', interactive: false, last: null});
     this.headFor(g, t(G.sub), h('p', {class: 'meta'}, starRow(b ? starsOf(g, b.n) : 0), ' ', b ? t('arcBest', {n: b.best}) : t('arcNoBest')));
     const sides = g === 'coord' ? h('div', {class: 'arc-sides', role: 'group'}, ...['w', 'b'].map(s => h('button', {type: 'button', class: 'chip', 'aria-pressed': String(this.side === s),
       onclick: e => { this.side = s; for (const x of e.currentTarget.parentElement.children) x.setAttribute('aria-pressed', String(x === e.currentTarget)); board.set({orientation: s}); }, text: t(s === 'w' ? 'arcAsWhite' : 'arcAsBlack')}))) : '';
@@ -76,7 +80,7 @@ class ArcadeController {
     this.g = g; this.score = 0; this.right = 0; this.combo = 0; this.left = G.time * 1000; this.locked = true;
     this.headFor(g, t('arcLoading'));
     $('#board-controls').replaceChildren();
-    if (g !== 'coord' && !this.pool?.[g]) {
+    if ((g === 'eye' || g === 'mate') && !this.pool?.[g]) {
       try { const lists = await Promise.all((g === 'eye' ? ['hangingPiece', 'fork', 'capturingDefender'] : ['mateIn1', 'backRankMate']).map(loadTheme)); (this.pool ||= {})[g] = lists.flat(); } catch {}
       if (X.controller !== this) return;
       if (!this.pool?.[g]?.length) return this.intro(g);
@@ -113,7 +117,9 @@ class ArcadeController {
   next() {
     if (!this.running) return;
     board.clearMarks(); board.clearArrows(); this.note.textContent = ''; this.locked = false;
+    this.unshow();
     if (this.g === 'coord') return this.nextCoord();
+    if (this.g === 'color') return this.nextColor();
     if (this.g === 'eye') return this.nextEye();
     return this.nextMate();
   }
@@ -122,6 +128,22 @@ class ArcadeController {
     let sq; do { sq = 'abcdefgh'[Math.floor(Math.random() * 8)] + (1 + Math.floor(Math.random() * 8)); } while (sq === this.want);
     this.want = sq;
     this.headFor('coord', h('span', {}, t('arcCoordAsk', {sq: ''}).replace(/\s*[?？]?\s*$/, ' '), h('b', {class: 'arc-sq', dir: 'ltr', text: sq}), '?'), this.hud);
+  }
+  // ---- «Цвет клетки»: the board is one colour; is the named square light or dark? The square shows itself after the answer
+  nextColor() {
+    let sq; do { sq = 'abcdefgh'[Math.floor(Math.random() * 8)] + (1 + Math.floor(Math.random() * 8)); } while (sq === this.want);
+    this.want = sq;
+    this.headFor('color', h('span', {}, t('arcColorAsk', {sq: ''}).replace(/\s*[?？]?\s*$/, ' '), h('b', {class: 'arc-sq', dir: 'ltr', text: sq}), '?'), this.hud);
+    const say = v => { if (!this.running || this.locked) return; this.answerColor(v); };
+    $('#board-controls').replaceChildren(h('button', {type: 'button', class: 'ctl arc-yes arc-light', onclick: () => say(true)}, t('arcLight')), h('button', {type: 'button', class: 'ctl arc-no arc-dark', onclick: () => say(false)}, t('arcDark')));
+  }
+  answerColor(v) {
+    const sq = this.want, light = isLight(sq), cell = boardHost.querySelector(`.square[data-square="${sq}"]`);
+    if (cell) cell.dataset.arcShow = '1';
+    if (v === light) { this.good(sq); this.locked = true; return this.after(reduced() ? 200 : 420, () => this.next()); }
+    this.locked = true; this.paused = true; this.bad(0);
+    this.note.textContent = t(light ? 'arcWasLight' : 'arcWasDark', {sq});
+    this.later = setTimeout(() => { this.paused = false; if (X.controller === this && this.running) this.next(); }, 1200);
   }
   // ---- «Зоркий глаз»: positions with one to three hanging pieces, few pieces first
   nextEye() {
@@ -184,7 +206,7 @@ class ArcadeController {
     this.bad(); board.mark(sq, 'defend'); this.after(400, () => board.mark(sq, null));
   }
   end() {
-    const g = this.g, G = GAMES[g]; this.stop(); this.paused = false; delete app.dataset.arcade;
+    const g = this.g, G = GAMES[g]; this.stop(); this.unshow(); this.paused = false; delete app.dataset.arcade;
     board.clearArrows();
     const record = this.score > 0 && arcStore.put(g, this.score, this.right), stars = starsOf(g, this.right), need = G.stars.find(x => this.right < x);
     if (!record && this.score > 0) arcStore.put(g, this.score, this.right);
