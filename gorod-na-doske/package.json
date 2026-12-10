@@ -1,0 +1,18 @@
+{
+  "name": "gorod-na-doske",
+  "private": true,
+  "description": "Город на доске — уютный строитель на шахматной доске (прототип)",
+  "scripts": {
+    "build": "node tools/build.js",
+    "pack": "node tools/pack-assets.js && node tools/pack-people.js",
+    "solve": "node tools/solver.js",
+    "mates": "node tools/mates.mjs",
+    "serve": "node tools/serve.js 8765 out",
+    "test": "node tools/test.js"
+  },
+  "devDependencies": {
+    "chess.js": "1.4.0",
+    "playwright": "1.63.0",
+    "three": "0.147.0"
+  }
+}
