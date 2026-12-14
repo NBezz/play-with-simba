@@ -1,11 +1,18 @@
 // A self-contained projector. Chess.js supplies every position and special move.
 // Never replay by making moves on the player's controller, board or clock.
+import {films194} from './films194.js';
+import {practice194, cinemaRecord} from './practice194.js';
 import {Chess} from 'chess.js';
 import {animateMove, cell, extras} from './lesson189.js';
 
 const copy = {
   title:['Chess cinema','Шахматное кино','קולנוע שחמט','Cinéma des échecs'],
-  invite:['Watch and find the last move','Угадай последний ход','גלו את המסע האחרון','Trouve le dernier coup'],
+  invite:['12 films and 12 practice puzzles','12 фильмов и 12 заданий','12 סרטים ו־12 תרגילים','12 films et 12 exercices'],
+  practice:['Try a new position','Новая позиция','עמדה חדשה','Nouvelle position'],
+  drill:['Practice','Закрепление','תרגול','Exercice'],
+  back:['Back to film','К фильму','בחזרה לסרט','Revoir le film'],
+  solved:['Solved','Решено','פתרתם','Résolus'],
+  again:['Try again','Решить снова','ניסיון נוסף','Réessayer'],
   own:['Watch my game','Посмотреть мою партию','לצפות במשחק שלי','Revoir ma partie'],
   close:['Close','Закрыть','סגירה','Fermer'],
   first:['Starting position','Начальная позиция','עמדת פתיחה','Position initiale'],
@@ -25,7 +32,7 @@ const copy = {
   library:['Choose a film','Выбери фильм','בחירת סרט','Choisis un film']
 };
 // Distractors are legal alternatives. Only the stated goal is scored, never a best-move claim.
-export const stories=[
+const classics=[
   {
     title:['The queen trap','Ловушка для ферзя','מלכודת למלכה','Piège à la dame'],
     fen:'6k1/pp1q1p1p/6p1/3N4/2P5/5P2/PP4PP/6K1 w - - 0 1',
@@ -53,19 +60,25 @@ export const stories=[
   }
 ];
 
+export const stories = [
+  ...classics.map((s,i)=>({...s, rule:i===0?'queen':'mate', drill:practice194[i]})),
+  ...films194
+];
+
 export function filmFor(story) {
   const chess=new Chess(story.fen);
   const moves=story.moves.map(san=>chess.move(san,{strict:true}));
   const final=moves.at(-1);
   const answers=story.choices.map(san=>{
     const m=new Chess(final.before).move(san,{strict:true});
-    return {to:m.to,text:m.from+' → '+m.to,correct:m.lan===final.lan};
+    return {to:m.to,text:m.from+' → '+m.to+(m.promotion?'='+m.promotion.toUpperCase():''),correct:m.lan===final.lan};
   });
   return {moves,answers,flipped:final.color==='b'};
 }
 const canAnimate=()=>!document.hidden && !document.documentElement.dataset.lite &&
   !matchMedia('(prefers-reduced-motion: reduce)').matches;
-export function installCinema(X) {
+export function installCinema(X,makeCompanion) {
+  const record=cinemaRecord(stories.length);
   const {h,pick,lang,miniBoard,pieceSVG,app}=X;
   const tr=k=>pick(copy[k],lang);
   const btn=(label,fn,cls='')=>h('button',{type:'button',class:'cine-key '+cls,onclick:fn,text:label});
@@ -79,6 +92,10 @@ export function installCinema(X) {
       const history=chess?.history({verbose:true});
       if(history&&!history.length)return;
       const dialog=h('dialog',{class:'cine190 td-film',dir:lang==='he'?'rtl':'ltr','aria-label':name});
+      const cat=history ? null : makeCompanion?.();
+      const title=h('strong',{text:name});
+      const score=h('small',{class:'cine-score',dir:lang==='he'?'rtl':'ltr'});
+      const heading=h('div',{class:'cine-heading'},title,history?null:score);
       const stage=h('div',{class:'td-stage cine-stage',dir:'ltr'});
       const count=h('bdi',{dir:'ltr',class:'cine-count'});
       const legend=h('div',{class:'cine-legend','aria-live':'polite'});
@@ -100,10 +117,18 @@ export function installCinema(X) {
       const close=btn('×',()=>dialog.close(),'cine-close');close.setAttribute('aria-label',tr('close'));
       const toolbar=h('div',{class:'cine-keys',dir:'ltr'},prev,play,next,slower);
       let moves,flipped,quiz,story,index=0,running=false,timer,factor=1,correct=false;
-      let board,position,stopMotion;
+      let board,position,stopMotion,filmIndex=0,practice=false;
+      function syncScore(){
+        if(history)return;
+        score.textContent=tr('solved')+' '+record.count()+' / '+(stories.length*2);
+        for(const [i,s] of stories.entries()){
+          const a=record.has(i,false),b=record.has(i,true);
+          select.children[i].textContent=(i+1)+' · '+pick(s.title,lang)+(a||b?'   '+(a&&b?'✓✓':'✓'):'');
+        }
+      }
       const marks=[],candidates=[];
       function settle() {
-        stopMotion?.();stopMotion=undefined;
+        stopMotion?.();stopMotion=undefined;cat?.reset();
       }
       function clearFrame(){
         settle();
@@ -120,7 +145,7 @@ export function installCinema(X) {
       const finished=()=>index===moves.length;
       function update() {
         prev.disabled=!index;next.disabled=finished();
-        play.textContent=tr(running?'pause':question()?'reveal':finished()?'repeat':'start');
+        play.textContent=tr(running?'pause':question()?'reveal':finished()?(practice?'again':'repeat'):'start');
         progress.value=index;
         count.textContent=index+' / '+moves.length;
       }
@@ -140,7 +165,10 @@ export function installCinema(X) {
       function toggle() {
         if(running){pause();return}
         if(question()){seek(index+1);return}
-        if(finished())draw(0,false);
+        if(finished()){
+          draw(0,false);
+          if(practice){choices.firstElementChild?.focus({preventScroll:true});return}
+        }
         running=true;update();plan();
       }
       function seek(pos,animate=true,won=false){
@@ -151,9 +179,13 @@ export function installCinema(X) {
       function draw(pos,animate,won=false){
         clearFrame();
         index=pos;correct=won;
+        if(won && story && finished()){
+          record.solved(filmIndex,practice);
+          syncScore();
+        }
         const m=moves[index-1], fen=m?.after||moves[0].before;
         const side=tr(fen.split(' ')[1]==='w'?'white':'black');
-        const notation=m?m.from+' → '+m.to+'  ·  '+m.san:tr('first');
+        const notation=m?m.from+' → '+m.to+'  ·  '+m.san:tr(practice?'drill':'first');
         const label=finished()?notation:notation+' · '+side;
         // Compare recorded positions in FEN order. A seek can jump in either
         // direction, so never assume that the previous frame precedes this move.
@@ -189,7 +221,11 @@ export function installCinema(X) {
           highlight(m.from,'source');highlight(m.to,'dest');
           if(extra.rook){highlight(extra.rook[0],'source');highlight(extra.rook[1],'dest')}
           if(extra.victim&&extra.victim!==m.to)highlight(extra.victim,'source');
-          if(animate)stopMotion=animateMove(board,m,flipped,miniBoard,extra,factor,former);
+          if(animate){
+            const mood=won?(m.san.endsWith('#')?'mate':'cheer'):question()?'focus':null;
+            const watch=cat?(path,ms)=>cat.watch(path,ms,mood):null;
+            stopMotion=animateMove(board,m,flipped,miniBoard,extra,factor,former,watch);
+          }
           if(/[+#]$/.test(m.san)){
             const king=position.indexOf(m.color==='w'?'k':'K');
             if(king!==-1)mark(board.children[flipped?63-king:king],'king');
@@ -206,7 +242,11 @@ export function installCinema(X) {
             target.setAttribute('data-candidate',marker);
             const key=btn(answer.text,()=>{
               if(answer.correct){seek(index+1,true,true);play.focus({preventScroll:true})}
-              else {key.disabled=true;target.classList.add('cine-miss');caption.textContent=tr('retry')}
+              else {
+                settle();cat?.react('kind');
+                key.disabled=true;target.classList.add('cine-miss');
+                caption.textContent=tr('retry')+' '+pick(story.goal,lang);
+              }
             },'cine-option');
             key.setAttribute('data-choice',marker);
             const choose=()=>key.click();
@@ -215,14 +255,20 @@ export function installCinema(X) {
             choices.append(key);
           }
         }else if(story&&finished()){
-          choices.append(btn(tr('another'),()=>load((stories.indexOf(story)+1)%stories.length),'cine-another'));
+          choices.append(
+            btn(tr(practice?'back':'practice'),()=>load(filmIndex,!practice),'cine-practice'),
+            btn(tr('another'),()=>load((filmIndex+1)%stories.length),'cine-another'));
+
         }
         update();
       }
-      function load(i) {
+      function load(i,drill=false) {
         clearTimeout(timer);running=false;
         board=null; // A new story can change orientation.
-        story=history?null:stories[i];
+        filmIndex=i;practice=drill;
+        story=history?null:drill?stories[i].drill:stories[i];
+        title.textContent=drill?tr('drill'):name;
+        dialog.setAttribute('data-part',history?'replay':drill?'practice':'film');
         if(history){moves=history;flipped=fromBlack}
         else {
           select.value=String(i);
@@ -230,20 +276,30 @@ export function installCinema(X) {
         }
         progress.max=moves.length;
         draw(0,false);
-        if(canAnimate()&&!history)toggle();
+        if(drill)choices.firstElementChild?.focus({preventScroll:true});
+        else if(canAnimate()&&!history)toggle();
       }
       function hide(){if(document.hidden)pause()}
       progress.addEventListener('input',()=>seek(Number(progress.value),false));
       select.addEventListener('change',()=>load(Number(select.value)));
-      dialog.append(h('header',{},h('strong',{text:name}),count,close),...(history?[]:[select]),stage,
+      dialog.append(h('header',{},cat?h('span',{class:'cine-cat','aria-hidden':'true'},cat.el):null,heading,count,close),...(history?[]:[select]),stage,
         h('div',{class:'cine-transport'},progress,toolbar),legend,choices);
       document.body.append(dialog);
       dialog.addEventListener('close',()=>{
         clearTimeout(timer);running=false;clearFrame();
+        cat?.destroy();
         document.removeEventListener('visibilitychange',hide);
+        document.removeEventListener('pause',pause);
+        globalThis.window?.removeEventListener('simba-lite',pause);
+        media.removeEventListener?.('change',pause);
         dialog.remove();if(launch.isConnected)launch.focus({preventScroll:true});
       },{once:true});
       document.addEventListener('visibilitychange',hide);
+      const media=matchMedia('(prefers-reduced-motion: reduce)');
+      media.addEventListener?.('change',pause);
+      document.addEventListener('pause',pause);
+      globalThis.window?.addEventListener('simba-lite',pause);
+      syncScore();
       dialog.showModal();load(0);
     }
     return launch;

@@ -172,7 +172,7 @@
     }, 3500));
     var cinema = q('.hero-text .cine-launch');
     if (cinema) cinema.click();
-    check('cinema and four films', q('.cine190[open]') && document.querySelectorAll('.cine190 select option').length === 4);
+    check('cinema and twelve films', q('.cine190[open]') && document.querySelectorAll('.cine190 select option').length === 12);
     var seek = q('.cine190 input[type=range]');
     if (seek) {
       seek.value = '2'; seek.dispatchEvent(new Event('input'));
@@ -181,6 +181,23 @@
       var answer = q('.cine190 [data-candidate="B"]');
       if (answer) answer.click();
       check('cinema plays the legal fork capture', seek.value === '3' && q('.cine190 .cine-another') && q('.cine190 .cine-legend').textContent.includes('Nxd7'));
+      q('.cine-practice').click();
+      check('cinema practice opens on a fresh board', q('.cine190[data-part="practice"]') &&
+        q('.cine190 .cine-cat .s193-pupils') && seek.value === '0' && seek.max === '1' &&
+        document.querySelectorAll('.cine190 [data-candidate]').length === 3);
+      q('.cine190 [data-candidate="A"]').click();
+      check('wrong answer keeps the exercise open', seek.value === '0' && q('.cine190 .cine-miss'));
+      q('.cine190 [data-candidate="C"]').click();
+      check('practice solves black knight capture', seek.value === '1' && q('.cine-legend').textContent.includes('Nxd2'));
+      var films = q('.cine190 select');
+      films.value = '7'; films.dispatchEvent(new Event('change'));
+      seek.value = '2'; seek.dispatchEvent(new Event('input'));
+      q('.cine190 [data-candidate="C"]').click();
+      check('new film: castling mate', q('.cine-legend').textContent.includes('O-O-O#'));
+      q('.cine-practice').click();
+      q('.cine190 [data-candidate="B"]').click();
+      check('practice: short castling mate', q('.cine-legend').textContent.includes('O-O#') &&
+        q('.cine-score').textContent.includes('4 / 24'));
       q('.cine-close').click();
       check('cinema returns to home', mode() === 'home' && await until(function () { return !q('.cine190'); }, 2500));
     }

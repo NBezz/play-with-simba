@@ -127,6 +127,7 @@ class PlayController {
   destroy() { this.token++; bot.cancel(); stopReview(); simbaPeek(false); board.setAlerts(null); this.clockStop(); }
   showSetup() {
     this.token++; bot.cancel(); stopReview(); board.setAlerts(null); this.clockStop(); this.clock = null;
+    if (storeBundle) { delete app.dataset.result; this.napWatch(false); }
     hideHud(); clearResult();
     this.chess = new Chess();
     board.set({chess: this.chess, orientation: this.settings.colour === 'b' ? 'b' : 'w', interactive: false, mover: 'w', last: null});
@@ -194,6 +195,10 @@ class PlayController {
     $('#board-controls').replaceChildren();
   }
   start(from = null) {
+    if (storeBundle) {
+      delete app.dataset.result;
+      this.rehearsal = this.taskDone = false;
+    }
     this.played = null; this.gmDown = bot.sfDown && this.settings.level === 'gm';
     this.token++; bot.cancel(); stopReview();
     // from = {fen, colour, label}: a game of the tournament continued against Simba from a chosen move
@@ -314,7 +319,11 @@ class PlayController {
   testPosition(fen, colour) {
     this.token++; bot.cancel();
     this.colour = colour;
-    if (storeBundle) this.chess = new Match(fen);
+    if (storeBundle) {
+      delete app.dataset.result;
+      this.rehearsal = this.taskDone = false;
+      this.chess = new Match(fen);
+    }
     else this.chess = new Chess(fen);
     this.over = null; clearResult();
     board.set({chess: this.chess, orientation: colour, mover: colour});
@@ -427,6 +436,7 @@ class PlayController {
   // the player's rating moves after every finished game from the start position (a continued tournament game does not count)
   rate(score) {
     this.ratingChange = null;
+    if (storeBundle && this.rehearsal) return;
     if (this.from || this.rated || this.chess.history().length < 6) return;
     this.rated = true;
     // (a Grandmaster game that Stockfish could not play is counted against the Simba who really played it)
@@ -530,7 +540,7 @@ class PlayController {
     this.over = t('timeOut'); this.update();
     app.dataset.result = 'simbaWins';
     announce(t('resultTitle') + '. ' + this.over);
-    if (this.chess.history().length) logStore.game(gameId(this.chess.history({verbose: true})), 'l', this.level);
+    if (!(storeBundle && this.rehearsal) && this.chess.history().length) logStore.game(gameId(this.chess.history({verbose: true})), 'l', this.level);
     this.rate(0);
     this.queueResult('simbaWins', 0);
     showNextSteps({again: () => this.start()});
@@ -541,12 +551,12 @@ class PlayController {
   resign() {
     this.clockStop();
     this.over = t('simbaResigns');
-    if (this.chess.history().length) logStore.game(gameId(this.chess.history({verbose: true})), 'w', this.level);
+    if (!(storeBundle && this.rehearsal) && this.chess.history().length) logStore.game(gameId(this.chess.history({verbose: true})), 'w', this.level);
     this.update();
     app.dataset.result = 'youWin';
     announce(t('resultTitle') + '. ' + this.over);
-    const gain = 100 * ({novice: 1, club: 2, expert: 3, master: 5, gm: 8}[this.level] || 1);
-    respect.add(gain);
+    const gain = storeBundle && this.rehearsal ? 0 : 100 * ({novice: 1, club: 2, expert: 3, master: 5, gm: 8}[this.level] || 1);
+    if (!storeBundle || gain) respect.add(gain);
     this.rate(1);
     this.queueResult('youWin', gain);
     showNextSteps({again: () => this.start()});
@@ -567,23 +577,30 @@ class PlayController {
     this.over = result;
     if (this.from?.win) {
       // the won position: only mate counts
-      if (mood === 'youWin') { const n = Math.ceil(c.history().length / 2); winStore.win(this.from.win, n); logStore.day('win'); result = t('winDone', {n}); this.over = result; }
+      if (mood === 'youWin') {
+        const n = Math.ceil(c.history().length / 2);
+        winStore.win(this.from.win, n);
+        // A retry may complete the task or improve its best length.
+        if (!storeBundle || !this.taskDone) logStore.day('win');
+        if (storeBundle) this.taskDone = true;
+        result = t('winDone', {n}); this.over = result;
+      }
       else { result = t(c.isStalemate() ? 'winStale' : mood === 'draw' ? 'winDraw' : 'winLost'); this.over = result; }
-    } else if (c.history().length) logStore.game(gameId(c.history({verbose: true})), mood === 'youWin' ? 'w' : mood === 'draw' ? 'd' : 'l', this.level);
+    } else if (!(storeBundle && this.rehearsal) && c.history().length) logStore.game(gameId(c.history({verbose: true})), mood === 'youWin' ? 'w' : mood === 'draw' ? 'd' : 'l', this.level);
     this.update();
     app.dataset.result = mood;
     announce(t('resultTitle') + '. ' + result);
     voice.say(mood === 'draw' ? 'draw' : mood, {force: true});
-    const gain = mood === 'youWin' ? 100 * ({novice: 1, club: 2, expert: 3, master: 5, gm: 8}[this.level] || 1) : mood === 'draw' ? 30 : 0;
+    const gain = storeBundle && this.rehearsal ? 0 : mood === 'youWin' ? 100 * ({novice: 1, club: 2, expert: 3, master: 5, gm: 8}[this.level] || 1) : mood === 'draw' ? 30 : 0;
     if (gain) respect.add(gain);
     this.rate(mood === 'youWin' ? 1 : mood === 'draw' ? .5 : 0);
-    if (mood === 'youWin') {
+    if (mood === 'youWin' && !(storeBundle && this.rehearsal)) {
       badges.earn('firstWin'); cityEarn.add('win', this.level);
       if (c.history().length <= 50) badges.earn('quick');
       if (!this.helped) badges.earn('noHints');
       if (this.level === 'master') badges.earn('master');
       if (this.level === 'gm') { badges.earn('stockfish'); badges.earn('master'); }
-    } else if (mood === 'draw') badges.earn('draw');
+    } else if (mood === 'draw' && !(storeBundle && this.rehearsal)) badges.earn('draw');
     // the mating move plays again, slowly, while the board leans in toward the king
     if (c.isCheckmate() && !matchMedia('(prefers-reduced-motion: reduce)').matches) { const lm = c.history({verbose: true}).at(-1); board.mateReplay(lm.from, lm.to); }
     if (mood === 'simbaWins') $('#board-host').classList.add('wasted');
@@ -610,6 +627,13 @@ class PlayController {
     if (this.chess.history().length < steps) return;
     this.helped = true;
     this.token++; bot.cancel();
+    if (storeBundle && this.over) {
+      // Undo keeps the position playable. The first result of this game
+      // remains final for points, city wins, badges, rating and statistics.
+      this.rehearsal = true;
+      this.ratingChange = null;
+      for (const button of panel.querySelectorAll(':scope > .review-open, :scope > .cine-launch')) button.remove();
+    }
     for (let i = 0; i < steps; i++) this.chess.undo();
     this.over = null;
     this.clockUndo();

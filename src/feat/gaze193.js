@@ -2,7 +2,7 @@
 // the eyelids even when a drag or a projected jump crosses the board rim.
 const bound = n => Math.max(0, Math.min(7, n));
 const px = n => Math.round(n * 1000) / 1000 + 'px';
-function pupil(offset, x, y, focus = 1) {
+export function pupil(offset, x, y, focus = 1) {
   const dx = (bound(x) - 3.5) * (13 / 7) * focus;
   const dy = 2 + bound(y) * (5 / 7) * focus;
   return {offset, transform:'translate(' + px(dx) + ',' + px(dy) + ')'};

@@ -118,7 +118,7 @@ function choose(key,value){
 }
 function mount(X){
   env=X;state=read();
-  installCinema(X);
+  installCinema(X,createCompanion);
   const panel = X.app.querySelector('.simba-face');
   if (panel) {
     tutor = createCompanion();

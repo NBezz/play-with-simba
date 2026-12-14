@@ -73,7 +73,7 @@ import bdWeek from './art/badge-week.webp?url';
 import {T, pick, prefix, PUZZLES, PLAYERS, STORIES, VOICE, DONATE, LANGS, OPENINGS, ARCHIVE_NAMES, PIECE_NAMES} from './content.js';
 
 const lang = LANGS.includes(document.documentElement.lang) ? document.documentElement.lang : 'en';
-const MOBILE_APP_VERSION = '193';
+const MOBILE_APP_VERSION = '194';
 const APP_VERSION = mobileEdition ? MOBILE_APP_VERSION : '186';
 // the last few script errors are kept in memory for the "report a problem" text (nothing is sent anywhere)
 const lastErrors = [];
@@ -1512,6 +1512,7 @@ function comfortMenu() {
   const liteBtn = (value, label) => { const b = h('button', {type: 'button', class: 'ctl small', 'data-lite-pref': value, 'aria-pressed': String(pref === value), onclick: () => {
     pref = value; try { localStorage.setItem('simba-lite-pref', value); sessionStorage.removeItem('simba-lite'); } catch {}
     if (value === 'on') root.dataset.lite = 'chosen'; else delete root.dataset.lite;
+    if (mobileEdition && value === 'on') dispatchEvent(new Event('simba-lite'));
     for (const x of b.parentElement.children) x.setAttribute('aria-pressed', String(x === b));
     note.textContent = t(value === 'auto' ? 'liteAutoNote' : value === 'on' ? 'liteOnNote' : 'liteOffNote');
   }}, label); return b; };

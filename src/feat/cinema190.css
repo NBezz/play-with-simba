@@ -77,6 +77,29 @@
   html:not([data-lite]) .cine-option{animation:projector-in .2s ease-out both}
 }
 @keyframes projector-in{from{opacity:0;transform:translateY(7px) scale(.977)}to{opacity:1;transform:none}}
+/* Give the portrait a fixed seat for the whole film, including seeks. */
+.cine190 header .cine-cat{
+  display:block;flex:0 0 45px;height:45px;box-sizing:border-box;border-radius:50%;
+  background:radial-gradient(ellipse at 52% 76%,#5086a7,#1f386f 68%);box-shadow:0 0 0 1px #7beaff61;
+}
+.cine190 .cine-heading{min-width:0;display:grid;gap:3px}
+.cine190 .cine-score{font:650 .77rem/1.1 system-ui,sans-serif;color:#8df7e7;font-variant-numeric:tabular-nums}
+.cine190 .cine-choices .cine-practice{background:linear-gradient(160deg,#fff2ac,#ffbc5a);color:#172748;border-color:#ffe7a2}
+.cine190 .cine-choices .cine-another{background:#224571;color:#f7fbff;border-color:#5596cc}
+.cine190 .cine-choices:has(.cine-option){min-height:44px}
+.cine190 .cine-choices:dir(ltr) .cine-key:not(.cine-option){padding-inline:.38rem}
+.cine190 .cine-legend,.cine190 .cine-heading{overflow-wrap:anywhere}
+.cine190 .cine-key:focus-visible,.cine190 select:focus-visible,.cine190 input:focus-visible{outline:3px solid #ffda92;outline-offset:2px}
+@media(max-width:365px){
+  .cine190 header{gap:6px}
+  .cine190 header .cine-cat{flex-basis:38px;height:38px}
+  .cine190 header strong{font-size:.88rem}
+  .cine190 .cine-keys .cine-key{padding-inline:2px}
+}
+@media(max-height:610px) and (orientation:portrait){
+  .cine190 .cine-stage .mini-board{width:min(100%,39svh)}
+  .cine190 input[type=range]{height:32px}
+}
 /* The coordinate buttons offer full-size targets even on a small board. */
 .cine190 .cine-stage [data-candidate]{cursor:pointer;outline:2px solid #44fff2;outline-offset:-2px}
 .cine190 .cine-stage [data-candidate]::after,.cine190 .cine-option::before{

@@ -7,7 +7,37 @@ import {LANGS,pick} from '../src/content.js';
 import {filmFor,installCinema,stories} from '../src/feat/cinema190.js';
 
 assert.deepEqual(LANGS,['en','ru','he','fr']);
-assert.equal(stories.length,4);
+assert.equal(stories.length,12);
+const positions=new Set();
+let evaluated=0;
+for(const story of stories) {
+  const film=filmFor(story),drill=filmFor(story.drill);
+  assert.notEqual(film.flipped,drill.flipped);
+  assert.equal(drill.moves.length,1);
+  for(const s of [story,story.drill]) {
+    const {moves,answers}=filmFor(s);
+    const last=moves.at(-1),chess=new Chess(last.before);
+    positions.add(last.before.split(' ').slice(0,4).join(' '));
+    assert.equal(chess.isGameOver(),false);
+    assert.equal(new Set(answers.map(a=>a.to)).size,3);
+    assert.deepEqual(moves.map(x=>x.san),s.moves);
+    assert.deepEqual(s.choices.map(x=>new Chess(last.before).move(x,{strict:true}).san),s.choices);
+    assert.ok(['mate','queen'].includes(s.rule));
+    for(const text of [s.goal,s.end])for(const l of LANGS)assert.ok(pick(text,l).trim());
+    const solutions=[];
+    for(const m of chess.moves({verbose:true})) {
+      evaluated++;
+      const old=chess.get(m.to);
+      chess.move(m);
+      if(s.rule==='queen'?old?.type==='q':chess.isCheckmate())solutions.push(m.lan);
+      chess.undo();
+    }
+    assert.deepEqual(solutions,[last.lan]);
+    assert.equal(answers.filter(a=>a.correct).length,1);
+  }
+}
+assert.equal(positions.size,24);
+console.log('Unique solutions across',positions.size,'positions and',evaluated,'legal moves');
 const originals=JSON.stringify(stories);
 for (const [i,s] of stories.entries()) {
   const {moves,answers,flipped}=filmFor(s);
@@ -19,9 +49,9 @@ for (const [i,s] of stories.entries()) {
   }
   const final=moves.at(-1), before=new Chess(final.before);
   assert.equal(flipped,before.turn()==='b');
-  assert.equal(chess.isCheckmate(),i!==0);
+  assert.equal(chess.isCheckmate(),s.rule==='mate');
   // Verify the goal independently, including moves NOT offered as answers.
-  const solutions=before.moves({verbose:true}).filter(m=>i===0?m.captured==='q':m.san.endsWith('#'));
+  const solutions=before.moves({verbose:true}).filter(m=>s.rule==='queen'?m.captured==='q':m.san.endsWith('#'));
   assert.deepEqual(solutions.map(m=>m.lan),[final.lan]);
   assert.equal(answers.length,3);
   assert.equal(new Set(answers.map(a=>a.text)).size,3);
@@ -103,6 +133,11 @@ function close(launch) {
   assert.equal(focus,launch);
 }
 for (const lang of LANGS) {
+  let saved=null,writes=0;
+  globalThis.localStorage={
+    getItem:k=>saved,
+    setItem(k,v){assert.equal(k,'simba-cinema-194');saved=v;writes++}
+  };
   const X={h,miniBoard,pick,lang,app:{querySelector:()=>h('home')}};
   installCinema(X);
   launcher.click();launcher.click();
@@ -148,9 +183,34 @@ for (const lang of LANGS) {
     assert.ok(caption().endsWith(pick(s.end,lang)) && caption()!==pick(s.end,lang));
     assert.equal(board().attrs.fen,moves.at(-1).after);
     assert.ok(find('next').disabled);
-    assert.equal(board().children.filter(n=>n.classList.has('td-king')).length,i===0?0:1);
+    assert.equal(board().children.filter(n=>n.classList.has('td-king')).length,/[+#]$/.test(moves.at(-1).san)?1:0);
     click('prev');click('play');finishAnimations();
     assert.equal(caption(),pick(s.end,lang)); // Revealing never counts as solving.
+    assert.equal(writes,2*i+1);
+    click('practice');
+    const bonus=filmFor(s.drill);
+    assert.equal(board().attrs.fen,s.drill.fen);
+    assert.equal(board().attrs.flipped,bonus.flipped);
+    assert.ok(caption().includes(pick(s.drill.goal,lang)));
+    assert.equal(timers.size,0);
+    // Reveal, then replay: no automatic solution, no unearned credit.
+    click('play');finishAnimations();
+    assert.equal(caption(),pick(s.drill.end,lang));
+    click('play');assert.equal(timers.size,0);
+    const options=find('choices').children;
+    options[bonus.answers.findIndex(a=>!a.correct)].click();
+    assert.ok(caption().includes(pick(s.drill.goal,lang)));
+    assert.equal(writes,2*i+1);
+    options[bonus.answers.findIndex(a=>a.correct)].click();finishAnimations();
+    assert.equal(board().attrs.fen,bonus.moves[0].after);
+    assert.ok(caption().endsWith(pick(s.drill.end,lang)));
+    assert.equal(writes,2*i+2);
+    assert.ok(find('score').textContent.endsWith((2*i+2)+' / 24'));
+    assert.ok(select.children[i].textContent.endsWith('✓✓'));
+    click('prev');
+    find('choices').children[bonus.answers.findIndex(a=>a.correct)].click();
+    finishAnimations();
+    assert.equal(writes,2*i+2);
     click('another');
     assert.equal(board().attrs.fen,stories[(i+1)%stories.length].fen);
   }
@@ -160,9 +220,11 @@ for (const lang of LANGS) {
   click('play');assert.equal(timers.size,1);
   close(launcher);
 
+  assert.equal(Number(saved),2**24-1);
+  installCinema(X);
   for (const policy of ['lite','reduced']) {
     reduced=policy==='reduced';document.documentElement.dataset.lite=policy==='lite'?'yes':'';
-    launcher.click();assert.equal(timers.size,0);
+    launcher.click();assert.equal(timers.size,0);assert.ok(find('score').textContent.endsWith('24 / 24'));
     click('next');assert.equal(animations.length,0);
     const input=find('input');input.value=3;input.events.input();
     assert.equal(caption(),pick(stories[0].end,lang));
@@ -192,4 +254,4 @@ for (const lang of LANGS) {
   }
 }
 assert.equal(JSON.stringify(stories),originals);
-console.log('PASS cinema190: 4 films × 4 locales, unique goals, all 12 options, RTL, quiz, replay, speed, scrubbing, pause/close, lite, reduced, own game, castling and en passant.');
+console.log('PASS cinema194: 12 films + 12 drills × 4 locales, unique goals, all 72 options, RTL, quiz, replay, speed, scrubbing, pause/close, lite, reduced, own game, castling and en passant.');

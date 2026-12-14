@@ -1,5 +1,5 @@
 import {face193} from './face193.js';
-import {gazeFrames} from './gaze193.js';
+import {gazeFrames, pupil} from './gaze193.js';
 import {feeling} from './feel193.js';
 
 // A single owner for the live portrait. No input listeners, polling or
@@ -44,6 +44,23 @@ export function createCompanion() {
     el.dataset.feeling = mood;
     if (mood !== 'calm') timer = setTimeout(settle, mood === 'mate' ? 2040 : mood === 'focus' ? 780 : 1300);
   }
+  // A film only supplies the visible path. The next answer is never sent
+  // to the portrait. Rewinding invalidates any pending landing reaction.
+  function watch(samples, duration, mood) {
+    interrupt();
+    if (!enabled() || !pupils.animate) return;
+    const frames = samples.map(([offset,x,y],i) => pupil(offset,x,y,Math.min(i/2,1)));
+    if (frames.at(-1).offset < 1) frames.push({...frames.at(-1),offset:1});
+    el.dataset.tracking = 'yes';
+    const run = gaze = pupils.animate(frames,{duration,easing:'linear'});
+    function done(landed) {
+      if (run !== gaze) return;
+      gaze = null;
+      delete el.dataset.tracking;
+      if (landed && mood) react(mood);
+    }
+    run.finished.then(()=>done(true),()=>done(false));
+  }
   function prepare(chess, move, byPlayer) {
     interrupt();
     if (!enabled() || !move?.after || chess.fen() !== move.after) return reset();
@@ -74,5 +91,5 @@ export function createCompanion() {
       history = [...history.slice(-1), turn.move];
     };
   }
-  return {el, react, prepare, follow, reset, destroy};
+  return {el, react, prepare, follow, watch, reset, destroy};
 }

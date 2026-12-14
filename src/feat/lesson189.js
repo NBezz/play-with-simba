@@ -46,7 +46,7 @@ export function extras(m) {
   return {rook,victim};
 }
 
-export function animateMove(diagram,m,flipped,miniBoard,{rook,victim},factor=1,former) {
+export function animateMove(diagram,m,flipped,miniBoard,{rook,victim},factor=1,former,watch) {
   if(document.hidden || document.documentElement.dataset.lite || matchMedia('(prefers-reduced-motion: reduce)').matches)return;
   const square=s=>diagram.children[cell(s,flipped)];
   const mover=square(m.to).firstElementChild;
@@ -66,11 +66,14 @@ export function animateMove(diagram,m,flipped,miniBoard,{rook,victim},factor=1,f
     const dx=a%8-b%8,dy=Math.floor(a/8)-Math.floor(b/8);
     // Move the top player's king towards the centre too, clear of the frame.
     const sign=a<8&&b<8?-1:1;
+    const samples=watch && from===m.from ? [] : null;
     const frames=Array.from({length:17},(_,j)=>{
       const t=j/16,f=1-t*t*(3-2*t),rise=4*t*(1-t)*arc;
       // The diagram SVG spans 98% of a cell. Translate whole cell widths.
+      samples?.push([t*finish, b%8 + dx*f, Math.floor(b/8) + dy*f - sign*rise]);
       return {offset:t*finish,transform:'translate('+dx*f*100/.98+'%,'+(dy*f-sign*rise)*100/.98+'%) scale('+(1+rise*.19)+')',opacity:1};
     });
+    if(samples)watch(samples,duration);
     if(finish<1)frames.push({offset:1,transform:'none',opacity:0});
     return play(node,frames);
   };
