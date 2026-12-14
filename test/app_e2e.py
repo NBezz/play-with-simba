@@ -125,13 +125,39 @@ async def main():
             await pg.evaluate("for (const i of document.querySelectorAll('.story img[loading=lazy]')) i.loading = 'eager'"); await pg.wait_for_timeout(1500)
             off = await pg.evaluate("[...document.querySelectorAll('.story-media.offline')].map(f => [f.querySelector('img').getAttribute('src'), f.querySelector('.fine')?.textContent || ''])")
             check('Offline, the club photos give way to Simba with a note', off and all('simba-coach' in a and 'сети' in b for a, b in off), off[:2])
-            # Simba reads Hebrew only with a Hebrew voice: none on the phone, a note says how to add one
-            await pg.goto('about:blank'); await pg.goto(BASE + '/he-play-with-simba.html#learn-knight'); await pg.wait_for_timeout(1500)
-            await pg.evaluate("window.__said = []; speechSynthesis.getVoices = () => [{lang: 'en-US', localService: true, name: 'E'}]; speechSynthesis.speak = u => window.__said.push(u.text); 0")
-            await pg.click('.listen'); await pg.wait_for_timeout(500)
-            check('No Hebrew voice on the phone: Simba keeps quiet and says how to add one', await pg.evaluate("window.__said.length") == 0 and 'קול' in await pg.inner_text('body'))
-            await pg.evaluate("speechSynthesis.getVoices = () => [{lang: 'he-IL', localService: true, name: 'H'}]; 0"); await pg.click('.listen'); await pg.wait_for_timeout(300)
-            check('With a Hebrew voice Simba reads', await pg.evaluate("window.__said.length") == 1)
+            # Check the real lesson button and its exact speech request. Isolate the
+            # whole speech API: a plain fixture voice is not a native SpeechSynthesisVoice.
+            # Install before the feature check that decides whether the button exists.
+            await pg.goto('about:blank')
+            await pg.add_init_script("""(() => {
+              const mock = new EventTarget();
+              window.__said = [];
+              window.__languages = [{lang:'en-US', localService:true, name:'E'}];
+              mock.getVoices = () => window.__languages;
+              mock.cancel = () => {};
+              mock.speak = u => {
+                window.__said.push({lang:u.lang, name:u.voice?.name, text:u.text});
+                u.onend?.();
+              };
+              Object.defineProperty(window, 'speechSynthesis', {configurable:true, value:mock});
+              Object.defineProperty(window, 'SpeechSynthesisUtterance', {
+                configurable:true, value:class { constructor(text) { this.text = text; } }
+              });
+            })();""")
+            await pg.goto(BASE + '/he-play-with-simba.html#learn-knight')
+            await pg.wait_for_selector('.listen:visible')
+            expected = await pg.evaluate("""() => {
+              return document.querySelector('.listen').closest('.feedback').querySelector('.theme-what').textContent
+                + ' ' + document.querySelector('#panel-head .question').textContent + '.';
+            }""")
+            await pg.click('.listen')
+            await pg.wait_for_selector('.mission-banner.failed strong')
+            check('Without a Hebrew voice the lesson explains the missing voice', await pg.evaluate("window.__said.length") == 0 and 'קול' in await pg.inner_text('.mission-banner.failed strong'))
+            await pg.evaluate("window.__languages = [{lang:'he-IL', localService:true, name:'H'}]; 0")
+            await pg.click('.listen')
+            await pg.wait_for_function('window.__said.length > 0', timeout=5000)
+            said = await pg.evaluate('window.__said')
+            check('The lesson requests the Hebrew voice and exact text once (mock)', bool(re.search('[א-ת]', expected)) and said == [{'lang':'he-IL','name':'H','text':expected}], said)
             small = await b.new_page(viewport={'width': 360, 'height': 640})
             for pgname in ('play-with-simba', 'fr-play-with-simba', 'ru-play-with-simba'):
                 await small.goto(f'{BASE}/{pgname}.html'); await small.wait_for_timeout(800)

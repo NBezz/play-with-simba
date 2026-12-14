@@ -70,7 +70,7 @@ import bdWeek from './art/badge-week.webp?url';
 import {T, pick, prefix, PUZZLES, PLAYERS, STORIES, VOICE, DONATE, LANGS, OPENINGS, ARCHIVE_NAMES, PIECE_NAMES} from './content.js';
 
 const lang = LANGS.includes(document.documentElement.lang) ? document.documentElement.lang : 'en';
-const APP_VERSION = '185';
+const APP_VERSION = '186';
 // the last few script errors are kept in memory for the "report a problem" text (nothing is sent anywhere)
 const lastErrors = [];
 addEventListener('error', e => { lastErrors.push(String(e.message || e.error || 'error').slice(0, 160) + (e.lineno ? ' @' + e.lineno : '')); if (lastErrors.length > 8) lastErrors.shift(); });
@@ -982,14 +982,75 @@ function diploma(n, forWhat) {
 // (hw: src/feat/hw.js, loaded on demand)
 // (the browser's speech machinery is touched only when somebody asks to listen: on some systems merely calling it
 // starts a speech service, and a lesson must not depend on that)
-let spoke = false;
-const hush = () => { if (!spoke) return; try { speechSynthesis.cancel(); } catch {} };
+let spoke = false, stopLessonSpeech = null;
+const hush = () => {
+  if (mobileEdition) return stopLessonSpeech?.();
+  if (!spoke) return;
+  try { speechSynthesis.cancel(); } catch {}
+};
+// In a WebView the voice list can still be loading on the first tap. Keep one
+// request per lesson and never let a late callback mute a newer reading.
+function readLesson(text) {
+  hush();
+  let synth, audio, previous, timer, speaking = false;
+  const finish = (cancel = false) => {
+    if (stopLessonSpeech !== stop) return;
+    stopLessonSpeech = null;
+    clearTimeout(timer);
+    try { synth?.removeEventListener?.('voiceschanged', ready); } catch {}
+    if (cancel && speaking) try { synth.cancel(); } catch {}
+    try { if (audio?.type === 'playback') audio.type = previous; } catch {}
+  };
+  const stop = () => finish(true);
+  const failed = (missing = false) => {
+    if (stopLessonSpeech !== stop) return;
+    finish();
+    banner(missing ? t('voiceMissing') : pick([
+      'Could not read aloud. Tap to retry.', 'Не удалось прочитать вслух. Нажми ещё раз.',
+      'ההקראה לא הצליחה. אפשר לנסות שוב.', 'Lecture impossible. Appuie pour réessayer.'
+    ], lang), '', 'failed');
+  };
+  const ready = (last = false) => {
+    if (stopLessonSpeech !== stop || speaking) return;
+    try {
+      const voices = synth.getVoices() || [];
+      if (!voices.length && last !== true) return;
+      const matching = voices.filter(v => {
+        const code = String(v.lang).toLowerCase().split(/[-_]/)[0];
+        return code === lang || (lang === 'he' && code === 'iw');
+      });
+      const voice = matching.find(v => v.localService) || matching[0];
+      if (!voice) return failed(true);
+      clearTimeout(timer);
+      const u = new SpeechSynthesisUtterance(text);
+      u.lang = {en:'en-US', ru:'ru-RU', he:'he-IL', fr:'fr-FR'}[lang];
+      u.voice = voice;
+      u.rate = .92;
+      u.onend = () => finish();
+      u.onerror = e => e?.error === 'canceled' || e?.error === 'interrupted' ? finish() : failed();
+      try {
+        audio = navigator.audioSession;
+        if (audio) { previous = audio.type || 'ambient'; audio.type = 'playback'; }
+      } catch { audio = null; }
+      speaking = true;
+      synth.speak(u);
+    } catch { failed(); }
+  };
+  stopLessonSpeech = stop;
+  try {
+    synth = window.speechSynthesis;
+    synth.addEventListener?.('voiceschanged', ready);
+    timer = setTimeout(() => ready(true), 1800);
+    ready();
+  } catch { failed(); }
+}
 // Simba reads aloud only with a voice of the page's language: a phone without a Hebrew voice must not read Hebrew
 // with an English one. If the phone has voices but none of this language, a note says how to add one.
 const voiceFor = () => { try { const want = lang === 'he' ? ['he', 'iw'] : [lang], vs = speechSynthesis.getVoices() || [];
   const mine = vs.filter(v => want.some(w => String(v.lang).toLowerCase().replace('_', '-').startsWith(w)));
   return {any: vs.length > 0, voice: mine.find(v => v.localService) || mine[0] || null}; } catch { return {any: false, voice: null}; } };
 function speak(text) {
+  if (mobileEdition) return readLesson(text);
   spoke = true;
   try {
     const {any, voice} = voiceFor();

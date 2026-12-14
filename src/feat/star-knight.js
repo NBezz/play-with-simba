@@ -165,11 +165,24 @@ export class StarKnight {
     this.status = h('strong', {class:'sk-stage'});
     this.collected = h('b', {dir:'ltr'});
     this.left = h('b', {dir:'ltr'});
-    this.note = h('div', {class:'sk-note', role:'status', 'aria-live':'polite'});
+    this.note = h('div', {class:'sk-note', role:'status', 'aria-live':'polite', 'aria-atomic':'true'});
+    this.fill = h('span', {class:'sk-fill'});
     this.strip = h('div', {class:'sk-strip'}, this.chart.art, this.chart.name,
-      h('div', {class:'sk-metrics'}, h('span', {}, t('skStars'), this.collected), h('span', {}, t('skJumps'), this.left)));
+      h('div', {class:'sk-metrics', 'aria-live':'polite', 'aria-atomic':'true'},
+        h('span', {}, t('skStars'), this.collected), h('span', {}, t('skJumps'), this.left)),
+      h('span', {class:'sk-rail', 'aria-hidden':'true'}, this.fill));
     head.replaceChildren(h('div', {class:'sk-heading'}, h('h2', {class:'panel-title', text:t('skTitle')}), this.status), this.strip);
-    const btn = (cls, label, fn) => h('button', {type:'button', class:'sk-button sk-' + cls, onclick:fn, text:t(label)});
+    const btn = (cls, label, fn) => h('button', {type:'button', class:'sk-button sk-' + cls, text:t(label),
+      onclick:event => {
+        fn();
+        // Keep keyboard focus after a control is replaced, without scrolling on touch.
+        if (event?.detail === 0 && cls !== 'all' && !this.done) {
+          const sq = this.tip || this.trail.at(-1);
+          if (this.rewind) this.back.focus();
+          else if (board.focus) board.focus(sq);
+          else board.cells.get(sq).focus();
+        }
+      }});
     this.back = btn('undo','undo', () => this.undo());
     this.light = btn('hint','hint', () => this.hint());
     this.reset = btn('reset','skReset', () => this.open(this.level, this.day));
@@ -193,7 +206,7 @@ export class StarKnight {
     if (this.done || this.trail.length > this.route.budget) return;
     const {t,sound} = this.X;
     if (!this.moves.includes(sq)) {
-      this.note.textContent = t(this.route.blocked.includes(sq) ? 'skGoal' : 'skTry');
+      if (!this.rewind && !this.tip) this.note.textContent = t(this.route.blocked.includes(sq) ? 'skGoal' : 'skTry');
       return;
     }
     const pickup = this.remaining.includes(sq);
@@ -207,12 +220,17 @@ export class StarKnight {
     if (this.done || this.trail.length < 2) return;
     this.trail.pop(); this.draw();
   }
+  suggestUndo(needed) {
+    this.rewind = needed;
+    this.back.dataset.recommended = String(needed);
+    this.light.disabled = needed;
+    if (needed) this.note.textContent = this.X.t('skBack');
+  }
   hint() {
-    if (this.done) return;
-    const {t} = this.X;
+    if (this.done || this.rewind) return;
     const solution = solve(this.trail.at(-1), this.remaining, this.route.blocked);
     if (!solution || solution.length > this.route.budget + 2 - this.trail.length) {
-      this.note.textContent = t('skBack'); return;
+      this.suggestUndo(true); return;
     }
     this.usedHint = true; this.draw(solution[1]);
   }
@@ -272,14 +290,21 @@ export class StarKnight {
       if (el.getAttribute('aria-label') !== label) el.setAttribute('aria-label', label);
     }
     this.status.textContent = this.day ? t('skDaily') : t('skLevel',{n:this.level});
-    this.collected.textContent = (stars.length-this.remaining.length) + '/' + stars.length;
-    this.left.textContent = String(left);
+    const found = stars.length - this.remaining.length, tally = found + '/' + stars.length;
+    this.fill.style.width = (100 * found / stars.length) + '%';
+    if (this.collected.textContent !== tally) this.collected.textContent = tally;
+    if (this.left.textContent !== String(left)) this.left.textContent = String(left);
     this.light.hidden = this.back.hidden = this.done;
     this.back.disabled = this.trail.length === 1;
     this.next.hidden = !this.done;
     this.note.dataset.state = this.sky.dataset.state;
     this.dailyButton.hidden = !!(this.done && this.day);
+    this.tip = hint;
+    this.suggestUndo(left < this.remaining.length);
     if (this.done) this.celebrate();
-    else this.note.textContent = left < this.remaining.length ? t('skBack') : hint ? t('skHint', {sq:'\u2066'+hint+'\u2069'}) : t(blocked.length ? 'skGoal' : 'skGo');
+    else if (!this.rewind) {
+      const message = hint ? t('skHint', {sq:'\u2066'+hint+'\u2069'}) : t(blocked.length ? 'skGoal' : 'skGo');
+      if (this.note.textContent !== message) this.note.textContent = message;
+    }
   }
 }

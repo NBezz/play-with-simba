@@ -50,7 +50,7 @@
 .sk-sky[data-state=won]{box-shadow:inset 0 0 0 3px #ffe387}
 .sk-trace svg,.sk-token svg{display:block;width:100%;height:100%}
 .sk-token{position:absolute;left:0;top:0;height:12.5%;width:12.5%;display:grid;place-items:center}
-.sk-sky [hidden],.sk-actions [hidden]{display:none!important}
+.sk-sky [hidden],.sk-actions [hidden],.sk-links [hidden]{display:none!important}
 .sk-token.sk-star svg{width:74%;height:74%}
 .sk-token.sk-rock svg{width:70%;height:70%}
 .sk-knight svg{width:97%;height:97%}
@@ -60,6 +60,7 @@
 .sk-stage,.sk-metrics{font-size:.92rem;line-height:1.25;font-weight:700}
 .sk-stage{color:#26133e;background:#ffe192;padding:.26em .65em;border-radius:1em}
 .sk-strip{
+  position:relative;
   display:grid;grid-template-columns:auto minmax(0,1fr);align-items:center;gap:.23rem .6rem;
   width:100%;box-sizing:border-box;margin-top:.5rem;padding:.42rem .72rem .42rem .5rem;
   padding-inline:.5rem .72rem;text-align:start;color:#fff;
@@ -67,6 +68,9 @@
   border:1px solid #a5adfb82;border-radius:1rem;
 }
 [dir=rtl] .sk-strip{background:linear-gradient(248deg,var(--sk-edge),var(--sk-night) 54%,#121636)}
+.sk-rail{position:absolute;inset-inline:1rem;bottom:2px;height:3px;border-radius:3px;background:#a5adfb4d;pointer-events:none}
+.sk-fill{display:block;height:100%;border-radius:inherit;background:linear-gradient(90deg,#ffbc54,#fff6a6)}
+[dir=rtl] .sk-fill{background:linear-gradient(270deg,#ffbc54,#fff6a6)}
 .sk-emblem{grid-row:span 2;width:3.35rem;align-self:center;color:var(--sk-glint)}
 .sk-emblem svg,.sk-beacon svg{width:100%;display:block;aspect-ratio:1}
 .sk-journey,.sk-metrics{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:.14rem .4rem}
@@ -95,6 +99,8 @@
   line-height:1.22;cursor:pointer;-webkit-tap-highlight-color:transparent;touch-action:manipulation;
 }
 .sk-actions .sk-hint,.sk-links .sk-daily{color:#14283b;background:#a4fff2;border-color:#bbfff7}
+.sk-actions .sk-undo[data-recommended=true]{background:#ffe3ad;color:#26203d;border-color:#fff5d7}
+.sk-actions .sk-hint:disabled{background:#222354;color:#fff;border-color:#9aabed7a}
 .sk-actions .sk-next{background:#ffda62;color:#29173b;border-color:#fff1b4}
 .sk-button:disabled{opacity:.55;cursor:default}
 .sk-button:not(:disabled):active{transform:translateY(1px);box-shadow:none}
@@ -108,12 +114,28 @@
 }
 .sk-won-title{flex-basis:100%;font-size:1.15rem;color:#ffdf81;text-wrap:balance}
 .sk-award{font-size:.9rem;background:#ffde7d;color:#2b1546;font-weight:800;border-radius:1rem;padding:.12rem .65rem;white-space:nowrap}
+@media (max-width:600px){
+  /* Reserve room for two rows of actions, but let very short screens scroll
+     instead of shrinking the board below a comfortable playing size. */
+  html[data-app] #simba-app[data-level=stars] #board-host{
+    max-width:max(20rem,calc(100svh - 28rem - env(safe-area-inset-top) - env(safe-area-inset-bottom)));
+    margin-inline:auto
+  }
+  #simba-app[data-level=stars] .play-area{row-gap:.36rem}
+  #simba-app[data-level=stars] .board-controls{margin-top:.42rem}
+  .sk-links,.sk-actions{flex-wrap:nowrap;gap:.4rem;align-items:stretch}
+  .sk-links{margin-top:.36rem}
+  .sk-button{flex:1 1 0;padding:.32em .38em;font-size:.92rem;overflow-wrap:anywhere;text-wrap:balance}
+  .sk-actions .sk-undo{flex-grow:1.16}
+  .sk-note{font-size:.95rem;line-height:1.3}
+  .sk-note[data-state=won],.sk-note[data-state=out]{padding:.42rem .6rem}
+}
 @media (max-width:460px){
   #simba-app[data-level=stars] .panel-head{grid-template-columns:auto minmax(0,1fr);column-gap:.45rem}
   #simba-app[data-level=stars] .sk-heading .panel-title{font-size:clamp(1rem,4.3vw,1.22rem)}
   .sk-heading{gap:.2rem .4rem}
   .sk-stage{font-size:.8rem;padding:.24em .5em}
-  .sk-strip{gap:.14rem .4rem;padding:.34rem .45rem;margin-top:.35rem}
+  .sk-strip{gap:.06rem .4rem;padding:.2rem .45rem .42rem;margin-top:.22rem}
   .sk-beacon{width:1.17rem}
   .sk-chain{gap:.3rem}
   .sk-emblem{width:2.74rem}
@@ -121,8 +143,8 @@
   .sk-metrics{font-size:.81rem}
 }
 @media (max-width:390px){
-  .sk-actions{gap:.3rem}.sk-button{font-size:.86rem;padding-inline:.5em}
-  .sk-emblem{grid-row:span 1;width:2rem}
+  .sk-actions,.sk-links{gap:.3rem}.sk-button{font-size:.9rem;padding-inline:.25em}
+  .sk-emblem{grid-row:span 1;width:1.7rem}
   .sk-metrics{grid-column:1/-1}
 }
 @media (prefers-reduced-motion:no-preference){
