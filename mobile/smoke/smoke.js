@@ -114,6 +114,35 @@
     }
   }
   var playing = function (level) { return function () { var a = q('#simba-app'); return mode() === 'play' && a.dataset.level === level && X() && X().chess && moves() >= 2 && !a.hasAttribute('data-thinking'); }; };
+  function offlinePage() {
+    var meta = q('head meta[http-equiv="Content-Security-Policy"]');
+    var rules = meta ? meta.content.split(';').map(function (s) { return s.trim().split(/\s+/); }) : [];
+    check('offline connections and images only', ['connect-src', 'img-src'].every(function (name) {
+      var rule = rules.find(function (r) { return r[0] === name; });
+      return rule && rule.includes("'self'") && rule.slice(1).every(function (token) { return ["'self'", 'data:', 'blob:'].includes(token); });
+    }) && q('head meta[http-equiv="x-dns-prefetch-control"][content="off"]'));
+    // Hidden carousel images may still be lazy. Inspect their sources without starting a load.
+    var art = document.querySelectorAll('#stories .story-media img');
+    check('story illustrations use packaged assets', art.length >= 4 && Array.prototype.every.call(art, function (img) {
+      var url = new URL(img.getAttribute('src') || '', location.href);
+      return !img.hasAttribute('data-photo') && url.protocol === location.protocol && url.host === location.host && url.pathname.startsWith('/play-with-simba/');
+    }));
+    check('the two illustrated puzzle stories have complete boards', ['sarana', 'erigaisi'].every(function (id) {
+      var board = q('#story-' + id + ' .story-media .mini-board');
+      return board && board.getAttribute('aria-label') && board.querySelectorAll('.sq').length === 64 && board.querySelector('.sq svg');
+    }));
+  }
+  async function privacyNotice() {
+    var settings = q('#style-toggle');
+    if (settings) settings.click();
+    var open = q('button#privacy-open');
+    if (open) open.click();
+    var dialog = q('.privacy-dialog[open]'), body = dialog && dialog.querySelector('.privacy-body');
+    var local = body && body.textContent.includes('nbezman@tsamerethashivyon.com') && !body.textContent.includes('lichess.org') && !dialog.querySelector('a');
+    var close = dialog && dialog.querySelector('button');
+    if (close) close.click();
+    check('mobile privacy notice opens locally and closes', local && close && await until(function () { return !q('.privacy-dialog'); }, 3000));
+  }
   async function run() {
     out('START ' + navigator.userAgent + ' wasm=' + (typeof WebAssembly) + ' platform=' + (ANDROID ? 'android' : 'other'));
     check('the game page is drawn', await until(function () { return q('#simba-app') && q('#simba-app').dataset.mode; }, 20000));
@@ -122,6 +151,7 @@
     var S = window.Capacitor.Plugins.SplashScreen; if (S && S.hide) { try { await S.hide(); } catch (e) {} } await wait(800);
     if (document.fonts && document.fonts.ready) await document.fonts.ready;
     await shot('home', function () { var hero = q('#simba-app .hero'); return mode() === 'home' && hero && hero.offsetHeight > 0 && (q('.start-buttons:not([hidden])') || q('.first-run')); });
+    offlinePage();
     var P = window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.Preferences;
     if (P) { try { await P.set({key: 'smoke', value: 'ok'}); var r = await P.get({key: 'smoke'}); check('the app keeps its own copy of the progress', r && r.value === 'ok', JSON.stringify(r)); } catch (e) { check('the app keeps its own copy of the progress', false, String(e)); } }
     else check('the app keeps its own copy of the progress', false, 'no Preferences plugin');
@@ -185,6 +215,7 @@
     // the board's styles reached the squares (whether the phone really paints them, the screenshots show)
     var dark = q('#board-host .square.dark'), cs = dark ? getComputedStyle(dark) : null;
     check('the board squares have their colours', cs && (cs.backgroundImage !== 'none' || !/rgba\(0, 0, 0, 0\)|rgb\(0, 0, 0\)/.test(cs.backgroundColor)), cs ? cs.backgroundImage.slice(0, 60) : 'no dark square');
+    await privacyNotice(); // after all screenshot handshakes and gameplay checks
     check('no script errors', errors.length === 0, errors.slice(0, 3).join(' | '));
     out('DONE ' + pass + '/' + all);
   }
