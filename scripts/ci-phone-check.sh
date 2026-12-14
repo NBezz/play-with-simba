@@ -76,7 +76,7 @@ if [ "$kind" = ios ]; then
   # One SHOT -> two consistent captures -> one exact ACK -> HELD. The simulator's
   # wall clock is irrelevant. Never accept a previous run, an old screen or a late frame.
   if ! python3 -u - "$dev" "$out" "$ios_prefs" "$ios_ack" "$ios_run" <<'PY'
-import collections, plistlib, re, struct, subprocess, sys, time
+import collections, os, plistlib, re, secrets, struct, subprocess, sys, time
 from pathlib import Path
 dev, output, prefs, reply, run = sys.argv[1:]
 out, ack = Path(output), Path(reply)
@@ -93,10 +93,27 @@ def read():
         return []
     return [s[12:].rsplit(' @', 1)[0] for s in value.split(' ;; ') if s.startswith('SIMBA-SMOKE ')]
 
-def frame():
+web_frames = os.getenv('SIMBA_WEBVIEW_FRAMES') == '1'
+print('Capturing', 'the game in WKWebView' if web_frames else 'the simulator screen')
+def frame(step, deadline):
     candidate.unlink(missing_ok=True)
-    subprocess.run(['xcrun', 'simctl', 'io', dev, 'screenshot', str(candidate)],
-                   check=True, timeout=45, capture_output=True)
+    if web_frames:
+        # A fresh challenge per capture, including the second stability sample.
+        token = secrets.token_hex(8)
+        request = Path(str(ack) + '.request')
+        result = Path(str(ack) + '.' + token + '.png')
+        tmp = Path(str(request) + '.new')
+        tmp.write_text(f'{token} {step}')
+        tmp.replace(request)
+        limit = min(deadline, time.monotonic() + 25)
+        while not result.exists() and time.monotonic() < limit:
+            time.sleep(.18)
+        if not result.exists(): raise ValueError('no matching WKWebView frame for ' + step)
+        candidate.write_bytes(result.read_bytes())
+        result.unlink()
+    else:
+        subprocess.run(['xcrun', 'simctl', 'io', dev, 'screenshot', str(candidate)],
+                       check=True, timeout=45, capture_output=True)
     with candidate.open('rb') as f: header = f.read(24)
     if not header.startswith(b'\x89PNG\r\n\x1a\n') or len(header) != 24: raise ValueError('invalid PNG')
     w, h = struct.unpack_from('>II', header, 16)
@@ -129,7 +146,7 @@ def capture(step, active):
     while time.monotonic() < end:
         time.sleep(.8)
         try:
-            sample = frame()
+            sample = frame(step, end)
             for earlier, other in samples.items():
                 if changed(sample, other) < .005: raise ValueError('same as ' + earlier)
             if prev is None or changed(sample, prev) > .02:
@@ -195,7 +212,12 @@ finally: bmp.unlink(missing_ok=True)
 PY
   then
     read_log | tee "$out/full.log" "$out/result.txt"
-    shot timeout; thumb timeout
+    if [ "${SIMBA_WEBVIEW_FRAMES:-0}" = 1 ]; then
+      if [ -s "$out/candidate.png" ]; then thumb candidate; fi
+      for file in "$out"/[0-9]-*.png; do [ -s "$file" ] && thumb "$(basename "$file" .png)"; done
+    else
+      shot timeout; thumb timeout
+    fi
     exit 1
   fi
   lines=$(read_log | grep -o 'SIMBA-SMOKE.*')

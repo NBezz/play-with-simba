@@ -123,11 +123,34 @@ jobs:
         working-directory: mobile
         run: |
           SIMBA_SMOKE=1 npm run www && npx cap sync ios
+          # Instrument only the temporary simulator test build. Always restore the checked-in file.
+          source_file="$PWD/ios/App/App/CapacitorView.swift"
+          original=$(mktemp)
+          cp "$source_file" "$original"
+          trap 'cp "$original" "$source_file"; rm -f "$original"' EXIT
+          test -f ios/App/App/public/smoke.js
+          python3 - "$source_file" <<'PYBRIDGE'
+          from pathlib import Path
+          import sys
+          src = Path(sys.argv[1])
+          s = src.read_text()
+          line = '        CAPBridgeViewController()'
+          assert s.count(line) == 1
+          init = """        let vc = CAPBridgeViewController()
+                  #if targetEnvironment(simulator) && SIMBA_SMOKE
+                  SimbaFrame.watch(vc)
+                  #endif
+                  return vc"""
+          src.write_text(s.replace(line, init) + Path("smoke/SimbaFrame.swift").read_text())
+          PYBRIDGE
           cd ios/App && xcodebuild -project App.xcodeproj -scheme App -configuration Debug -sdk iphonesimulator \
             -destination 'generic/platform=iOS Simulator' -derivedDataPath build \
+            SWIFT_ACTIVE_COMPILATION_CONDITIONS='$(inherited) SIMBA_SMOKE' \
             CODE_SIGN_STYLE=Manual CODE_SIGN_IDENTITY=- DEVELOPMENT_TEAM= PROVISIONING_PROFILE_SPECIFIER= build | tail -5
           test "${PIPESTATUS[0]}" = 0
       - name: Run the phone check on iPhone
+        env:
+          SIMBA_WEBVIEW_FRAMES: '1'
         run: ./scripts/ci-phone-check.sh ios mobile/ios/App/build/Build/Products/Debug-iphonesimulator/App.app
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         if: always()

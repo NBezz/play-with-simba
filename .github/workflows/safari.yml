@@ -18,6 +18,9 @@ jobs:
       matrix:
         browser: [webkit, chromium]
     env:
+      # Linux runners have no speakers. Give OpenAL a clocked null sink instead
+      # of probing PipeWire/ALSA on every first move. Keep the game's audio code enabled.
+      ALSOFT_DRIVERS: 'null'
       BROWSER: ${{ matrix.browser }}
       # WebKit's own messages (a crash's signal and reason) go to the log, to find why its page process dies on CI
       DEBUG: ${{ matrix.browser == 'webkit' && 'pw:browser' || '' }}
