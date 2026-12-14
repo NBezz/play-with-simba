@@ -93,7 +93,7 @@ export function flightPlan(board, {el, from, to}, vault, capture) {
     {offset:1,transform:board.tf(to)});
   if (shadow.length) shadow.push({offset:1,transform:pose(u,v),opacity:0});
   if (tail.length) tail.push({...tail[tail.length - 1],offset:1,opacity:0});
-  return {piece,shadow,tail:tail.map(({angle,...frame})=>frame),duration,hop,type};
+  return {piece,shadow,tail:tail.map(({angle,...frame})=>frame),duration,hop,type,points};
 }
 
 // Only adjacent squares can share a clasp. This excludes undoing a castle

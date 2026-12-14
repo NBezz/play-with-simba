@@ -11,6 +11,7 @@ import bishop from '../art/pieces/wb.webp?url';
 import rook from '../art/pieces/wr.webp?url';
 import queen from '../art/pieces/wq.webp?url';
 import king from '../art/pieces/wk.webp?url';
+import {createCompanion} from './companion193.js';
 import {makeStudio} from './studio189.js';
 
 const pictures = {
@@ -29,6 +30,11 @@ export function dressHome({h, lang, today, setMode, buttons, rewardButton}) {
     figures:[pawn, knight, bishop, rook, queen, king]});
   cover.append(title, portrait, h('i', {class:'glint188', 'aria-hidden':'true'}), club);
   const quick = home.querySelector('.first-run');
+  const pet = createCompanion();
+  const greet = {en:'Say hello to Simba',ru:'Поздороваться с Симбой',he:'להגיד שלום לסימבה',fr:'Dire bonjour à Simba'};
+  let wave = false;
+  cover.append(h('button',{class:'s193-home',type:'button','aria-label':greet[lang] || greet.en,
+    onclick:() => pet.react((wave = !wave) ? 'hello' : 'cheer')},pet.el));
   for (const kind of ['play', 'minis', 'daily', 'learn', 'hw', 'puzzle', 'games']) {
     const current = buttons.querySelector(kind === 'minis' ? '[data-minis]' : '[data-start="' + kind + '"]');
     if (current) buttons.append(current);

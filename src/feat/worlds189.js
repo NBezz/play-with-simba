@@ -1,3 +1,4 @@
+import {createCompanion} from './companion193.js';
 // Illustration and ambient score share one local setting. Never change the colour of puzzle squares.
 import {configureScore, scoreCapabilities, accentScore} from './score189.js';
 import {coastRail} from './coast190.js';
@@ -118,6 +119,11 @@ function choose(key,value){
 function mount(X){
   env=X;state=read();
   installCinema(X);
+  const panel = X.app.querySelector('.simba-face');
+  if (panel) {
+    tutor = createCompanion();
+    panel.replaceChildren(tutor.el);
+  }
   const {h,app,boardHost,lang}=X,word=k=>X.pick(names[k],lang);
   const header=boardHost.querySelector('.frame-label.top');
   header.prepend(h('i',{class:'world-rail','aria-hidden':'true'}));
@@ -133,7 +139,7 @@ function mount(X){
   }
   // One passive signature even on compact phones where Echo hides its board trim.
   const onMode=()=>{
-    resetFace?.();
+    tutor?.reset();
     if(app.dataset.level==='echo'){
       const note=app.querySelector('.echo-note');
       if(note)note.dataset.club=tag.textContent;
@@ -176,34 +182,29 @@ function settings(){
     ...group('light',['clock','day','night'],'light'),options,
     !sound.on&&options.childElementCount?h('small',{text:word('muted')}):null);
 }
-// The panel portrait is the club's original layered SVG. Change only its
-// expression, independently of whether the device is playing audio.
-const mouths={
-  right:'M100 131v3M89 134Q99 149 112 133Q101 138 89 134Z',
-  win:'M87 133Q100 159 113 133Q100 137 87 133Z',
-  check:'M95 140a5 5 0 1 0 10 0a5 5 0 1 0-10 0',
-  wrong:'M100 131v4M91 139Q96 141 102 138Q107 136 111 138'
-};
-let resetFace;
+// Keep the HUD face in the document. Replacing it on each clock tick
+// would restart blinks and erase the reaction just as the reply begins.
+let tutor;
+function seat(board, hud) {
+  if (!board.companion193) {
+    const cat = board.companion193 = createCompanion();
+    hud.replaceChildren(env.h('span',{class:'hud-face cat','aria-hidden':'true'},cat.el));
+    cat.react('hello');
+  } else {
+    while (hud.childElementCount > 1) hud.lastElementChild.remove();
+  }
+}
+function leave(board) {
+  board?.companion193?.destroy();
+  if (board) delete board.companion193;
+}
 function react(kind) {
   accentScore(kind);
-  if (!env || !Object.prototype.hasOwnProperty.call(mouths,kind)) return;
-  const face=env.app.querySelector('.simba-face svg');
-  const lip=face?.querySelector('.td-mouth') || face?.querySelector('path[d^="M100 131v3M90"]');
-  if(!lip)return;
-  resetFace?.();
-  const original=lip.getAttribute('d'),fill=lip.getAttribute('fill');
-  face.dataset.mood=kind;
-  lip.classList.add('td-mouth');
-  lip.setAttribute('d',mouths[kind]);
-  lip.setAttribute('fill',kind==='wrong'?'none':'#e65864');
-  const timer=setTimeout(()=>resetFace?.(),kind==='win'?1850:1150);
-  resetFace=()=>{
-    clearTimeout(timer);
-    delete face.dataset.mood;
-    lip.setAttribute('d',original);
-    lip.setAttribute('fill',fill);
-    resetFace=null;
-  };
+  if (!tutor || env.app.dataset.mode === 'play') return;
+  const streak = env.app.dataset.mode === 'arcade' && env.controller?.combo;
+  if (kind === 'right') tutor.react(streak === 3 || (streak && streak % 5 === 0) ? 'cheer' : 'spark');
+  if (kind === 'win') tutor.react('mate');
+  if (kind === 'wrong') tutor.react('kind');
+  if (kind === 'check') tutor.react('focus');
 }
-export const world189={mount,settings,accentScore:react,replayButton};
+export const world189={mount,settings,accentScore:react,replayButton,seat,leave};

@@ -73,7 +73,7 @@ import bdWeek from './art/badge-week.webp?url';
 import {T, pick, prefix, PUZZLES, PLAYERS, STORIES, VOICE, DONATE, LANGS, OPENINGS, ARCHIVE_NAMES, PIECE_NAMES} from './content.js';
 
 const lang = LANGS.includes(document.documentElement.lang) ? document.documentElement.lang : 'en';
-const MOBILE_APP_VERSION = '192';
+const MOBILE_APP_VERSION = '193';
 const APP_VERSION = mobileEdition ? MOBILE_APP_VERSION : '186';
 // the last few script errors are kept in memory for the "report a problem" text (nothing is sent anywhere)
 const lastErrors = [];
@@ -468,7 +468,7 @@ function flyCapture(move, byPlayer) {
 
 // ---------- game HUD: who plays, what they have taken ----------
 const VALUE = {p: 1, n: 3, b: 3, r: 5, q: 9, k: 0};
-function hideHud() { board?.setTension?.(null); for (const el of document.querySelectorAll('.hud, .eval-bar')) el.hidden = true; }
+function hideHud() { if (mobileEdition) world189.leave(board); board?.setTension?.(null); for (const el of document.querySelectorAll('.hud, .eval-bar')) el.hidden = true; }
 function renderHud(chess, colour, levelName, thinking) {
   const taken = {w: [], b: []};
   for (const m of chess.history({verbose: true})) if (m.captured) taken[m.color].push(m.captured);
@@ -482,16 +482,18 @@ function renderHud(chess, colour, levelName, thinking) {
     el.classList.toggle('is-thinking', isSimba && thinking);
     const diff = score(c) - score(c === 'w' ? 'b' : 'w');
     const pieces = taken[c].slice().sort((a, b) => order.indexOf(a) - order.indexOf(b));
-    el.innerHTML = '';
+    // Keep the live portrait mounted across clock, score and thinking updates.
+    if (mobileEdition && isSimba) world189.seat(board,el);
+    else el.innerHTML = '';
     el.append(
-      (() => {
+      ...(mobileEdition && isSimba ? [] : [(() => {
         const f = h('span', {class: 'hud-face' + (isSimba ? ' cat' : ' you'), 'aria-hidden': 'true'});
         // Simba's face in the bar follows the game: his level face, fired up when he is winning, shocked when he is losing
         const mood = isSimba && controller?.level ? (controller.simbaMood?.() || 'calm') : null;
         if (mood) { f.dataset.mood = mood; f.append(h('img', {src: mood === 'winning' ? THUMB.master : mood === 'losing' ? thShock : THUMB[controller.level], alt: '', width: 40, height: 40})); }
         else f.innerHTML = isSimba ? simbaSVG() : pieceSVG(c + 'k');
         return f;
-      })(),
+      })()]),
       h('span', {class: 'hud-name'}, h('strong', {text: who}),
         h('small', {class: active ? 'hud-state on' : 'hud-state', text: isSimba ? (thinking ? t('thinkingShort') + '…' : levelName) : (active ? t('yourMove') + (chess.inCheck() ? ' · ' + t('check') : '') : t(c === 'w' ? 'white' : 'black'))})),
       (() => { const box = h('span', {class: 'hud-taken', 'aria-label': ''}); box.innerHTML = pieces.map(p => pieceSVG((c === 'w' ? 'b' : 'w') + p, 'mini')).join(''); return box; })(),
@@ -552,6 +554,7 @@ function simbaNap(on) {
   if (cat) { if (on) requestAnimationFrame(() => cat.classList.add('show')); else { cat.classList.remove('show'); setTimeout(() => { if (!cat.classList.contains('show')) cat.remove(); }, 500); } }
 }
 function simbaPeek(on) {
+  if (mobileEdition && board.companion193) return;
   let cat = $('.cat-peek');
   // at the Grandmaster level it is the grandmaster who peeks out while Stockfish thinks
   const pose = controller?.level === 'gm' ? 'gm' : 'think';

@@ -345,14 +345,12 @@ class PlayController {
     this.clockCommit(this.colour, at);
     board.clearArrows(); this.whyEl?.replaceChildren();
     const token = this.token;
-    if (move.captured === 'q' || move.captured === 'r') setTimeout(() => { if (X.controller === this) catPop('shock'); }, 420);
+    if (storeBundle) board.companion193?.prepare(this.chess, move, true);
+    else if (move.captured === 'q' || move.captured === 'r') setTimeout(() => { if (X.controller === this) catPop('shock'); }, 420);
     await board.set({last: {from, to}});
     if (token !== this.token || X.controller !== this) return;
     announce(moveWords(move));
     this.remark(move, true);
-    if (typeof __SIMBA_NATIVE__ !== 'undefined' && __SIMBA_NATIVE__ && !this.chess.isGameOver() &&
-        !document.documentElement.dataset.lite && !(move.captured === 'q' || move.captured === 'r') &&
-        (move.promotion || move.san.includes('+') || move.san.startsWith('O-O'))) catPop(move.promotion ? 'trophy' : 'hello');
     this.clockResume();
     if (this.checkOver()) return;
     this.botTurn();
@@ -405,6 +403,7 @@ class PlayController {
       move = this.chess.move(legal[Math.floor(Math.random() * legal.length)]);
     }
     this.clockCommit(move.color, performance.now());
+    if (storeBundle) board.companion193?.prepare(this.chess, move, false);
     await board.set({last: {from: move.from, to: move.to}});
     if (token !== this.token) return;
     this.clockResume();

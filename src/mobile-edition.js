@@ -23,3 +23,4 @@ import './feat/lagoon190.css';
 import './feat/cinema190.css';
 import './feat/feedback191.css';
 import './feat/light192.css';
+import './feat/companion193.css';

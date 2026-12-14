@@ -101,9 +101,21 @@
     await until(function () { return mode() === 'play' && q('#simba-app').dataset.level === level && X() && X().chess; }, 10000);
     // Two real openings: 1.e4 e5 can otherwise give identical images at both levels.
     var master = level === 'gm';
-    await wait(1200); tap(master ? 'd2' : 'e2'); await wait(300); tap(master ? 'd4' : 'e4');
+    await wait(1200);
+    var face = q('.hud.top .s193'), tracked = 0;
+    var watch = new MutationObserver(function (changes) {
+      changes.forEach(function (c) { if (c.oldValue === null) tracked++; });
+    });
+    if (face) watch.observe(face, {attributes:true, attributeOldValue:true, attributeFilter:['data-tracking']});
+    tap(master ? 'd2' : 'e2'); await wait(300); tap(master ? 'd4' : 'e4');
     check(label + ': Simba answers the first move', await until(function () { return moves() >= 2; }, 45000), 'moves ' + (X() ? moves() : '?'));
     check(label + ': first move on the board', X().chess.history()[0] === (master ? 'd4' : 'e4'));
+    watch.disconnect();
+    check(label + ': one live companion stays mounted', face && face === q('.hud.top .s193') &&
+      face.querySelector('.s193-pupils') && face.querySelector('.s193-ear-r') && face.querySelector('.s193-tail') &&
+      face.getBoundingClientRect().width >= 26 && document.querySelectorAll('.hud.top .s193').length === 1);
+    if (!document.documentElement.dataset.lite && !matchMedia('(prefers-reduced-motion: reduce)').matches)
+      check(label + ': gaze follows the opening', tracked > 0, 'flights=' + tracked);
     if (master) {
       // 2.Nf3 is legal after every legal reply to 1.d4. Exercise the second turn too.
       await until(function () { return !q('#simba-app').hasAttribute('data-thinking'); }, 10000);
@@ -153,7 +165,11 @@
     await shot('home', function () { var hero = q('#simba-app .hero'); return mode() === 'home' && hero && hero.offsetHeight > 0 && (q('.start-buttons:not([hidden])') || q('.first-run')); });
     offlinePage();
     var cat = q('.sunset188 img.champ188');
-    check('home portrait is loaded locally', cat && await until(function () { return cat.naturalWidth > 0 && cat.getBoundingClientRect().width > 60; }, 3500));
+    var pet = q('.sunset188 .s193-home svg');
+    check('home portrait is loaded locally', cat && await until(function () {
+      return cat.naturalWidth > 0 && (cat.getBoundingClientRect().width > 60 ||
+        (pet && pet.querySelector('.s193-pupils') && pet.getBoundingClientRect().width > 60));
+    }, 3500));
     var cinema = q('.hero-text .cine-launch');
     if (cinema) cinema.click();
     check('cinema and four films', q('.cine190[open]') && document.querySelectorAll('.cine190 select option').length === 4);
@@ -199,6 +215,7 @@
     var dok = await until(daily, 45000);
     check('the puzzle of the day', dok, dok ? '' : 'mode=' + mode() + ' hash=' + location.hash + ' head=' + ((q('#panel-head') || {}).textContent || '').slice(0, 60) + ' errors=' + errors.slice(0, 2).join(' | '));
     await shot('daily', daily);
+    check('coach replaces game companion in daily puzzle', q('.simba-face .s193-blink') && !window.__simba.board.companion193);
     var demo = q('#panel .learn-entry .td-launch'), beforeDemo = dok && X().chess.fen();
     if (demo) demo.click();
     check('Fork lesson marks the king and queen', !!q('.td-film[open] .td-rays') && document.querySelectorAll('.td-rays g').length === 2 && document.querySelectorAll('.td-film .sq').length === 64);

@@ -1,0 +1,79 @@
+/* All motion is local to the cat. No filters or animated lighting on the board. */
+.s193,.s193>svg{display:block;width:100%;height:100%;overflow:visible;pointer-events:none}
+.s193{position:relative;isolation:isolate}
+.s193 g,.s193 path{transform-box:view-box}
+.s193-head{transform-origin:100px 148px}
+.s193-ear-l{transform-origin:48px 63px}
+.s193-ear-r{transform-origin:152px 63px}
+.s193-paws{transform-origin:100px 191px}
+.s193-tail{transform-origin:153px 179px}
+.s193-blink,.s193-squint{transform-origin:100px 100px}
+.s193-brow-l{transform-origin:64px 74px}
+.s193-brow-r{transform-origin:136px 74px}
+.s193-glasses{transform-origin:100px 44px}
+.s193-pupils{transform:translateY(2px)}
+.s193-stars{transform-origin:100px 84px}
+.s193 :is(.s193-stars,.s193-squint,.s193-o,.s193-joy){opacity:0}
+.s193:is([data-feeling=mate],[data-feeling=cheer],[data-feeling=hello]) .s193-joy,
+.s193:is([data-feeling=spark],[data-feeling=mate],[data-feeling=cheer]) .s193-stars,
+.s193[data-feeling=spark] .s193-o{opacity:1}
+.s193[data-feeling=focus] .s193-brow-l{transform:translateY(4px) rotate(18deg)}
+.s193[data-feeling=focus] .s193-brow-r{transform:translateY(4px) rotate(-18deg)}
+.s193[data-feeling=kind] .s193-brow-l{transform:rotate(-19deg)}
+.s193[data-feeling=kind] .s193-brow-r{transform:rotate(19deg)}
+.s193[data-feeling=kind] .s193-ear-l{transform:rotate(-25deg)}
+.s193[data-feeling=kind] .s193-ear-r{transform:rotate(25deg)}
+.s193[data-feeling=kind] .s193-blink{transform:scaleY(.86)}
+.s193[data-feeling=spark] .s193-brow-l{transform:translateY(-6px) rotate(-8deg)}
+.s193[data-feeling=spark] .s193-brow-r{transform:translateY(-3px)}
+.s193[data-feeling=spark] .s193-blink{transform:scaleY(1.08)}
+.s193[data-feeling=hello] .s193-brow-r{transform:translateY(-5px) rotate(8deg)}
+#simba-app .hud-face.cat:has(.s193),#simba-app .simba-face:has(.s193){
+  background:radial-gradient(ellipse at 46% 80%,#197f92,#252656 78%);padding:0;animation:none;overflow:visible
+}
+#simba-app .hud-face.cat:has(.s193){width:42px;margin-inline-end:2px;box-shadow:none;background:none}
+#simba-app .hud-face.cat .s193{position:absolute;width:42px;height:42px}
+#simba-app .hud-face.cat:has(.s193){position:relative}
+#simba-app .hud-face.cat .s193::before{
+  content:'';position:absolute;inset:10% 4% 5%;background:#363b73;border-radius:50%;z-index:-1
+}
+#simba-app .hud-face.cat .s193:is([data-feeling=mate],[data-feeling=cheer],[data-feeling=spark])::before{
+  background:#ffbf34;box-shadow:0 0 9px #ffbb4899
+}
+#simba-app .sunset188 button.s193-home{display:none}
+@media (prefers-reduced-motion:no-preference){
+  html:not([data-lite]) #simba-app .hero-text:not(:has(.first-run)) .sunset188:has(.st189-hero [data-pose=grandmaster]) button.s193-home{
+    display:block;position:absolute;inset-inline-end:3%;inset-block-end:7%;width:41%;height:86%;pointer-events:auto;cursor:pointer;
+    background:none;border:0;box-shadow:none;padding:0;margin:0;clip-path:none;z-index:2
+  }
+  html:not([data-lite]) .hero-text:not(:has(.first-run)) .st189-hero [data-pose=grandmaster] img{display:none}
+  html:not([data-lite]) .s193:not([data-tracking]):is([data-feeling=calm],[data-feeling=hello]) .s193-blink{animation:s193-blink 6.8s ease-in-out infinite}
+  html:not([data-lite]) .s193:not([data-tracking])[data-feeling=calm] .s193-ear-l{animation:s193-listen 7.2s ease infinite}
+  html:not([data-lite]) .s193:not([data-tracking])[data-feeling=calm] .s193-ear-r{animation:s193-listen 7.2s -4.5s ease infinite reverse}
+  html:not([data-lite]) .s193 .s193-tail{animation:s193-sway 3.8s ease-in-out infinite}
+  html:not([data-lite]) .s193 :is(.s193-brow-r,.s193-brow-l,.s193-ear-l,.s193-ear-r,.s193-head){transition:transform .21s ease-out}
+  html:not([data-lite]) .s193[data-feeling=kind] .s193-head{transform:translateY(4px) rotate(9deg)}
+  html:not([data-lite]) .s193[data-feeling=focus] .s193-head{transform:translateY(3px) rotate(-4deg)}
+  html:not([data-lite]) .s193[data-feeling=hello] .s193-head{animation:s193-greet 1.2s ease-in-out}
+  html:not([data-lite]) .s193:is([data-feeling=hello],[data-feeling=spark]) .s193-ear-l{transform:rotate(12deg)}
+  html:not([data-lite]) .s193:is([data-feeling=hello],[data-feeling=spark]) .s193-ear-r{transform:rotate(-10deg)}
+  html:not([data-lite]) .s193:is([data-feeling=mate],[data-feeling=cheer],[data-feeling=hello]) .s193-tail{animation:s193-flick .52s ease-in-out 2}
+  html:not([data-lite]) .s193:is([data-feeling=mate],[data-feeling=cheer],[data-feeling=spark]) .s193-head{animation:s193-lift .64s ease-out}
+  html:not([data-lite]) .s193:is([data-feeling=mate],[data-feeling=cheer],[data-feeling=spark]) .s193-glasses{animation:s193-bounce .65s ease-in-out}
+  html:not([data-lite]) .s193:is([data-feeling=mate],[data-feeling=cheer],[data-feeling=spark]) .s193-stars{animation:s193-shine .94s ease-out both}
+  html:not([data-lite]) .s193:is([data-feeling=mate],[data-feeling=cheer]) .s193-blink{animation:s193-laugh .84s ease-in-out}
+  html:not([data-lite]) .s193:is([data-feeling=mate],[data-feeling=cheer]) .s193-squint{animation:s193-grin .84s ease-in-out}
+  html:not([data-lite]) .s193[data-feeling=mate] .s193-paws{animation:s193-paws .37s .15s ease-in-out 3}
+  html:not([data-lite]) .s193[data-feeling=mate] .s193-stars{animation-iteration-count:2}
+}
+@keyframes s193-blink{0%,29%,32%,79%,82%,84%,87%,100%{transform:none}30.4%,80.3%,85.3%{transform:scaleY(.06)}}
+@keyframes s193-listen{0%,28%,34%,37%,42%,100%{transform:none}31%{transform:rotate(-16deg)}39%{transform:rotate(8deg)}}
+@keyframes s193-sway{0%,100%{transform:rotate(-8deg)}45%{transform:rotate(6deg)}72%{transform:rotate(2deg)}}
+@keyframes s193-flick{0%,100%{transform:none}25%{transform:rotate(12deg)}75%{transform:rotate(-18deg)}}
+@keyframes s193-greet{0%,100%{transform:none}26%{transform:rotate(-9deg)}58%{transform:translateY(-5px) rotate(6deg)}}
+@keyframes s193-lift{0%,100%{transform:none}13%{transform:translateY(5px) scale(1.03,.94)}42%{transform:translateY(-9px) rotate(-5deg)}75%{transform:translateY(2px) rotate(2deg)}}
+@keyframes s193-bounce{0%,24%,100%{transform:none}50%{transform:translateY(-6px) rotate(4deg)}75%{transform:translateY(1px)}}
+@keyframes s193-shine{0%{transform:scale(.6);opacity:0}25%{transform:scale(1.03);opacity:1}62%{opacity:1}100%{transform:translateY(-8px) scale(1.1);opacity:0}}
+@keyframes s193-laugh{0%,12%,88%,100%{transform:none;opacity:1}19%,81%{transform:scaleY(.05);opacity:0}}
+@keyframes s193-grin{0%,16%,85%,100%{opacity:0}21%,80%{opacity:1}}
+@keyframes s193-paws{0%,100%{transform:none}50%{transform:translateY(-12px) scaleX(.94)}}

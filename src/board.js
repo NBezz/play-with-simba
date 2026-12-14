@@ -176,7 +176,7 @@ export class Board {
   }
 
   set({chess, orientation = this.orientation, interactive, mover, last} = {}) {
-    if (typeof __SIMBA_NATIVE__ !== 'undefined' && __SIMBA_NATIVE__ && ((chess && chess !== this.chess) || orientation !== this.orientation || reduced())) { this.stopFlight?.(); this.check192?.clear(); }
+    if (typeof __SIMBA_NATIVE__ !== 'undefined' && __SIMBA_NATIVE__ && ((chess && chess !== this.chess) || orientation !== this.orientation || reduced())) { this.stopFlight?.(); this.check192?.clear(); this.companion193?.reset(); }
     if (typeof __SIMBA_NATIVE__ !== 'undefined' && __SIMBA_NATIVE__ && this.cancelDrag &&
         (interactive === false || (chess && chess !== this.chess) || orientation !== this.orientation ||
          (mover && mover !== this.mover) || this.chess.turn() !== this.mover)) this.cancelDrag();

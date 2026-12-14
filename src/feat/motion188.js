@@ -7,7 +7,8 @@ export function phoneMove(board, next, moves, promotions, taken, added, animate,
   board.els = next;
   if (!moves.length && !promotions.length && !taken.size && !added.size) return;
   board.stopFlight?.();
-  let capture;
+  let capture, contact;
+  if (!animate || !(moves.length || promotions.length)) board.companion193?.reset();
   const active = new Set(), transient = new Set(), moving = new Set(), timers = [];
   const stop = () => {
     if (board.stopFlight !== stop) return;
@@ -82,7 +83,9 @@ export function phoneMove(board, next, moves, promotions, taken, added, animate,
       continue;
     }
     const delay = move === castle ? stagger : 0;
-    const {piece, shadow, tail, duration, hop, type} = flightPlan(board, move, move === castle, taken.has(to));
+    const plan = flightPlan(board, move, move === castle, taken.has(to));
+    const {piece, shadow, tail, duration, hop, type} = plan;
+    if (move === main) contact = board.companion193?.follow(board, move, plan);
     delete el.dragFrom;
     const hit = .78 * duration;
     if (move === main) landing = hit;
@@ -146,6 +149,7 @@ export function phoneMove(board, next, moves, promotions, taken, added, animate,
       for (const [sq, el] of next) if (el.dataset.code === code) highlight(board, fx, sq, 'check', landing);
     }
     later(landing, () => {
+      contact?.();
       capture?.land();
       sound.play(promotions.length ? 'promote' : taken.size ? 'capture' : castle ? 'castle' : 'move');
       if (check) board.checkFx();
