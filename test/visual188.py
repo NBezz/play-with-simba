@@ -165,6 +165,9 @@ async def walk(browser, base, out, locale, size):
         meta = await page.evaluate('''() => [document.documentElement.lang, getComputedStyle(document.body).direction,
                                               document.documentElement.dataset.app, String(window.__simba.version)]''')
         require(meta == [lang, direction, 'android', '188'], f'wrong edition {meta}')
+        header = await page.locator('.topbar').bounding_box()
+        require(0 < header['height'] < 70, f'header too tall {header}')
+        require(await page.locator('.langs > [lang] > span:visible').count() == 4, 'duplicate language names')
         hero = page.locator('.champ188')
         await hero.wait_for()
         require(await hero.evaluate('async img => {await img.decode();return img.naturalWidth > 0}'),
@@ -218,6 +221,10 @@ async def walk(browser, base, out, locale, size):
         await page.locator('#simba-app[data-arcade=echo][data-echo=play]').wait_for(timeout=16000)
         require(page.url.endswith('#arcade-echo'), 'missing Echo route')
         await shot('06-echo', '.echo-title h2,.echo-actions button,.echo-note', True)
+        controls = await page.locator('.echo-actions').bounding_box()
+        print(tag, 'header', round(header['height']), 'echo actions bottom', round(controls['y'] + controls['height']), flush=True)
+        if size[0] < 600:
+            require(controls['y'] >= 0 and controls['y'] + controls['height'] <= size[1]+1, 'replay buttons below the fold')
         path = await page.evaluate('window.__simba.controller.route.path.slice(1)')
         require(len(path) == 2, f'unexpected Echo introduction {path}')
         require(await page.locator('.echo-token svg').first.is_visible(), 'missing Echo piece')

@@ -121,3 +121,18 @@ html[data-app=android] #simba-app[data-level=echo] #board-host :is(.board,.piece
   transform-style:flat;isolation:isolate
 }
 html[data-app=android] .echo-surface{contain:paint}
+
+/* Leave room for the two replay controls on short portrait phones. */
+@media(max-height:700px) and (max-width:450px){
+  #simba-app[data-level=echo] .mode-tabs{padding-block:.2rem;row-gap:.24rem}
+  #simba-app[data-level=echo] #board-host .frame-label{display:none}
+  html[data-app] #simba-app[data-level=echo] #board-host{
+    padding:.4rem;max-width:clamp(264px,calc(100svh - 278px - env(safe-area-inset-top,0px) - env(safe-area-inset-bottom,0px)),100%)
+  }
+  #simba-app[data-level=echo] .panel-head{margin-block:0}
+  #simba-app[data-level=echo] .panel-head #panel-head{padding:.21rem .32rem}
+  #simba-app[data-level=echo] .panel-head #panel-head .panel-title{font-size:1rem}
+  #simba-app[data-level=echo] .play-area{row-gap:.16rem;padding-top:0}
+  #simba-app[data-level=echo] .echo-strip{padding:.16rem .4rem}
+  #simba-app[data-level=echo] .board-controls{margin-top:.26rem}
+}

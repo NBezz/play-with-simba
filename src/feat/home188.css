@@ -6,8 +6,16 @@ html[data-app=android]::before,html[data-app=android]::after{
 html[data-app=android]::before{top:0;height:env(safe-area-inset-top,0px)}
 html[data-app=android]::after{bottom:0;height:env(safe-area-inset-bottom,0px)}
 html[data-app] .topbar{background:#100824;border-block-end:1px solid #c3bcff24}
-html[data-app] .langs{gap:2px}
-html[data-app] .langs :is(a,span){min-height:40px;min-width:36px;display:grid;place-items:center;line-height:1}
+html[data-app] .langs{gap:2px;flex-wrap:nowrap;flex:none}
+html[data-app] .langs > [lang] > span{min-height:0;padding:0}
+@media(max-width:660px){
+  html[data-app] .langs .full{display:none}
+  html[data-app] .langs .short{display:inline}
+  html[data-app] .topbar{padding-block:4px}
+  html[data-app] .brand{letter-spacing:0;gap:5px;font-size:clamp(.76rem,3.4vw,.95rem)}
+  html[data-app] .brand-pc{width:28px;height:28px}
+}
+html[data-app] .langs > :is(a,span){min-height:40px;min-width:36px;display:grid;place-items:center;line-height:1}
 html[data-app] .mode-tabs{gap:4px}
 #simba-app .mode-tabs button[data-mode-tab]{
   border-radius:11px;clip-path:none;border:1px solid #9380bb66;
@@ -137,7 +145,7 @@ html[data-app] #simba-app[data-mode=home] .hero .hero-stars{content:none;display
 }
 @media(max-width:365px){
   html[data-app] .topbar{padding-inline:6px;gap:3px}
-  html[data-app] .langs :is(a,span){min-width:30px;padding-inline:.36rem}
+  html[data-app] .langs > :is(a,span){min-width:34px;padding-inline:.36rem}
   #simba-app[data-mode=home] .hero-text .start{gap:.44rem;padding:.48rem .64rem}
 }
 @media(min-width:600px) and (max-width:899px){
@@ -178,4 +186,24 @@ html[data-app] #simba-app[data-mode=home] .hero .hero-stars{content:none;display
   .mini-dialog .arc-hub{gap:6px;--arc-scene:42px}
   .mini-dialog .arc-hub button.arc-card{min-height:74px}
   .mini-dialog .arc-hub button.arc-card.g-echo .start-icon{height:49px}
+}
+
+/* Two choices and one whole-width game on tablets, without a phantom third column. */
+@media(min-width:600px){
+  #simba-app .hero .first-run-row{grid-template-columns:repeat(2,minmax(0,1fr))}
+}
+@media(max-width:380px) and (max-height:640px){
+  #simba-app[data-mode=home] .hero{margin-block-start:6px}
+  #simba-app .sunset188{min-block-size:134px}
+  #simba-app .hero-text .rw188-home{margin-block-start:7px}
+  #simba-app .hero .first-run{margin-top:.55rem}
+  #simba-app .hero .first-run h2{margin-bottom:.46rem;font-size:1.04rem}
+  #simba-app .hero .first-run-row{gap:8px}
+  #simba-app[data-mode=home] .hero-text .first-run .start{min-height:64px;padding-block:.34rem}
+}
+@media(max-height:739px){
+  .mini-dialog .arc-hub .arc-card.g-echo small:not(.arc-best){
+    position:static;width:auto;height:auto;white-space:normal;
+    padding:0;margin:0;clip-path:none;overflow:visible;font-size:.8rem
+  }
 }
