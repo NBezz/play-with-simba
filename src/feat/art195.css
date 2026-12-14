@@ -1,0 +1,62 @@
+.sk195-art-scene { display:block; width:100%; height:100%; overflow:hidden; pointer-events:none }
+
+/* A short flourish on arrival. No loops, timers or hidden animation after
+   switching to lite mode. The unanimated shapes are the final illustration. */
+@media (prefers-reduced-motion:no-preference) {
+  html:not([data-lite]) .sk195-art-beam {
+    transform-box:fill-box;transform-origin:center;
+    animation:sk195-art-sweep 2.5s ease-in-out;
+  }
+  html:not([data-lite]) .sk195-art-boat {
+    transform-box:fill-box;transform-origin:50% 88%;
+    animation:sk195-art-roll 2.7s ease-in-out;
+  }
+  html:not([data-lite]) .sk195-art-dive {
+    transform-box:fill-box;transform-origin:center;
+    animation:sk195-art-leap 1.65s ease-in-out;
+  }
+  html:not([data-lite]) .sk195-art-wing {
+    transform-box:fill-box;transform-origin:10% 86%;
+    animation:sk195-art-flap 1.25s ease-in-out 2;
+  }
+  html:not([data-lite]) .sk195-art-spark {
+    transform-box:fill-box;transform-origin:center;
+    animation:sk195-art-twinkle 1.45s ease-in-out 2;
+  }
+  html:not([data-lite]) .sk195-art-thread {
+    stroke-dasharray:6 110;
+    animation:sk195-art-draw 2.25s .16s ease-in-out both;
+  }
+}
+@keyframes sk195-art-sweep {
+  0%,100% { transform:rotate(0) scaleY(1) }
+  28% { transform:rotate(-6deg) scaleY(.69); opacity:.65 }
+  67% { transform:rotate(6deg) scaleY(.95) }
+}
+@keyframes sk195-art-roll {
+  0%,100% { transform:rotate(0) }
+  23% { transform:translateY(1px) rotate(-3deg) }
+  60% { transform:translateY(-1px) rotate(3deg) }
+  82% { transform:rotate(-1deg) }
+}
+@keyframes sk195-art-leap {
+  0%,100% { transform:translate(0,0) rotate(0) }
+  16% { transform:translate(-2px,2px) rotate(-8deg) }
+  47% { transform:translate(-1px,-5px) rotate(-3deg) }
+  73% { transform:translate(2px,1px) rotate(6deg) }
+}
+@keyframes sk195-art-flap {
+  0%,100% { transform:rotate(0) }
+  42% { transform:rotate(9deg) scaleY(.72) }
+  78% { transform:rotate(-4deg) }
+}
+@keyframes sk195-art-twinkle {
+  0%,100% { opacity:1; transform:scale(1) }
+  36% { opacity:.52; transform:scale(.72) }
+  63% { opacity:1; transform:scale(1.18) }
+}
+@keyframes sk195-art-draw {
+  0% { stroke-dashoffset:6; opacity:0 }
+  18%,79% { opacity:1 }
+  100% { stroke-dashoffset:-100; opacity:0 }
+}

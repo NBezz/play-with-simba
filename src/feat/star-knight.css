@@ -1,3 +1,4 @@
+@import './voyage195.css';
 @import './cosmos190.css';
 /* The same physical squares and focus targets remain interactive in every sky. */
 #simba-app[data-level=stars]{

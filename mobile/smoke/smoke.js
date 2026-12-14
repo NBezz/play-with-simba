@@ -291,6 +291,32 @@
       if (leaveAtlas) leaveAtlas.click();
       q('.sk-next').click();
       check('Star Knight: fresh route', !k.done && k.trail.length === 1 && k.route.path !== path);
+      var beforeTrip = k.route, normalBest = k.best;
+      q('.sk195-enter').click();
+      await frames();
+      var skyTrip = q('.sk195-dialog[open] .sk195-go');
+      check('Expeditions: chart, four skies, three missions', !!skyTrip && document.querySelectorAll('.sk195-island').length === 4 && document.querySelectorAll('.sk195-step').length === 3);
+      if (skyTrip) {
+        q('.sk195-step[data-access=locked]').click();
+        check('Expeditions: preview does not skip a locked mission', skyTrip.disabled && k.trip === -1);
+        q('.sk195-step').click(); skyTrip.click();
+        check('Expeditions: first beacon and legal destinations', k.trip === 0 && !!q('.sk195-marker') && k.moves.indexOf('c3') !== -1);
+        tap('c3'); await wait(265);
+        q('.sk195-exit').click();
+        check('Expeditions: old board retained', k.route === beforeTrip && k.trip === -1);
+        q('.sk195-enter').click(); q('.sk195-go').click();
+        check('Expeditions: unfinished board retained', k.trip === 0 && k.trail.join('') === 'b1c3');
+        tap('d5'); await wait(260); tap('f6'); await wait(295);
+        check('Expeditions: completed flight', k.done && k.book.count() === 1 && !!q('.sk195-prize'));
+        q('.sk-reset').click();
+        tap('c3'); tap('e4'); tap('f6');
+        check('Expeditions: second route saved without second award', k.done && !k.reward && k.book.rows(0).length === 2);
+        q('.sk195-see').click();
+        check('Expeditions: replay of two routes', document.querySelectorAll('.sk195-route').length === 2 && !!q('.sk195-track svg'));
+        q('.sk195-close').click(); q('.sk-next').click();
+        check('Expeditions: next mission', k.trip === 1 && k.route.budget === 4 && k.best === normalBest);
+        q('.sk195-exit').click();
+      }
       q('.sk-all').click();
       check('Star Knight: return to hub', await until(function () { return !q('.sk-sky') && q('.arc-hub [data-arc=coord]'); }, 3000));
     } else check('Star Knight opens', false, 'mode=' + mode() + ' hash=' + location.hash);
