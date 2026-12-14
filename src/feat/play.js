@@ -1,5 +1,61 @@
 // Part of the game loaded on demand: play (see PARTS in app.js). It imports nothing from the page:
 // everything shared comes in through X, and what the page needs back is returned at the end.
+// chess.js history() undoes and replays the whole game. For live matches,
+// retain the Move records chess.js already produces. Keep the public API's
+// fresh arrays and Move prototypes, including isCapture() etc. No global patch.
+function mobileMatch(Chess) {
+  const records = new WeakMap();
+  const copy = move => Object.assign(Object.create(Object.getPrototypeOf(move)), move);
+  return class extends Chess {
+    move(...args) {
+      const m = super.move(...args);
+      const line = records.get(this);
+      if (line) line.push(copy(m));
+      return m;
+    }
+    undo() {
+      const m = super.undo();
+      if (m) records.get(this)?.pop();
+      return m;
+    }
+    // load, reset and loadPgn go through clear in chess.js. A position
+    // edited outside normal play is read back from the engine on demand.
+    clear(...args) { records.delete(this); return super.clear(...args); }
+    put(...args) { records.delete(this); return super.put(...args); }
+    remove(...args) { records.delete(this); return super.remove(...args); }
+    setCastlingRights(...args) { records.delete(this); return super.setCastlingRights(...args); }
+    history({verbose = false} = {}) {
+      let line = records.get(this);
+      if (!line) records.set(this, line = super.history({verbose: true}));
+      return verbose ? line.map(copy) : line.map(m => m.san);
+    }
+  };
+}
+
+// Keep completed move pairs and only lay out the changed suffix. Compare
+// the moves themselves so a branch at the same ply can't leave stale SAN.
+function mobileRows(play, hist, h, figurine) {
+  const list = play.movesList;
+  if (play.renderedList !== list) {
+    play.renderedList = list;
+    play.renderedSan = [];
+  }
+  const prev = play.renderedSan;
+  let common = 0;
+  while (common < hist.length && hist[common] === prev[common]) common++;
+  if (common === hist.length && common === prev.length) return;
+  const keep = Math.floor(common / 2);
+  list.querySelector('.fresh')?.classList.remove('fresh');
+  while (list.children.length > keep) list.removeChild(list.lastChild);
+  for (let i = keep; i * 2 < hist.length; i++) {
+    list.append(h('li', {}, h('b', {text: (i + 1) + '.'}), figurine(hist[i * 2], 'w'), hist[i * 2 + 1] ? figurine(hist[i * 2 + 1], 'b') : ''));
+  }
+  list.scrollTop = list.scrollHeight;
+  if (hist.length > prev.length) list.querySelector('li:last-child span:last-child')?.classList.add('fresh');
+  play.renderedSan = hist;
+  play.listCount = hist.length;
+}
+
 export default X => {
 const {cityEarn, $, banner, Cancelled, Chess, HUMAN_MAX, HUMAN_MIN, THUMB, alertsFor, announce, app, badges, board, bot, catPop, clearResult, explainText, figurine, flyCapture, gameId, h, head, hideHud, humanElo, ic, lang, levelElo, loadEco, logStore, longDate, moveWords, openReview, openReviewT, openingInfo, panel, rating, renderHud, repStore, respect, seenOpenings, sheetToSan, showNextSteps, showOpening, showResult, simbaLineMove, simbaNap, simbaPeek, sound, stopReview, t, tweakFor, voice, winStore} = X;
 function parseGame(text) {
@@ -20,6 +76,7 @@ function parseGame(text) {
 // Drop both the lookup and its UI from store bundles even if the native
 // bridge fails to initialise. The runtime check also covers embedded pages.
 const storeBundle = typeof __SIMBA_NATIVE__ !== 'undefined' && __SIMBA_NATIVE__;
+const Match = storeBundle ? mobileMatch(Chess) : Chess;
 async function lichessGames(nick) {
   if (storeBundle || X.IN_APP) return [];
   const r = await fetch('https://lichess.org/api/games/user/' + encodeURIComponent(nick) + '?max=8&moves=true', {headers: {Accept: 'application/x-ndjson'}});
@@ -144,7 +201,8 @@ class PlayController {
     this.colour = from ? from.colour : this.settings.colour === 'random' ? (Math.random() < .5 ? 'w' : 'b') : this.settings.colour;
     // a won position is played out against a Simba who defends properly
     this.level = from?.win ? 'expert' : this.settings.level;
-    this.chess = from ? new Chess(from.fen) : new Chess();
+    if (storeBundle) this.chess = new Match(from?.fen);
+    else this.chess = from ? new Chess(from.fen) : new Chess();
     this.over = null; this.rated = false; this.ratingChange = null; this.lastScore = undefined;
     $('#next-steps').hidden = true;
     clearResult(); board.clearArrows();
@@ -199,12 +257,15 @@ class PlayController {
     simbaPeek(thinking);
     this.napWatch(!this.over && !thinking && this.chess.turn() === this.colour);
     const hist = this.chess.history();
-    this.movesList.replaceChildren(...Array.from({length: Math.ceil(hist.length / 2)}, (_, i) =>
-      h('li', {}, h('b', {text: (i + 1) + '.'}), figurine(hist[i * 2], 'w'), hist[i * 2 + 1] ? figurine(hist[i * 2 + 1], 'b') : '')));
-    this.movesList.scrollTop = this.movesList.scrollHeight;
-    // the newest move slides into the list
-    if (hist.length > (this.listCount || 0)) this.movesList.querySelector('li:last-child span:last-child')?.classList.add('fresh');
-    this.listCount = hist.length;
+    if (storeBundle) mobileRows(this, hist, h, figurine);
+    else {
+      this.movesList.replaceChildren(...Array.from({length: Math.ceil(hist.length / 2)}, (_, i) =>
+        h('li', {}, h('b', {text: (i + 1) + '.'}), figurine(hist[i * 2], 'w'), hist[i * 2 + 1] ? figurine(hist[i * 2 + 1], 'b') : '')));
+      this.movesList.scrollTop = this.movesList.scrollHeight;
+      // the newest move slides into the list
+      if (hist.length > (this.listCount || 0)) this.movesList.querySelector('li:last-child span:last-child')?.classList.add('fresh');
+      this.listCount = hist.length;
+    }
     if (hist.length && hist.length <= 20) {
       const info = openingInfo(this.chess.history({verbose: true}).map(m => m.from + m.to + (m.promotion || '')));
       const key = info && (info.full || info.name);
@@ -252,7 +313,10 @@ class PlayController {
   // Used by the automated checks to start from a chosen position.
   testPosition(fen, colour) {
     this.token++; bot.cancel();
-    this.colour = colour; this.chess = new Chess(fen); this.over = null; clearResult();
+    this.colour = colour;
+    if (storeBundle) this.chess = new Match(fen);
+    else this.chess = new Chess(fen);
+    this.over = null; clearResult();
     board.set({chess: this.chess, orientation: colour, mover: colour});
     this.update();
     if (this.chess.turn() !== colour) this.botTurn();
@@ -471,6 +535,8 @@ class PlayController {
     this.rate(0);
     this.queueResult('simbaWins', 0);
     showNextSteps({again: () => this.start()});
+    if (typeof __SIMBA_NATIVE__ !== 'undefined' && __SIMBA_NATIVE__ && this.chess.history().length)
+      panel.prepend(X.cinemaButton(this.chess, this.colour === 'b'));
     if (this.chess.history().length) panel.prepend(h('button', {type: 'button', class: 'ctl review-open wide', onclick: () => openReviewT(this)}, ic('chart'), h('span', {text: t('reviewBtn')})));
   }
   resign() {
@@ -485,6 +551,8 @@ class PlayController {
     this.rate(1);
     this.queueResult('youWin', gain);
     showNextSteps({again: () => this.start()});
+    if (typeof __SIMBA_NATIVE__ !== 'undefined' && __SIMBA_NATIVE__ && this.chess.history().length)
+      panel.prepend(X.cinemaButton(this.chess, this.colour === 'b'));
     if (this.chess.history().length) panel.prepend(h('button', {type: 'button', class: 'ctl review-open wide', onclick: () => openReviewT(this)}, ic('chart'), h('span', {text: t('reviewBtn')})));
   }
   checkOver() {
@@ -523,6 +591,8 @@ class PlayController {
     if (mood === 'draw') { board.drawFx(); catPop('shake'); }
     this.queueResult(mood, gain, c.isCheckmate() && !matchMedia('(prefers-reduced-motion: reduce)').matches ? 1900 : mood === 'draw' && !matchMedia('(prefers-reduced-motion: reduce)').matches ? 1500 : 450);
     showNextSteps({again: () => this.start()});
+    if (typeof __SIMBA_NATIVE__ !== 'undefined' && __SIMBA_NATIVE__ && this.chess.history().length)
+      panel.prepend(X.cinemaButton(this.chess, this.colour === 'b'));
     if (c.history().length) panel.prepend(h('button', {type: 'button', class: 'ctl review-open wide', onclick: () => openReviewT(this)}, ic('chart'), h('span', {text: t('reviewBtn')})));
     return true;
   }

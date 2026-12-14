@@ -23,6 +23,14 @@ GAMES = ['city', 'color', 'coord', 'echo', 'eye', 'mate', 'stars']
 DATE = datetime(2026, 12, 14, 10, tzinfo=timezone.utc)
 
 
+def expected_code():
+    source = WWW.parent / 'android' / 'app' / 'build.gradle'
+    codes = re.findall(r'(?m)^\s*versionCode\s+([0-9]+)\s*$', source.read_text(encoding='utf-8'))
+    if len(codes) != 1:
+        raise ValueError('Expected one Android versionCode')
+    return codes[0]
+
+
 class QuietFiles(SimpleHTTPRequestHandler):
     def log_message(self, *args):
         pass
@@ -177,7 +185,7 @@ async def walk(browser, base, out, locale, size):
         await page.locator('.first-run [data-first=minis]').wait_for()
         meta = await page.evaluate('''() => [document.documentElement.lang, getComputedStyle(document.body).direction,
                                               document.documentElement.dataset.app, String(window.__simba.version)]''')
-        require(meta == [lang, direction, 'android', '189'], f'wrong edition {meta}')
+        require(meta == [lang, direction, 'android', expected_code()], f'wrong edition {meta}')
         header = await page.locator('.topbar').bounding_box()
         require(0 < header['height'] < 70, f'header too tall {header}')
         require(await page.locator('.langs > [lang] > span:visible').count() == 4, 'duplicate language names')
@@ -296,7 +304,7 @@ async def run(args):
     from playwright.async_api import async_playwright
     if args.output:
         args.output.mkdir(parents=True, exist_ok=True)
-    out = Path(tempfile.mkdtemp(prefix='simba189-', dir=args.output)).resolve()
+    out = Path(tempfile.mkdtemp(prefix='simba-mobile-', dir=args.output)).resolve()
     print('Screenshots', out, flush=True)
     pairs = list(product(LOCALES, SIZES) if args.all else zip(LOCALES, SIZES))
     with local_server() as base:

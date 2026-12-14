@@ -8,6 +8,8 @@ const copy = {
     'Пройди уровень в каждом небе, чтобы сохранить маршрут. Реши «Небо дня», чтобы зажечь Комету.',
     'השלימו שלב בכל רקיע כדי לשמור את המסלול. פתרו את אתגר שמי היום כדי להדליק את השביט.',
     'Termine un niveau dans chaque ciel pour conserver ton trajet. Résous le ciel du jour pour illuminer la comète.'],
+  replay: ['Tap a constellation to replay your route.', 'Нажми на созвездие, чтобы повторить свой путь.',
+    'לחצו על קבוצת כוכבים כדי לראות שוב את המסלול שלכם.', 'Touche une constellation pour revoir ton trajet.'],
   closed: ['Locked', 'Ещё закрыто', 'נעול', 'À découvrir'],
   close: ['Close', 'Закрыть', 'סגירה', 'Fermer']
 };
@@ -58,23 +60,32 @@ export function constellation(pts, trail, stars) {
   const pixels = pts.map(([x,y])=>[40+(x-(r+l)/2)*scale, 46.8+(y-(b+t)/2)*scale]
     .map(v=>Math.round(v*100)/100));
   const line = pixels.join(' ');
+  // Every legal jump has equal length. Reveal the *actual* stroke in order,
+  // lighting each new waypoint at the time the trace reaches it. Re-selecting
+  // a chart replays it, and reduced motion sees the full path immediately.
+  const distance = Math.ceil(pixels.slice(1).reduce((sum,[x,y],i)=>
+    sum + Math.hypot(x-pixels[i][0], y-pixels[i][1]), 0));
+  const step = Math.min(290, Math.floor(1800 / Math.max(1, pixels.length - 1)));
   const lights = pixels.map(([x,y],i)=>{
     const sq = trail[i];
     if (trail.indexOf(sq) !== i) return '';
     const big = stars.includes(sq);
-    if (!big && i>0) return `<circle cx="${x}" cy="${y}" r=".72" fill="#e9ffff"/>`;
+    const light = `class="sk-light" style="--sk-arrive:${step*i}ms"`;
+    if (!big && i>0) return `<circle ${light} cx="${x}" cy="${y}" r=".72" fill="#e9ffff"/>`;
     return `<g class="sk-gem" transform="translate(${x} ${y}) scale(${big?1:.72})">
-      <circle r="6.6" fill="#25deff" opacity=".07"/><circle r="4.6" fill="#45ffff" opacity=".14"/>
+      <g ${light}><circle r="6.6" fill="#25deff" opacity=".07"/><circle r="4.6" fill="#45ffff" opacity=".14"/>
       <circle r="3.1" fill="#9affff" opacity=".2"/><circle r="1.9" fill="#fafed3" opacity=".58"/>
       <path d="M0-4.6Q.45-.3 3.8 0 .45.3 0 4.6-.45.3-3.8 0-.45-.3 0-4.6Z" fill="${big?'#fffce4':'#ffdc6c'}"/>
-      <circle r="1.15" fill="#fffef4"/>
+      <circle r="1.15" fill="#fffef4"/></g>
     </g>`;
   }).join('');
   return `<g class="sk-galaxy">
-    <g fill="none" stroke-linejoin="round" stroke-linecap="round">
+    <g class="sk-stitch" style="--sk-distance:${distance};--sk-time:${step*(pixels.length-1)}ms"
+       fill="none" stroke-linejoin="round" stroke-linecap="round">
       <polyline points="${line}" stroke="#21caff" stroke-width="2.6" opacity=".2"/>
       <polyline points="${line}" stroke="#55edff" stroke-width="1.1" opacity=".7"/>
       <polyline points="${line}" stroke="#e5feff" stroke-width=".43"/>
+      <polyline class="sk-firefly" points="${line}" stroke="#ffdf7b" stroke-width="2.2"/>
     </g>${lights}
   </g>`;
 }
@@ -108,6 +119,7 @@ export function showAtlas(game, skies) {
     const stage = i===4 ? t('skDaily') : t('skLevel',{n:chart?.level || i*3+1});
     const detail = unlocked[i] ? chart?.day || (chart ? stage : t('skWin')) : tr('closed')+' · '+stage;
     caption.replaceChildren(h('strong',{text:t(s.label)}), h('bdi',{text:detail}));
+    if (chart) caption.append(h('bdi', {class:'sk-log', dir:'ltr', text:chart.trail.join('\u00a0→ ')}));
   };
   const choices = skies.map((s,i)=>{
     const icon = h('span',{'aria-hidden':'true'});
@@ -119,7 +131,7 @@ export function showAtlas(game, skies) {
   const index = skies.indexOf(game.constellation);
   select(unlocked[index] ? index : Math.max(0,unlocked.indexOf(true)));
   dlg.append(h('h2', {}, tr('title'), h('bdi',{dir:'ltr',text:unlocked.filter(Boolean).length+'/'+skies.length})),
-    preview, caption, menu, h('p',{text:tr('rules')}),
+    preview, caption, menu, h('p', {text:charts.some(Boolean) ? tr('replay')+' '+tr('rules') : tr('rules')}),
     h('button',{type:'button',class:'sk-close',onclick:close,text:tr('close')}));
   dlg.addEventListener('close',remove);
   document.body.append(dlg);

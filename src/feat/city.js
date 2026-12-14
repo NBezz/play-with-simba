@@ -3,12 +3,12 @@
 // library like a bishop, the skate park like a knight, the stadium like a queen. Each level asks to place a few
 // buildings so that every house is happy. It imports nothing from the page: what is shared comes in through X.
 import {ART, DEFS, S, D, ZOOM, KINDS, boardSquares, boardFrame, promenade, useSprites, houseTop, spriteUrls, holiday} from '../city-art.js';
-import {districts, harbor, clubSign, portBadge, connections, illuminate} from './port189.js';
 import {SPRITES} from '../city-sprites.js';
 import {TILES} from '../city-tiles.js';
 useSprites(SPRITES, TILES);
 import {survey, serves, solve, sqName} from '../city-rules.js';
 import {LEVELS, CHAPTERS, DAILY} from '../city-levels.js';
+import {districts, paintPort, nextStory, portBadge, connections, illuminate} from './port189.js';
 export default X => {
 const mobileEdition = (typeof __SIMBA_NATIVE__ === 'undefined' || __SIMBA_NATIVE__) && X.mobileEdition !== false;
 const {$, addDays, app, badges, banner, cityEarn, h, head, ic, lang, learnStore, panel, setMode, solvedCount, sound, streak, t, today} = X;
@@ -438,8 +438,12 @@ class CityController {
     // (the shared paints are on the page once; a page without them, as in tests of this part alone, gets its own)
     const scene = this.town ? 9 : Number(this.level.id.slice(1)) + (this.day ? 7 : 0);
     this.svg.classList.toggle('won', this.done);
-    this.svg.innerHTML = (document.getElementById('cPave') ? '' : DEFS) +
-      `<g>${mobileEdition ? harbor(scene, dark, lite(), districts(LEVELS, CHAPTERS, cityStore.get().stars)) : ''}${promenade(SX, SY, dark)}${mobileEdition ? clubSign : ''}${holiday(SX, SY, dark, +document.documentElement.dataset.hanukkahNight || 0)}${boardFrame(SX, SY, dark)}${boardSquares(SX, SY, dark)}${marks}${wave}${world}${labels}${note}<g class="city-aim" pointer-events="none"></g></g>` + (this.done && !this.confettiShown ? this.confetti() : '');
+    if (mobileEdition) {
+      paintPort(this.svg, SX, SY, scene, dark, lite(), cityStore.get().stars,
+        marks + wave + world + labels + note + '<g class="city-aim" pointer-events="none"></g>' +
+        (this.done && !this.confettiShown ? this.confetti() : ''));
+    } else this.svg.innerHTML = (document.getElementById('cPave') ? '' : DEFS) +
+      `<g>${promenade(SX, SY, dark)}${holiday(SX, SY, dark, +document.documentElement.dataset.hanukkahNight || 0)}${boardFrame(SX, SY, dark)}${boardSquares(SX, SY, dark)}${marks}${wave}${world}${labels}${note}<g class="city-aim" pointer-events="none"></g></g>` + (this.done && !this.confettiShown ? this.confetti() : '');
     if (this.done) this.confettiShown = true;
     if (this.aim != null) this.paintAim();
     this.paintKit();
@@ -473,7 +477,7 @@ class CityController {
       return b;
     }));
     if (this.town) {
-      const k = Math.max(0, LEVELS.findIndex((l, x) => isOpen(x) && !cityStore.get().stars[l.id]));
+      const k = mobileEdition ? nextStory(cityStore.get().stars) : Math.max(0, LEVELS.findIndex((l, x) => isOpen(x) && !cityStore.get().stars[l.id]));
       this.actions.replaceChildren(h('button', {type: 'button', class: 'ctl strong', onclick: () => this.start(k)}, t('cityLevels'), ic('next')));
       return;
     }
@@ -554,7 +558,7 @@ class CityController {
       ...CHAPTERS.map(ch => h('div', {class: 'city-ch'},
         h('h4', {}, pic(ch), t('cityCh_' + ch), h('small', {text: ' ' + t('cityChPiece_' + ch)})),
         h('div', {class: 'city-levels'}, ...LEVELS.map((l, k) => [l, k]).filter(([l]) => l.ch === ch).map(([l, k]) => {
-          const n = LEVELS.filter(x => x.ch === ch).indexOf(l) + 1, open = isOpen(k), s = st[l.id] || 0;
+          const n = LEVELS.filter(x => x.ch === ch).indexOf(l) + 1, open = mobileEdition ? k === 0 || !!st[LEVELS[k - 1].id] : isOpen(k), s = st[l.id] || 0;
           return h('button', {type: 'button', class: 'city-lv' + (k === this.k ? ' current' : '') + (s ? ' done' : ''), disabled: !open, title: open ? '' : t('cityLocked'), onclick: () => this.start(k)},
             h('strong', {text: String(n)}), h('small', {text: open ? '★'.repeat(s) + '☆'.repeat(3 - s) : '🔒'}));
         })))));

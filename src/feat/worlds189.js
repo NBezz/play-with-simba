@@ -1,5 +1,7 @@
 // Illustration and ambient score share one local setting. Never change the colour of puzzle squares.
 import {configureScore, scoreCapabilities, accentScore} from './score189.js';
+import {coastRail} from './coast190.js';
+import {installCinema} from './cinema190.js';
 import {replayButton} from './lesson189.js';
 
 const names = {
@@ -84,7 +86,7 @@ function refresh(){
     const relight=root.dataset.light!==light;
     root.dataset.world=world;root.dataset.light=light;
     const strip=boardHost.querySelector('.world-rail');
-    if(strip)strip.innerHTML=panorama(world,light==='night','td-rail');
+    if(strip)strip.innerHTML=world==='coast'?coastRail(light==='night'):panorama(world,light==='night','td-rail');
     const art=document.querySelector('.world-room');
     if(art)art.innerHTML=panorama(world,light==='night','td-room');
     const cover=document.querySelector('.world-cover');
@@ -115,6 +117,7 @@ function choose(key,value){
 }
 function mount(X){
   env=X;state=read();
+  installCinema(X);
   const {h,app,boardHost,lang}=X,word=k=>X.pick(names[k],lang);
   const header=boardHost.querySelector('.frame-label.top');
   header.prepend(h('i',{class:'world-rail','aria-hidden':'true'}));

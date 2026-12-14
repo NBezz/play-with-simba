@@ -1,0 +1,110 @@
+/* Miniature stages. Guard art in square home icons; only the menu has
+   scenery extending past the viewBox. No illustration overlaps the labels. */
+.arc-art .vista190 { display:none }
+.arc-hub .arc-art .vista190 { display:inline }
+.arc-hub button.arc-card .start-icon {
+  position:relative; isolation:isolate; overflow:hidden;
+  background:
+    radial-gradient(ellipse 52% 108% at 50% 54%, var(--glow190), transparent),
+    linear-gradient(178deg, var(--zenith190),var(--horizon190) 78%);
+}
+.arc-hub button.arc-card .start-icon svg.arc-art {
+  position:relative;z-index:1;
+  overflow:visible;
+}
+.arc-hub button.arc-card:not(.g-echo) .start-icon::after {
+  content:"";position:absolute;inset:0;pointer-events:none;z-index:2;
+  background:linear-gradient(180deg,#fff3 0 1px,transparent 1px 78%,var(--base190)),
+             linear-gradient(90deg,#06193740,transparent 25% 75%,#06193740);
+}
+.sync-dialog.mini-dialog[open] {
+  background:radial-gradient(ellipse 90% 190px at 50% 0%,#124a68,transparent),
+             linear-gradient(163deg,#12264a,#090f28 85%);
+  border-color:#888fa6;
+  box-shadow:inset 0 1px #fff7c245,0 14px 34px #030f2466;
+}
+.sync-dialog.mini-dialog[open] > h2 {
+  color:#fff6d5;text-shadow:0 2px #071739;
+}
+.arc-hub .arc-card.g-stars {
+  --zenith190:#111444;--horizon190:#563b9e;--glow190:#489ee9;
+  --base190:#1a1744;--edge190:#787ade;
+}
+.arc-hub .arc-card.g-city {
+  --zenith190:#2379b5;--horizon190:#ffbb83;--glow190:#ffe6ac;
+  --base190:#083543;--edge190:#4cbeae;
+}
+.arc-hub .arc-card.g-eye {
+  --zenith190:#bd4e55;--horizon190:#ffcb71;--glow190:#ffd491;
+  --base190:#461e38;--edge190:#e6886a;
+}
+.arc-hub .arc-card.g-mate {
+  --zenith190:#66367a;--horizon190:#f87a84;--glow190:#ffb580;
+  --base190:#331942;--edge190:#da81ae;
+}
+.arc-hub .arc-card.g-coord {
+  --zenith190:#0c5b81;--horizon190:#108593;--glow190:#93f5de;
+  --base190:#073246;--edge190:#5cb9cd;
+}
+.arc-hub .arc-card.g-color {
+  --zenith190:#533493;--horizon190:#cc71bf;--glow190:#ecaeff;
+  --base190:#291e56;--edge190:#b48ae7;
+}
+.arc-hub button.arc-card:not(.g-echo) {
+  background:linear-gradient(to top,#080f278a,transparent 46%),var(--base190);
+  border-color:var(--edge190);
+  box-shadow:inset 0 -3px #0409244d,0 2px 3px #06122c40;
+}
+.arc-hub button.arc-card strong {text-shadow:0 1px 2px #060d2f}
+.arc-hub button.arc-card .arc-best {color:#ffe89f;background:#050f27b8}
+:is(.panel,.mini-dialog) .arc-hub button.arc-card.g-echo {
+  --side190:18%;
+  background:radial-gradient(ellipse 36% 100% at var(--side190) 60%,#0f88a4,transparent),
+    repeating-radial-gradient(ellipse 16% 108% at var(--side190) 55%,transparent 0 14px,#a8fbff0c 15px 16px),
+    linear-gradient(124deg,#142b57,#173a59,#332b67);
+  border-color:#79ced4;
+}
+:is(.panel,.mini-dialog) .arc-hub button.arc-card.g-echo:dir(rtl){--side190:82%}
+.arc-hub button.arc-card.g-echo .start-icon {background:none;border-radius:0}
+:is(.panel,.mini-dialog) .arc-hub button.arc-card:is(:focus-visible,:active) {
+  border-color:#ffedac;
+}
+@media (prefers-reduced-motion:no-preference) {
+  html:not([data-lite]) .arc-hub .arc-art .hero190 {
+    transform-origin:50% 90%; animation:lift190 .55s cubic-bezier(.25,.7,.3,1) backwards;
+  }
+  html:not([data-lite]) .arc-hub .arc-art .gem190 {
+    animation:shine190 .85s .18s ease-out backwards;
+  }
+  html:not([data-lite]) .arc-hub .sail190 {
+    animation:sail190 1.2s cubic-bezier(.22,.61,.36,1) backwards;
+  }
+  html:not([data-lite]) .arc-hub .g-echo .vista190 {
+    transform-origin:center; animation:wave190 .8s ease-out;
+  }
+  html:not([data-lite]) .arc-hub .arc-card:focus-visible .hero190 {
+    animation-name:inspect190;
+  }
+  @media (hover:hover) and (pointer:fine) {
+    html:not([data-lite]) .arc-hub .arc-card:hover .hero190 {animation-name:inspect190}
+  }
+}
+@media (prefers-reduced-motion:reduce) {
+  .arc-hub button.arc-card:active {transform:none}
+}
+@keyframes sail190 {
+  from {transform:translate(-12px,1px)}
+  53% {transform:translate(-4px,-1px)}
+}
+@keyframes lift190 {
+  from {transform:translateY(5px) scale(.89)}
+  63% {transform:translateY(-1px) scale(1.015)}
+}
+@keyframes inspect190 {
+  46% {transform:translateY(-2px) rotate(4deg) scale(1.02)}
+}
+@keyframes shine190 {from {opacity:.46} 42% {opacity:1} 64% {opacity:.62}}
+@keyframes wave190 {
+  from {transform:scaleX(.8); opacity:.15}
+  65% {transform:scaleX(1.06)}
+}

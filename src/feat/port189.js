@@ -1,9 +1,14 @@
+import {marina, buildSurface, fireflies} from './harbor190.js';
+import {DEFS, boardSquares, boardFrame, promenade, holiday} from '../city-art.js';
+import {LEVELS, CHAPTERS} from '../city-levels.js';
+
 // Ashdod waterfront. A lit building corresponds to one completed story level.
 // The existing stars are the sole source of progress, including imported saves.
+const isLit = n => Number.isInteger(n) && n >= 1 && n <= 3;
 export function districts(levels, chapters, stars) {
   return chapters.map(ch => {
     const lots = levels.filter(level => level.ch === ch).map(({id}) => ({
-      id, lit: Number.isInteger(stars[id]) && stars[id] >= 1 && stars[id] <= 3
+      id, lit: isLit(stars[id])
     }));
     return {ch, lots, complete: lots.length > 0 && lots.every(lot => lot.lit)};
   });
@@ -33,60 +38,36 @@ export function harbor(seed, dark, lite, blocks) {
   const park = blocks.some(b => b.complete);
   const ride = park && parkVisible === false && !lite;
   parkVisible = park;
-  const scene = seed % 4, sun = [380, 515, 492, 357][scene], boat = sun < 440 ? 505 : 365;
-  const [sky, horizon, sea, deep] = dark ? ['#180f43','#9c5197','#48558d','#0a2952'] : [
-    ['#329ddd','#ffe8ae','#378cc6','#195794'],
-    ['#6a4ab2','#ffaf72','#536fae','#203b72'],
-    ['#42bbe1','#fff4bc','#19aebd','#16658a'],
-    ['#d46391','#ffc68b','#647bbe','#243b76']
-  ][scene];
-  const paint = (id, a, b) => `<linearGradient id="port-${id}" x2="0" y2="1"><stop stop-color="${a}"/><stop offset="1" stop-color="${b}"/></linearGradient>`;
-  // Split the seven chapter neighbourhoods into two banks, leaving the harbour mouth clear.
-  let skyline = '', x = 108;
-  for (const [j, block] of blocks.entries()) {
-    if (j === 3) x = 572;
-    const start = x;
-    for (const {lit, id} of block.lots) {
-      const h = 13 + (x * 7) % 24;
-      const c = lit ? '#573961' : dark ? '#261f57' : '#514f82';
-      skyline += `<g data-port-lot="${id}" transform="translate(${x} 46)">
-        <path d="M0 0v-${h}h12V0Z" fill="${c}"/>
-        <path d="M2 ${2-h}h3m2 0h3M2 -5h3m2 0h3" stroke="${lit ? '#ffed8d' : '#9285b9'}" stroke-width="3"/>
-        ${lit ? '<path d="M2 4h8m-6 4h5" stroke="#ffcd70" stroke-width="2.5"/>' : ''}</g>`;
-      x += 15;
-    }
-    if (block.complete) skyline += `<path d="M${start} 46H${x-3}" stroke="#ffeaa7" stroke-width="4"/>`;
-    x += 5;
-  }
+  const scene = seed % 4;
   return `<g class="port189-sea" data-view="${scene}"${park ? ' data-port-park="open"' : ''}${ride ? ' data-port-ride="once"' : ''} pointer-events="none" aria-hidden="true">
-    <defs>${paint('sky',sky,horizon)}${paint('sea',sea,deep)}
-      <radialGradient id="port-glow"><stop stop-color="#fffbc2" stop-opacity=".9"/><stop offset="1" stop-color="#ffc155" stop-opacity="0"/></radialGradient>
-      <linearGradient id="port-ray"><stop stop-color="#ffffcd" stop-opacity=".88"/><stop offset="1" stop-color="#ffde78" stop-opacity="0"/></linearGradient>
-    </defs>
-    <path d="M0 0h858v44H0Z" fill="url(#port-sky)"/>
-    <circle cx="${sun}" cy="28" r="36" fill="url(#port-glow)"/>
-    <circle cx="${sun}" cy="28" r="15" fill="#fffad6"/>
-    <path d="M0 43h858v81H0Z" fill="url(#port-sea)"/>
-    <path d="M${sun-25} 45h50m-41 5h34m-31 5h21m-13 4h23" stroke="#fff2af" stroke-width="3" stroke-linecap="round"/>
-    ${skyline}
-    ${lite ? '' : `<path class="port189-ripples" d="M9 58h49m35 4h26m36-9h29m40 6h41m53-5h31m65 4h29m43-7h45m24 9h36m52-2h33m45-5h24m54 4h36" stroke="#bef6ff" stroke-width="2.5" stroke-linecap="round"/>
-      <path d="M0 46L32 45L78 36L107 45V50H0Z" fill="#403664"/>
-      <path class="port189-ray" d="M69 18L286 4V42L69 21Z" fill="url(#port-ray)"/>`}
-    <g transform="translate(70 55)">
-      <ellipse cy="1" rx="32" ry="6" fill="#181943"/>
-      <path d="M-14 0L-9 -33H9L14 0Z" fill="#fff3d8"/>
-      <path d="M-11 -21H11L12 -12H-12ZM-13 -31V-36H13V-31ZM-12 -39L0 -49L12 -39Z" fill="#e55757"/>
-      <circle cy="-36" r="20" fill="url(#port-glow)"/><circle cy="-36" r="5" fill="#fffcd7"/>
-    </g>
-    <g transform="translate(${boat} 55)">
-      <g class="port189-sail">
-        <path d="M-38 0H36L23 8H-23Z" fill="#201c47"/>
-        <path d="M-2 -43V-4H-29Z" fill="#fffce8"/><path d="M2 -36L25 -4H2Z" fill="#ff9c59"/>
-        <path d="M0 -46V1M-36 8H21" stroke="#fff" stroke-width="2.5"/>
-        <path d="M1 -46l14 4-14 4Z" fill="#ff346a"/>
-      </g>
-    </g>
+    ${marina(scene, dark, lite, blocks)}
   </g>`;
+}
+
+// The two groups share one SVG coordinate system. Keep the scenery mounted
+// across taps so the 64 tile images and finite waterfront animations survive.
+// Only the lighting of each story lot matters here, not its star count, the
+// user's own town or the daily score. Never interpolate save data into markup.
+export function paintPort(svg, sx, sy, scene, dark, lite, stars, play) {
+  const candles = +document.documentElement.dataset.hanukkahNight || 0;
+  const lights = LEVELS.map(({id}) => isLit(stars[id]) ? 1 : 0).join('');
+  const key = [scene % 4, dark, lite, candles, lights].join('-');
+  const layer = svg.lastElementChild;
+  if (layer?.getAttribute('data-port-play') === key) {
+    layer.innerHTML = play;
+    return;
+  }
+  const paints = document.getElementById('cPave');
+  const defs = paints && !svg.contains(paints) ? '' : DEFS;
+  const sea = harbor(scene, dark, lite, districts(LEVELS, CHAPTERS, stars));
+  svg.innerHTML = defs + `<g>${sea}${promenade(sx, sy, dark)}${clubSign}${holiday(sx, sy, dark, candles)}` +
+    `${boardFrame(sx, sy, dark)}${boardSquares(sx, sy, dark)}</g><g data-port-play="${key}">${play}</g>`;
+}
+
+// The first unfinished level always has a completed predecessor (or is L1).
+// Use a single save snapshot even after the whole city has been unlocked.
+export function nextStory(stars) {
+  return Math.max(0, LEVELS.findIndex(level => !stars[level.id]));
 }
 
 // Fixed to the railing, clear of the holiday lamps, top-row labels and hit zones.
@@ -126,6 +107,7 @@ export const clubSign = `<g class="port189-park" display="none" pointer-events="
 // multi-service requirements and which squares really contain houses.
 export function connections(survey, fresh, done, cx, cy, still) {
   const delays = new Map();
+  const surface = buildSurface(survey, fresh, cx, cy, still);
   let glow = '', lines = '';
   for (const [i, happy] of survey.happy) if (happy) {
     glow += `<ellipse cx="${cx(i)}" cy="${cy(i)+10}" rx="50" ry="37" fill="url(#port-glow)"/>`;
@@ -140,9 +122,10 @@ export function connections(survey, fresh, done, cx, cy, still) {
     lines += `<g data-port-link="${from}-${to}"${draw ? ` class="port189-arrive" style="--travel:${duration}ms"` : ''}>
       <path d="${d}" stroke="#733737" stroke-width="15" opacity=".45"/>
       <path d="${d}" stroke="#ff9e32" stroke-width="10" pathLength="1"/>
-      <path d="${d}" stroke="#fff6ad" stroke-width="4" pathLength="1"/></g>`;
+      <path d="${d}" stroke="#fff6ad" stroke-width="4" pathLength="1"/>
+      ${draw ? `<path class="hm-package" d="${d}" stroke="#fffde8" stroke-width="11" pathLength="1" opacity="0"/>` : ''}</g>`;
   }
-  return {delays, markup:`<g class="port189-lines" pointer-events="none" aria-hidden="true" stroke-linecap="round">${glow}${lines}</g>`};
+  return {delays, markup:`${surface}<g class="port189-lines" pointer-events="none" aria-hidden="true" stroke-linecap="round">${glow}${lines}${fireflies(delays,cx,cy)}</g>`};
 }
 
 // The lit image remains in place; the unlit layer fades when the light reaches it.

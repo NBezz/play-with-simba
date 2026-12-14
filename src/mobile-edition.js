@@ -18,3 +18,7 @@ export {world189} from './feat/worlds189.js';
 import './feat/port189.css';
 import './feat/studio189.css';
 import './feat/worlds189.css';
+import './feat/gallery190.css';
+import './feat/lagoon190.css';
+import './feat/cinema190.css';
+import './feat/feedback191.css';

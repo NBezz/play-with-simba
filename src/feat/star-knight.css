@@ -1,3 +1,4 @@
+@import './cosmos190.css';
 /* The same physical squares and focus targets remain interactive in every sky. */
 #simba-app[data-level=stars]{
   --sk-edge:#6741a4; --sk-night:#202053; --sk-haze:#246080;
@@ -27,10 +28,10 @@
   box-shadow:0 0 0 1px #b2dcffa1,0 0 0 3px #080e38,0 6px 16px #03092575;
 }
 #simba-app[data-level=stars] #board-host .square{
-  background:linear-gradient(152deg,#8acbff57,#6296ef38)!important;
+  background:linear-gradient(152deg,#8acbff62,#6296ef48)!important;
   border:0;border-radius:0;box-shadow:inset 0 1px 0 #edfdff30,inset 0 -1px 0 #0c093435;color:white;outline-offset:-3px;cursor:default;
 }
-#simba-app[data-level=stars] #board-host .square.dark{background:linear-gradient(150deg,#070e3470,#0509229e)!important}
+#simba-app[data-level=stars] #board-host .square.dark{background:linear-gradient(150deg,#070e3490,#050922b0)!important}
 #simba-app[data-level=stars] #board-host .square::before{display:none}
 #simba-app[data-level=stars] #board-host .square:focus-visible{outline:3px solid #fff}
 #simba-app[data-level=stars] #board-host .square .coord{opacity:.96;color:#fff;font-weight:700;text-shadow:0 1px 2px #02062b}
@@ -44,10 +45,12 @@
 #simba-app[data-level=stars] #board-host .square[data-sk-hint]::after{border-color:#fff;border-width:3px;background:#febe4354}
 #simba-app[data-level=stars] #board-host .square[data-sk-hint]{outline:3px dashed #fff39d}
 .sk-sky,.sk-trace,.sk-firmament{position:absolute;inset:0;pointer-events:none}
-.sk-sky{z-index:2;overflow:hidden}
+.sk-sky{overflow:hidden}
 .sk-firmament{color:var(--sk-glint)}
 .sk-firmament svg{display:block;width:100%;height:100%}
-html[data-lite] .sk-firmament{display:none}
+/* Slow devices retain the static planet, with a single gradient and fewer layers. */
+html[data-lite] .sk-firmament{background:linear-gradient(160deg,#091239,var(--sk-edge),#0f1d46)}
+html[data-lite] .sk-firmament .sk-nebula,html[data-lite] .sk-firmament .sk-meteor{display:none}
 .sk-arrival{opacity:0}
 .sk-trace{color:var(--sk-orbit)}
 .sk-sky[data-state=won] .sk-trace{color:#ffdc6f}
@@ -179,7 +182,7 @@ html[data-app=android] #simba-app[data-level=stars] #board-host .piece-layer,
 html[data-app=android] #simba-app[data-level=stars] #board-host .fx-layer {
   transform-style:flat;isolation:isolate
 }
-html[data-app=android] #simba-app[data-level=stars] .sk-sky{contain:paint;background:none}
+html[data-app=android] #simba-app[data-level=stars] .sk-sky{background:none}
 html[data-app=android] #simba-app[data-level=stars] .sk-knight{transition:none}
 html[data-app=android] #simba-app[data-level=stars] #board-host .square[data-sk-hint]{outline-style:solid}
 
@@ -268,7 +271,6 @@ html[data-theme=beach] .sk-school,html[data-theme=beach] .sk-school span{color:#
 .sk-collection [data-earned=false] svg{opacity:.45;filter:grayscale(1)}
 .sk-collection p{line-height:1.35;font-size:.93rem;margin:.85rem 0;color:#e4eaff}
 .sk-close{width:100%;font-weight:700;border:1px solid #bcfaf6;color:#112640;background:#94f9eb}
-.sk-sky[data-state=won] .sk-firmament .sk-planet{visibility:hidden}
 .sk-sky[data-state=won]::after{
   content:attr(data-name);padding:8.5% 42% 0 7%;display:block;
   text-align:left;font:700 clamp(1rem,5vw,1.42rem)/1.2 var(--display);color:#fff3bd;

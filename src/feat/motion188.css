@@ -1,3 +1,5 @@
+@import './choreography190.css';
+
 /* The flight shadow stays on the board plane even in the tilted view.
    One square per effect, scaled from the board rather than the viewport. */
 .piece-layer .flight-fx {
@@ -7,6 +9,7 @@
   width: 12.5%;
   height: 12.5%;
   pointer-events: none;
+  opacity: 0; /* Never flash on a1/a8 while a deferred animation is pending. */
   --ink: #8feaff;
   --edge: #0879ad;
 }
@@ -16,10 +19,7 @@
   background: radial-gradient(ellipse 43% 12% at 50% 88%, #15052fc7, #19062958 56%, transparent 100%);
   transform-origin: 50% 88%;
 }
-.piece-layer .pc.moving::before { opacity: 0 }
-.piece-layer .flight-tail {
-  background: radial-gradient(ellipse 34% 14% at center, #fff 4%, var(--ink) 32%, transparent 100%);
-}
+.piece-layer .pc.moving::before { opacity: 0; transition: none }
 .piece-layer .flight-land::before {
   content: "";
   position: absolute;

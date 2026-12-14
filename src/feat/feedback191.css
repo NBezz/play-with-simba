@@ -1,0 +1,24 @@
+/* Persistent corner signal for the checked king, independent of hue and
+   motion. The existing alert is aria-hidden. The square speaks "Check!". */
+#simba-app:not([data-mode=arcade]):not([data-mode=city]) #board-host .square[data-check]::before {
+  animation: none;
+}
+#simba-app:not([data-mode=arcade]):not([data-mode=city]) #board-host .square[data-check] .sq-alert {
+  display: grid;
+  place-items: center;
+  inset: 2% 2% auto auto;
+  width: 30%;
+  height: 30%;
+  border-radius: 50% 50% 50% 18%;
+  background: #9e1437;
+  color: #fff;
+  box-shadow: 0 0 0 1px #fff, 0 1px 3px #44102d88;
+  opacity: 1;
+  animation: none;
+  transition: none;
+  font: 900 clamp(10px, 3.1vmin, 17px)/1 system-ui, sans-serif;
+}
+#simba-app:not([data-mode=arcade]):not([data-mode=city]) #board-host .square[data-check] .sq-alert::after {
+  content: '!';
+  color: #fff;
+}

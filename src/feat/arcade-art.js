@@ -1,212 +1,216 @@
-// Seven small illustrations for the menu. No font, network or shared SVG sprite.
-// The dialog may be open over the arcade hub, so every paint server needs a fresh id.
+// Mobile mini-game gallery. The same medallion doubles as a small home icon.
+// Scenery continues outside the viewBox on wide cards; the title lives below
+// the illustration. All coordinates and paints here are author controlled.
 let serial = 0;
-const ink = '#211337';
-const path = (d, fill, weight = 0, stroke = ink) =>
-  `<path d="${d}" fill="${fill}"${weight ? ` stroke="${stroke}" stroke-width="${weight}"` : ''}/>`;
-const line = (d, color, width = 3) => path(d, 'none', width, color);
+const ink = '#0b1938';
+const path = (d, fill, width = 0, stroke = ink) =>
+  `<path fill="${fill}"${width ? ` stroke="${stroke}" stroke-width="${width}"` : ''} d="${d}"/>`;
+const line = (d, color = '#fff', width = 2) => path(d, 'none', width, color);
 const dot = (x, y, r, fill) => `<circle cx="${x}" cy="${y}" r="${r}" fill="${fill}"/>`;
-const tile = (x, y, w, h, r, fill) =>
-  `<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="${r}" fill="${fill}"/>`;
-const glint = (x, y, r, color = '#fff9d8') =>
-  `<g transform="translate(${x} ${y}) scale(${r / 10})">${path('M0-11Q1-2 9 0Q1 1 0 11Q-1 1-9 0Q-1-2 0-11', color)}</g>`;
-const star = (x, y, r, gold) => `<g transform="translate(${x} ${y}) scale(${r / 10})">
-  ${path('M0-10 3-3.6 10-3 5 2 6 9 0 5.5-6 9-5 2-10-3-3-3.6Z', gold, 1.6, '#fff8bc')}
-  ${path('M0-8 0 0-8-2-2-2.8Z', '#fffce0')}</g>`;
+const layer = (name, ...shapes) => `<g class="${name}">${shapes.join('')}</g>`;
+const glints = d => `<path class="gem190" fill="#fffbc7" d="${d}"/>`;
+const ground = (x, y, r) => `<ellipse cx="${x}" cy="${y}" rx="${r}" ry="5" fill="#050d30" opacity=".38"/>`;
+const flash = 'l2 6 5 2-5 2-2 6-2-6-5-2 5-2Z';
+const gold = ['#fff8b3','#ffca42','#ec6716'];
+const pearl = ['#fff','#fff3d6','#7399cd'];
 
-// A turquoise knight under a chain of golden stars.
-function sky({gold, ice, mint}) {
+// A vaulted hall under the sea. Two silhouettes follow the ivory rook.
+function echo({a, b}) {
+  const tower = 'M23 12h13v11h9V12h11v11h9V12h12v23l-9 6 5 23 7 9v7H20v-7l7-9 5-23-9-6Z';
   return [
-    dot(51, 45, 39, '#172255'),
-    path('M15 58Q25 14 68 11Q31 24 30 72Z', '#203a75'),
-    line('M10 49 19 23 44 10 75 19 92 41 88 62', '#83efff', 1.8),
-    dot(10, 49, 2.4, '#bdfbff'), dot(44, 10, 2.6, '#c5fdff'),
-    star(19, 23, 7.4, gold), star(75, 19, 9.2, gold), star(92, 41, 6.8, gold),
-    glint(89, 63, 5), glint(13, 66, 5, '#69fce3'), dot(88, 10, 1.5, '#fff'),
-    // Layer the mane behind the face, keeping its outline visible at 52 px.
-    path('M42 27Q66 19 78 41L70 40Q81 48 83 61L75 57 81 74 56 72Z', mint, 3.5),
-    line('M59 29Q67 31 71 35M73 47 77 53', '#bbfff3', 2.7),
-    path('M32 72Q34 63 46 53L43 47 32 55Q27 59 21 54L18 49Q16 46 20 41L34 28 33 17Q41 18 46 24L54 19 53 28Q64 32 66 48L71 72Z', ice, 3.6),
-    path('M46 69Q63 50 53 34Q63 39 63 53L68 69Z', '#80c9ed'),
-    line('M25 42 38 30 37 24', 'white', 2.8),
-    dot(38, 35, 3.6, ink), dot(39, 34, 1.2, 'white'), dot(25, 47, 1.8, ink),
-    line('M29 53Q34 50 33 47', ink, 2.1),
-    path('M32 68H70L77 78Q78 82 73 82H27Q23 82 25 78Z', gold, 3.5),
-    line('M34 72H66', '#fff7be', 2.5), glint(66, 65, 6)
-  ].join('');
+    layer('vista190',
+      line('M6 24Q-13 43 6 62M-6 14Q-34 43-6 72M94 24Q113 43 94 62M106 14Q134 43 106 72','#74f5fa',3),
+      line('M-21 6Q-57 43-21 81M121 6Q157 43 121 81M-51 43h18m170 0h18','#6daedc'),
+      line('M-54 24h2M-5 10h1M102 77h2m34-54h1','#ffefaa',4),
+      path('M-50 56l16 3-16 3-5-3Zm172-40 16 3-16 3-5-3Z','#fff4bb')),
+    ground(50,82,39),
+    layer('hero190',
+      `<g transform="translate(-13 4)" opacity=".75">${path(tower,'#7676f1',2)}</g>`,
+      `<g transform="translate(12 -5)" opacity=".85">${path(tower,'#47dee7',2)}</g>`,
+      path(tower,a,3),path('M32 41H68L72 64H28Z','#1498b8'),
+      path('M34 43h11l-7 19H30Zm16 0h5l-8 19h-4Z','#89fff0'),
+      path('M26 31h48l-6 8H32ZM28 64h44l6 9H22Z',b,2),
+      line('M27 16v10m-2 49h50M33 66h16','#fff9de',3),
+      path('M50 32l6 12 13 2-10 9 2 12-11-6-11 6 2-12-10-9 13-2Z',b,2.5),
+      path('M50 36v15l-14-4 10-1Z','#fffed9'),
+      path('M50 51v8l8 5-2-10 8-7Z','#f89521')),
+    glints('M78 5'+flash+'M8 54'+flash)
+  ];
 }
 
-// A cafe, striped awning, tower and little tree on a floating city block.
-function town({gold, rose, mint, ice}) {
+// A miniature planet with a ring behind the knight and a playable star trail.
+function stars({a,b}) {
   return [
-    dot(51, 46, 38, '#215c7b'),
-    path('M13 28Q14 20 20 21Q25 9 34 18Q44 17 44 28Z', '#c7fff6'),
-    path('M6 61 51 43 98 61V69L52 87 6 69Z', '#307793', 3.5),
-    path('M6 60 51 43 98 60 52 79Z', mint, 3.2),
-    path('M57 25H81V55L57 63Z', ice, 3.2),
-    path('M53 26 68 10 85 26Z', gold, 3.2),
-    tile(63, 32, 5, 8, 1.5, '#3a4678'), tile(71, 32, 5, 8, 1.5, '#3a4678'),
-    path('M24 38 55 45 69 36V61L54 70 24 62Z', '#ef945b', 3.5),
-    path('M24 38 54 45V70L24 62Z', '#fff5cd', 3),
-    path('M18 39 36 22 56 25 72 37 55 47Z', rose, 3.5),
-    line('M26 37 38 26 54 29', '#ffce83', 2.8),
-    path('M28 62V54Q29 47 37 52V64Z', '#4a2958'),
-    tile(41, 53, 8, 8, 1.5, '#2f80aa'),
-    path('M20 41 55 48 51 54 16 47Z', '#fff4cc', 2.8),
-    line('M24 44 22 47M34 46 32 49M44 48 42 51', '#fc525d', 5.4),
-    line('M79 64V49', ink, 4.4),
-    path('M78 57Q64 54 71 42Q79 31 86 44Q93 55 78 57Z', '#93e549', 3),
-    line('M74 47 77 43', '#eeffa0', 3), glint(90, 29, 5.5), glint(12, 43, 4.2, '#ffe69c')
-  ].join('');
+    layer('vista190',
+      line('M-87 45h.1M-71 11h.1M139 27h.1M162 56h.1','#fffde4',5),
+      line('M-98 19h1M-66 61h1M-46 10h1M-7 61h1M63 10h1M92 36h1M125 10h1M142 55h1M185 40h1','#d9fdff',2.8),
+      path('M100 23l54-19-50 23Z','#b1faff'),
+      dot(-25,38,19,'#ffac8a'),
+      path('M-41 49q28-8 25-28a19 19 0 0 1-25 28','#d06099'),
+      line('M-42 36C-94 74 43 14-7 30','#ffe1b6',3),
+      line('M-132 29-87 45-71 11M85 14l27 35 27-22 23 29 43-45','#97e5ff'),
+      path('M-350 67H-113q39-26 72-7t68 8q74 8 105-3t90-4H425V95H-350Z','#352a78'),
+      path('M-350 82H-89q44-18 86-5t135 1q60-13 90 4H425V95H-350Z','#201c54')),
+    ground(50,81,33),
+    layer('hero190',
+      path('M38 23Q77 10 89 46L77 41Q88 51 91 65L78 59 84 74H54Z','#21c8ce',3),
+      path('M43 24Q66 16 84 40L67 33 78 49 62 41Z','#8effea'),
+      path('M22 71Q27 61 42 52L39 45 25 55Q20 59 13 51L10 44 28 26 27 12Q38 14 42 21L52 15 51 26Q68 34 72 71Z',a,3),
+      path('M36 68Q61 47 53 32Q61 38 69 68Z','#75aed2'),
+      line('M17 42 33 28M56 32Q68 45 64 49','#fff',3),
+      path('M27 36l9-5q2 9-9 5M15 45h4v4h-4Z',ink),
+      path('M23 66H72L79 80H16Z',b,3),
+      line('M25 70H64','#fff5b3',3),
+      path('M50 65l7 7-7 7-7-7Z','#27d3ca',2),line('M48 71l2-2','#e6fffa')),
+    layer('gem190',path('M7 9l3 6 7 1-5 5 1 7-6-3-6 3 1-7-5-5 7-1ZM84 3l4 8 9 1-7 7 2 9-8-5-8 5 2-9-7-7 9-1ZM111 38l3 7 8 1-6 5 1 8-6-4-7 4 1-8-5-5 8-1Z',b,2,'#fffbcd'))
+  ];
 }
 
-function eye({gold, ice, mint, rose}) {
+// The coast recedes towards the tower. Lit sails break the blue horizon.
+function city({a,b}) {
   return [
-    dot(50, 45, 37, '#954058'),
-    path('M7 49 26 37 41 63 22 75Z', '#ffc571', 3),
-    line('M60 56 85 78', ink, 16), line('M61 57 85 78', rose, 9.6),
-    line('M71 63 86 76', '#ffdc8d', 3), line('M65 65 72 57', ink, 4.2),
-    dot(42, 39, 32, ink), dot(42, 39, 28.7, gold), dot(42, 39, 23.5, ink),
-    dot(42, 39, 20.5, mint),
-    path('M23 42Q22 23 41 19L53 22 26 51Z', '#a7fff2'),
-    path('M31 51Q31 47 36 46L38 41C30 35 34 27 41 27S53 36 46 41L48 46Q53 47 53 51Z', ice, 3.5),
-    line('M37 42H46', ink, 2.7),
-    line('M18 31Q23 19 35 15', '#fff5c8', 3.7),
-    glint(70, 18, 10), glint(86, 36, 6, '#ffce6a'), dot(17, 12, 2, '#fff1a9')
-  ].join('');
+    layer('vista190',
+      dot(111,34,21,'#fff4a0'),
+      path('M-69 18q3-8 13-7 10-15 23 0 8-2 12 7ZM118 24q4-6 10-5 12-14 19 0 8-1 9 5Z','#ffedc7'),
+      path('M-350 64V49H-156V31H-94V50H-55V37H-39V25H-25V51H-15V40H14V56H95V45H105V54H123V35H136V42H157V21H185V46H425V67Z','#5363a3'),
+      line('M-95 38h2m7 6h1m21-1h1m8 7h1m17-20h1m4 8h1m17 9h1m145-7h1m-4 7h1m13 3h1','#ffde90',3),
+      path('M-350 57H425V95H-350Z','#147ca0'),
+      line('M84 62h42m-28 5h17m-4 5h16M-68 70h65m-16 6h-28','#90feeb'),
+      layer('sail190',
+        path('M-34 56l17-23v23Zm21-14 10 14h-10ZM-40 60H0l-6 6h-28Z','#fffaf2'),
+        path('M-13 42l10 14h-10Z','#ff9955'))),
+    ground(50,85,35),
+    layer('hero190',
+      path('M2 59l48-20 48 20v8L50 87 2 67Z','#075b83',3),
+      path('M2 59l48-20 48 20L50 78Z','#76d78c',2),
+      path('M52 25H83V56L52 68Z',a,3),
+      path('M48 27L67 8 87 27Z',b,3),
+      line('M63 34v7m11-7v7','#19345d',6),
+      path('M21 36L50 43 67 37V62L50 71 21 63Z','#ef8954',3),
+      path('M21 36L50 43V71L21 63Z','#fff3bf',2),
+      path('M15 37L33 19 54 22 72 36 50 46Z',b,3),
+      line('M23 35 34 23 48 25','#ffebae',3),
+      path('M26 63V51q5-9 10 2v12Zm14-8h6v7h-6Z',ink),
+      path('M17 38l34 8-5 8-34-8Z','#fffdd7',2),
+      line('M20 42l-2 3m12-1-2 3m12-1-2 3','#ff5357',6),
+      path('M81 59Q62 54 80 33Q98 54 81 59Z','#34ce86',3),
+      line('M77 48 80 42','#e5ffa9',3),line('M81 56v7',ink,3)),
+    glints('M11 11'+flash)
+  ];
 }
 
-function mate({gold, ice, rose}) {
+// Searchlight through two layers of pines. The lens enlarges one pawn.
+function eye({a,b}) {
   return [
-    dot(50, 46, 37, '#783678'),
-    path('M15 42Q39 27 63 46L55 66H23Z', ice, 3.6),
-    path('M19 47 23 58 28 52 39 61 49 52 55 58 59 46Z', '#b7afe4'),
-    path('M14 26 28 35 38 17 48 35 62 26 57 46H20Z', gold, 3.7),
-    dot(14, 26, 5.2, ink), dot(14, 26, 2.8, '#ffe696'),
-    dot(38, 16, 5.6, ink), dot(38, 16, 3.2, '#fff39c'),
-    dot(62, 26, 5, ink), dot(62, 26, 2.6, '#ffe696'),
-    path('M38 30 44 37 38 43 32 37Z', rose, 2),
-    path('M21 61H57L64 73Q64 78 58 78H19Q13 78 14 73Z', gold, 3.8),
-    line('M23 66H54', '#fffbd0', 3.1),
-    // Draw the question mark as a curve, so it never mirrors in Hebrew.
-    line('M66 38C65 22 91 22 91 37C91 47 79 46 79 55', ink, 14),
-    line('M66 38C65 22 91 22 91 37C91 47 79 46 79 55', '#fff9ed', 7),
-    dot(79, 68, 7.3, ink), dot(79, 68, 4.2, '#fff9ed'),
-    glint(14, 55, 5), glint(81, 13, 6, '#ffa0d1')
-  ].join('');
+    layer('vista190',
+      path('M-350 65H-127L-66 21-42 45-14 16 36 66 132 24 189 65H425V95H-350Z','#a25066'),
+      path('M-84 36L-66 21-49 38-64 30-69 34-72 30ZM-28 29L-14 16 2 32-15 24ZM104 36L132 24 151 38 131 32 124 35 121 32Z','#ffbd87'),
+      path('M-350 82H-155L-35 53H94L212 85H425V93H-350Z','#592b58'),
+      path('M-68 92l27-59 20 47 13-31 17 43Zm156 0 24-51 11 19 17-35 28 67Z','#352047'),
+      line('M-35 41V29h12M-35 57v12h12M118 41V29h-12M118 57v12h-12','#ffc577',3),
+      line('M-27 49h11m-5-6v12M99 49h11m-5-6v12','#ffe5b0')),
+    ground(56,80,35),
+    layer('hero190',
+      line('M63 57 85 78',ink,18),line('M64 57 85 78','#fb6a51',12),
+      line('M68 58 85 74','#ffcf8d',3),line('M65 67 74 58',ink,4),
+      dot(43,39,34,ink),dot(43,39,31,a),dot(43,39,25,ink),dot(43,39,22,b),
+      path('M24 49Q16 19 51 18Z','#a1fff7'),
+      path('M32 53q0-6 5-7l2-4C29 36 36 25 43 25S57 36 47 42l2 4q5 1 5 7Z','#fffcdb',3),
+      line('M47 58Q61 53 62 41','#70f8e3'),
+      line('M37 43H49',ink),line('M18 29Q24 15 39 12M23 37Q25 26 34 23','#fff5c8',3)),
+    glints('M79 11'+flash+'M9 57'+flash)
+  ];
 }
 
-// The coordinate is a path so the small label stays legible in both directions.
-function coord({gold, mint}) {
+// Hilltop turrets frame a velvet and gold crown. The punctuation is a
+// vector outline so it cannot change font or reverse direction under RTL.
+function mate({a,b}) {
   return [
-    dot(51, 43, 36, '#176273'),
-    path('M7 59 52 37 97 59V65L52 86 7 65Z', '#32849e', 3.5),
-    path('M7 59 52 37 97 59 52 80Z', mint, 3),
-    path('M7 59 22 52 37 59 22 66ZM37 59 52 52 67 59 52 66ZM67 59 82 52 97 59 82 66ZM37 73 52 66 67 73 52 80Z', '#edffee'),
-    path('M37 59 52 52 67 59 52 66Z', gold, 2.5),
-    path('M29 11H75Q83 11 83 19V37Q83 45 75 45H60L52 56 44 45H29Q21 45 21 37V19Q21 11 29 11Z', gold, 3.6),
-    line('M28 18Q28 16 32 16H67', '#fff6b0', 2.5),
-    line('M34 30H47C47 19 34 20 34 30C34 38 42 39 46 35M65 38V20L54 32H69', ink, 4.2),
-    glint(13, 41, 6), glint(93, 23, 5.3, '#d4ffb1')
-  ].join('');
+    layer('vista190',
+      dot(-17,35,19,'#ffdd9e'),
+      path('M-102 87V41l17-22 18 22v26h35V44l11-19 11 19v11H9v20H87V57h17V30l13-21 13 21v15h23V35l17-20 17 20v55Z','#863662'),
+      path('M-350 66H-79V48l15-26 15 26v24h29V52l10-17 11 17v14H92V45l9-15 10 15v19h21V37l13-24 13 24v35H425V95H-350Z','#462255'),
+      line('M-10 53v6m-54-11v7m165-9v8m44-16v9','#ffe7a4',4),
+      line('M-46 18h.1M-32 9h.1M6 10h.1M95 8h.1M138 11h.1','#ffefcc',3),
+      path('M-10 23v12l13-7Zm111-5v12l14-7Z','#ffb548')),
+    ground(42,80,42),
+    layer('hero190',
+      path('M17 37H62L51 59l9 11H17l9-11Z',b,3),
+      path('M18 66H58L64 79H12Z',a,3),
+      path('M10 24l17 10 11-21 11 21 16-10-6 24H17Z',a,3),
+      line('M11 23h.1M38 12h.1M64 23h.1',ink,12),
+      line('M11 22h.1M38 11h.1M64 22h.1','#ffe481',8),
+      path('M15 31l10 7-6 7Zm45 0-10 7 6 7Z','#ffef9a'),
+      path('M38 28l7 8-7 8-7-8Z','#ff4a57',2),
+      path('M38 30v6h-5Z','#ffd8bf'),
+      line('M21 70h30m-28-26h6M28 54h10','#fff3c3',3),
+      line('M71 36C71 20 95 22 95 36Q95 42 88 47T82 57',ink,14),
+      line('M71 36C71 20 95 22 95 36Q95 42 88 47T82 57','#fff9e6',8),
+      dot(82,71,8,ink),dot(82,71,5,'#fff9e6')),
+    glints('M6 44'+flash)
+  ];
 }
 
-function color({ice, violet, rose, gold}) {
+function coord({a,b}) {
   return [
-    dot(52, 46, 37, '#573889'),
-    '<g transform="rotate(-12 45 48)">',
-    tile(12, 16, 63, 66, 11, ink), tile(15, 19, 57, 57, 8, '#453483'),
-    tile(16, 20, 26, 26, 5, ice), tile(45, 20, 26, 26, 5, violet),
-    tile(16, 49, 26, 26, 5, violet), tile(45, 49, 26, 26, 5, ice),
-    line('M22 26H36M51 26H65M22 55H36M51 55H65', '#ffffff', 2.1),
-    '</g>',
-    path('M64 46 86 12C94 4 104 12 96 21L73 53Z', gold, 3.4),
-    line('M77 33 92 13', '#fff5c3', 2.8),
-    path('M62 41 79 53 70 63 55 54Z', ice, 3.4),
-    path('M55 52Q46 53 46 61Q46 69 39 72Q65 81 70 62Z', rose, 3.4),
-    line('M51 65Q51 60 55 59', '#ffdeb5', 3.5),
-    glint(15, 21, 7.8), glint(87, 70, 6.2, '#ffdb89')
-  ].join('');
+    layer('vista190',
+      line('M-350 12H425M-350 31H425M-350 50H425M-350 69H425M-41 0V92M-14 0V92M13 0V92M92 0V92M119 0V92M146 0V92','#39a4aa',1),
+      path('M-78 40l40-24 28 3-5 19-28 9 18 19-27 23ZM109 66l13-16 25 8 14-27 50 24-39 36H99Z','#3cba9f'),
+      line('M-61 31H-19V65H37M69 54H114V27H180','#fff2ab',3),
+      path('M-19 14l2 14 10 3-10 2-2 14-3-14-10-2 10-3Z','#fff5d1'),
+      dot(-19,31,6,'#ff8951'),dot(114,54,6,'#fffcd2')),
+    ground(51,86,29),
+    layer('hero190',
+      path('M3 58 51 34 99 58V65L51 88 3 65Z','#1e4c8f',3),
+      path('M3 58 51 34 99 58 51 81Z',b,3),
+      path('M3 58l16-8 16 8-16 8ZM67 58l16-8 16 8-16 8ZM35 73l16-8 16 8-16 8Z','#eefffc'),
+      path('M35 58l16-8 16 8-16 8Z',a,2),
+      path('M27 8H75Q84 8 84 17V35Q84 44 75 44H60L51 56 42 44H27Q18 44 18 35V17Q18 8 27 8Z',a,3),
+      path('M24 38l21-27h10L34 38Zm34-17 9-10h7l-7 10Z','#fff3ab'),
+      line('M24 17q0-5 7-5h37','#fffad1',3),
+      line('M33 28H46C46 17 33 17 33 28Q33 39 45 33M64 36V18L53 30H68',ink,4)),
+    glints('M4 16'+flash+'M90 27'+flash)
+  ];
 }
 
-// The same compact foreground reads at 40 px. The wings on either side
-// distinguish the six scenes without putting detail behind the game titles.
-function wings(g) {
-  switch (g) {
-    case 'stars':
-      return [
-        line('M-45 56-28 32-9 41 18 23M92 41 112 54 132 28 148 36','#8efaff',1.6),
-        path('M-18 11Q-39 11-39 27T-12 40Q-35 37-18 11Z','#fff0a1'),
-        glint(-8,41,5),glint(131,28,7,'#ffe978'),dot(112,54,2.6,'#fff4b1'),
-        line('M97 75 119 66M115 70 127 65','#7ad5ff',2)
-      ].join('');
-    case 'city':
-      return [
-        dot(113,29,14,'#ffdf78'),
-        path('M-48 68V48H-34V39H-24V22H-19V39H-10V55H23L8 77ZM93 68V44H105V53H119V34H138V55H152V70Z','#17627e'),
-        line('M-29 54h2m6 0h2m-10 8h2m150-18h2m-2 9h2m6-9h2','#9bffe7',3),
-        path('M-43 28Q-43 22-37 22Q-32 12-26 22Q-20 22-20 28Z','#cdfdef')
-      ].join('');
-    case 'eye':
-      return [
-        line('M-37 37V25H-24M-37 56V67H-24M141 37V25H128M141 56V67H128','#ffd1a2',4),
-        line('M-27 46H-7M-17 36V56M108 46H128M118 36V56','#ffdb68',2.7),
-        glint(-3,19,5), glint(103,68,5)
-      ].join('');
-    case 'mate':
-      return [
-        path('M-37 66Q-38 60-32 59L-29 48C-41 38-32 30-25 30S-10 40-21 48L-17 59Q-11 60-12 66Z','#ff9ed9'),
-        path('M114 66Q113 60 119 59L122 48C110 38 119 30 126 30S141 40 130 48L134 59Q140 60 139 66Z','#ff9ed9'),
-        line('M-6 30-11 19M-2 46-8 43M109 30 114 19M105 46 111 43','#ffe483',3.4)
-      ].join('');
-    case 'coord':
-      return [
-        line('M-42 39H-24V66H6M98 59H122V26H144','#82f5ec',3),
-        dot(-24,39,7,'#19a4cb'), dot(-24,39,3.3,'#fff'),dot(122,59,7,'#ffbf5e'),
-        tile(117,21,10,10,1,'#fff7c2'),glint(-5,20,6),glint(138,48,5)
-      ].join('');
-    case 'color':
-      return [
-        path('M-48 32-5 19-19 36 8 35-38 58-27 43-48 47Z','#ff83ba'),
-        path('M101 51 141 20 133 39 152 30 115 66 121 51Z','#88f5ec'),
-        dot(-11,60,5,'#ffd166'),dot(-22,66,2.8,'#ffbec8'),dot(140,66,6,'#ffe68f'),glint(109,17,5)
-      ].join('');
-    default: return '';
-  }
-}
-
-// A rook, its two afterimages, and an echo expanding from each side.
-function echo({gold, mint, ice}) {
-  const rook = 'M24 11H36V22H45V11H56V22H65V11H77V33L68 40L72 65L80 73V79H21V72L29 65L33 40L24 33Z';
+function color({a,b}) {
   return [
-    path('M-6 25Q-31 44 -6 64M-20 14Q-56 43 -20 75M108 25Q133 44 108 64M122 14Q158 43 122 75', 'none', 5, '#96fff3'),
-    path('M6 32Q-6 44 6 57M96 32Q108 44 96 57', 'none', 6, '#fffab7'),
-    '<g transform="translate(-10 5)" opacity=".52">'+path(rook,'#6b7cff',3)+'</g>',
-    '<g transform="translate(9 -4)" opacity=".66">'+path(rook,mint,3)+'</g>',
-    path(rook,ice,3.5),path('M33 40H68L70 56L39 63Z',mint),
-    line('M33 40H68M29 65H72',ink,3),path('M24 72H77V78H24Z',gold),
-    path('M50 39L55 47L64 49L57 55L58 65L50 60L42 65L43 55L36 49L45 47Z',gold,2.6),
-    glint(76,13,9),glint(14,61,5),dot(99,14,3,'#fff5b0'),dot(90,74,2,'#fff')
-  ].join('');
+    layer('vista190',
+      path('M-350 72H-190Q-58-21 29 48T230 12H425V79H-350Z','#ef6577'),
+      path('M-350 87H-155Q-71 12 27 61T233 27H425V88H-350Z','#ffbc54'),
+      path('M-350 74H-147Q-40 25 25 69T230 37H425V95H-350Z','#65ede6'),
+      path('M-350 93H-144Q-69 42-5 68T106 79L236 37H425V95Z','#377fbf'),
+      line('M-42 56q24-12 35-5m121 19q29-6 42-19','#fffbe0',3),
+      dot(-14,19,7,'#78fff7'),dot(119,40,6,'#ffca58'),dot(-36,27,4,'#ffd57c')),
+    ground(44,82,40),
+    layer('hero190',
+      '<g transform="rotate(-12 41 46)">',
+      path('M18 14H66Q74 14 74 22V71Q74 79 66 79H18Q10 79 10 71V22Q10 14 18 14Z',a,3),
+      path('M42 16H71V46H42ZM13 46H42V76H13Z','#fff8d5'),
+      line('M19 21h15m15 0h15M19 51h15M49 51h15','#fff',3),'</g>',
+      path('M63 44L86 10C94 1 104 10 96 19L72 51Z',b,3),
+      line('M78 30 92 11','#fff9b6',3),
+      path('M62 39L79 51 70 62 54 51Z','#fff',3),
+      path('M56 50Q46 53 46 61T38 73Q66 80 71 60Z','#ff486d',3),
+      path('M50 71q10 1 17-10-2 9-17 10Z','#bf2860'),
+      line('M58 53l10 6M51 65Q51 59 56 57','#ffd6ac',3)),
+    glints('M12 13'+flash+'M92 63'+flash)
+  ];
 }
-const scenes = {echo, stars: sky, city: town, eye, mate, coord, color};
-const palette = {
-  gold: ['#fff4a1', '#ffd24e', '#ff9131'],
-  ice: ['#ffffff', '#fff5e8', '#a4cafb'],
-  mint: ['#afffef', '#3ae2d8', '#258bba'],
-  rose: ['#ffbe78', '#ff6277', '#d92375'],
-  violet: ['#c499ff', '#8862da', '#5239a6']
+
+const scenes = {
+  echo:[echo,pearl,gold], stars:[stars,pearl,gold], city:[city,pearl,['#ffbc75','#ff6958','#b53554']],
+  eye:[eye,gold,['#b8ffff','#39e0d1','#157eb2']], mate:[mate,gold,['#ffe5eb','#e04d82','#602964']],
+  coord:[coord,gold,['#b5ffe7','#1bc7bc','#1467ab']], color:[color,['#bfadff','#6d50bf','#403180'],gold]
 };
-export function arcadeArt(g) {
-  if (!Object.prototype.hasOwnProperty.call(scenes, g)) return '';
-  const id = 'arc185-' + ++serial + '-';
-  const paint = {}, defs = [];
-  for (const key of Object.keys(palette)) paint[key] = `url(#${id}${key})`;
-  const scene = wings(g) + scenes[g](paint);
-  for (const [key, colors] of Object.entries(palette)) {
-    if (!scene.includes(paint[key])) continue;
-    defs.push(`<linearGradient id="${id}${key}" x1=".25" y1="0" x2=".65" y2="1">${colors.map((c, i) =>
-      `<stop offset="${i / 2}" stop-color="${c}"/>`).join('')}</linearGradient>`);
-  }
-  return `<svg xmlns="http://www.w3.org/2000/svg" class="arc-art" viewBox="-48 0 200 92" width="200" height="92" aria-hidden="true" focusable="false" stroke-linecap="round" stroke-linejoin="round"><defs>${defs.join('')}</defs>${scene}</svg>`;
+export function arcadeArt(game) {
+  if (!Object.prototype.hasOwnProperty.call(scenes, game)) return '';
+  // The dialog may be open over the arcade hub. Separate paint ids prevent
+  // a detached panel from breaking the colours in the one still on screen.
+  const id = 'arc185-' + ++serial;
+  const [illustrate,a,b] = scenes[game];
+  const paint = (key, colors) => `<linearGradient id="${id}${key}" x2=".3" y2="1">${colors.map((color, i) =>
+    `<stop offset="${i / 2}" stop-color="${color}"/>`).join('')}</linearGradient>`;
+  const art = illustrate({a:`url(#${id}a)`,b:`url(#${id}b)`}).join('');
+  return `<svg xmlns="http://www.w3.org/2000/svg" class="arc-art" viewBox="-8 0 116 92" aria-hidden="true" focusable="false" stroke-linecap="round" stroke-linejoin="round"><defs>${paint('a',a)}${paint('b',b)}</defs>${art}</svg>`;
 }

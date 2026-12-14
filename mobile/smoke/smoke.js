@@ -154,6 +154,20 @@
     offlinePage();
     var cat = q('.sunset188 img.champ188');
     check('home portrait is loaded locally', cat && await until(function () { return cat.naturalWidth > 0 && cat.getBoundingClientRect().width > 60; }, 3500));
+    var cinema = q('.hero-text .cine-launch');
+    if (cinema) cinema.click();
+    check('cinema and four films', q('.cine190[open]') && document.querySelectorAll('.cine190 select option').length === 4);
+    var seek = q('.cine190 input[type=range]');
+    if (seek) {
+      seek.value = '2'; seek.dispatchEvent(new Event('input'));
+      check('cinema stops with three answers on the board', document.querySelectorAll('.cine190 [data-candidate]').length === 3 &&
+        document.querySelectorAll('.cine190 .cine-option').length === 3);
+      var answer = q('.cine190 [data-candidate="B"]');
+      if (answer) answer.click();
+      check('cinema plays the legal fork capture', seek.value === '3' && q('.cine190 .cine-another') && q('.cine190 .cine-legend').textContent.includes('Nxd7'));
+      q('.cine-close').click();
+      check('cinema returns to home', mode() === 'home' && await until(function () { return !q('.cine190'); }, 2500));
+    }
     var chest = q('.st189-open');
     if (chest) chest.click();
     check('Simba wardrobe and trophies', q('.st189-dialog[open]') && document.querySelectorAll('.st189-outfits [data-look]').length === 4 && document.querySelectorAll('.st189-shelf [data-figure]').length === 6);

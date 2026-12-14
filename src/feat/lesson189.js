@@ -38,7 +38,7 @@ export function cell(sq,flipped){
 }
 // Chess.js records the king's leg of castling and the capturing pawn's
 // destination. The other two squares are also useful in the still diagram.
-function extras(m) {
+export function extras(m) {
   const rank=m.from[1];
   const rook=m.flags.includes('k')?['h'+rank,'f'+rank]:
     m.flags.includes('q')?['a'+rank,'d'+rank]:null;
@@ -46,15 +46,21 @@ function extras(m) {
   return {rook,victim};
 }
 
-function animateMove(diagram,m,flipped,miniBoard,{rook,victim}) {
+export function animateMove(diagram,m,flipped,miniBoard,{rook,victim},factor=1,former) {
   if(document.hidden || document.documentElement.dataset.lite || matchMedia('(prefers-reduced-motion: reduce)').matches)return;
   const square=s=>diagram.children[cell(s,flipped)];
   const mover=square(m.to).firstElementChild;
   if(!mover?.animate)return;
-  // Only the two kinds of disappearing pieces need a copy of the old board.
-  // This detached diagram comes from the recorded FEN, never the live game.
-  const before=(victim||m.promotion)?miniBoard(m.before,{flipped}):null;
-  const duration=rook?720:m.promotion?700:570;
+  // Cinema supplies detached pieces from the preceding frame. A standalone
+  // lesson can also replay a move from its recorded position.
+  const before=!former&&(victim||m.promotion)?miniBoard(m.before,{flipped}):null;
+  const duration=(rook?720:m.promotion?700:570)*factor;
+  const active=[],ghosts=[];
+  const play=(node,frames)=>{
+    const anim=node.animate(frames,{duration});
+    active.push(anim);
+    return anim;
+  };
   const glide=(node,from,to,arc,finish=1)=>{
     const a=cell(from,flipped),b=cell(to,flipped);
     const dx=a%8-b%8,dy=Math.floor(a/8)-Math.floor(b/8);
@@ -66,30 +72,36 @@ function animateMove(diagram,m,flipped,miniBoard,{rook,victim}) {
       return {offset:t*finish,transform:'translate('+dx*f*100/.98+'%,'+(dy*f-sign*rise)*100/.98+'%) scale('+(1+rise*.19)+')',opacity:1};
     });
     if(finish<1)frames.push({offset:1,transform:'none',opacity:0});
-    return node.animate(frames,{duration});
+    return play(node,frames);
   };
   // Temporary pieces are invisible by default, so even a cancelled animation
   // or a jump to another frame can never leave a pawn on the final board.
   const temporary=(from,to,depth,run)=>{
-    const node=before.children[cell(from,flipped)].firstElementChild;
+    const node=former?former(from):before.children[cell(from,flipped)].firstElementChild;
     if(!node?.animate)return;
     node.style.zIndex=depth;
     node.style.opacity='0';
-    square(to).append(node);
+    square(to).append(node);ghosts.push(node);
     const anim=run(node);
     anim.onfinish=anim.oncancel=()=>node.remove();
   };
-  if(victim)temporary(victim,victim,'0',node=>node.animate([
+  if(victim)temporary(victim,victim,'0',node=>play(node,[
     {opacity:1,offset:0},{opacity:1,offset:m.promotion?.42:.54},
     {opacity:0,transform:'scale(.76)',offset:m.promotion?.71:.88}
-  ],{duration}));
+  ]));
   if(m.promotion) {
     temporary(m.from,m.to,'2',node=>glide(node,m.from,m.to,.08,.78));
-    mover.animate([{opacity:0},{opacity:0,offset:.78},{opacity:1}],{duration});
+    play(mover,[{opacity:0},{opacity:0,offset:.78},{opacity:1}]);
   } else {
     glide(mover,m.from,m.to,rook?.8:m.piece==='n'?.58:.09);
     if(rook)glide(square(rook[1]).firstElementChild,rook[0],rook[1],0);
   }
+  // Cancel synchronously on a seek. WAAPI's cancel event can arrive after
+  // the next position has already been painted into these same cells.
+  return ()=>{
+    for(const anim of active)anim.cancel?.();
+    for(const node of ghosts)node.remove();
+  };
 }
 export function replayButton(X,chess,skip=0){
   const {pick,h,lang,miniBoard,POSE}=X;
@@ -103,13 +115,15 @@ export function replayButton(X,chess,skip=0){
     const line=h('div',{class:'td-text',role:'status','aria-live':'polite'});
     const count=h('bdi',{dir:'ltr'});
     const dlg=h('dialog',{class:'td-film',dir:lang==='he'?'rtl':'ltr','aria-label':title});
-    let index=0;
+    let index=0,stopMotion;
+    const settle=()=>{stopMotion?.();stopMotion=undefined};
+    const hide=()=>{if(document.hidden)settle()};
     const previous=button(tr('prev'),()=>show(index-1));
     const forward=button(tr('next'),()=>show((index+1)%moves.length),'strong');
     const repeat=button(tr('same'),()=>show(index));
-    const close=()=>{if(dlg.open)dlg.close();dlg.remove();if(launch.isConnected)launch.focus({preventScroll:true})};
+    const close=()=>{settle();if(dlg.open)dlg.close();dlg.remove();if(launch.isConnected)launch.focus({preventScroll:true})};
     const show=i=>{
-      index=i;
+      settle();index=i;
       const m=moves[i];
       const {rook,victim}=extras(m);
       const path=m.from+' → '+m.to+(rook?' + '+rook.join(' → '):victim&&victim!==m.to?' × '+victim:'')+' · '+m.san;
@@ -125,7 +139,14 @@ export function replayButton(X,chess,skip=0){
       }
       if(victim&&victim!==m.to)diagram.children[cell(victim,flipped)].classList.add('td-source');
       stage.replaceChildren(diagram);
-      animateMove(diagram,m,flipped,miniBoard,{rook,victim});
+      // A replay can start at any move. Render its missing pieces individually.
+      const former=X.pieceSVG&&(victim||m.promotion)?sq=>{
+        const piece=sq===m.from?m.color+'p':(m.color==='w'?'b':'w')+m.captured;
+        const holder=h('span');
+        holder.innerHTML=X.pieceSVG(piece);
+        return holder.firstElementChild;
+      }:null;
+      stopMotion=animateMove(diagram,m,flipped,miniBoard,{rook,victim},1,former);
       let why='',targets=[];
       try{({why,targets}=describe(m,lang))}catch{} // Setup lessons may have no kings.
       if(!chess && i===1)why=tr('escape');
@@ -148,7 +169,10 @@ export function replayButton(X,chess,skip=0){
       count.textContent=(i+1)+' / '+moves.length;
     };
     dlg.addEventListener('cancel',e=>{e.preventDefault();close()});
-    dlg.addEventListener('close',()=>dlg.remove(),{once:true});
+    document.addEventListener('visibilitychange',hide);
+    dlg.addEventListener('close',()=>{
+      settle();document.removeEventListener('visibilitychange',hide);dlg.remove();
+    },{once:true});
     dlg.addEventListener('click',e=>{if(e.target===dlg)close()});
     dlg.append(h('header',{},h('img',{src:POSE('idea'),alt:''}),h('strong',{text:title}),count,button(tr('close'),close,'td-close')),
       stage,line,h('div',{class:'td-row'},previous,repeat,forward));

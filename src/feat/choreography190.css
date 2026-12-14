@@ -1,0 +1,102 @@
+/* Single-tile textures. The flight controller only animates transform and
+   opacity. Static gradient chips replace a particle system or SVG filters. */
+.piece-layer .flight-tail {
+  --ribbon: linear-gradient(90deg, transparent, var(--ink) 42%, #fff 83%, var(--ink));
+  background: radial-gradient(ellipse 49% 19% at 56% 50%, var(--ink), transparent);
+}
+.piece-layer .flight-tail::before,
+.piece-layer .flight-tail::after {
+  content: "";
+  position: absolute;
+  inset: 38% 1%;
+  background: var(--ribbon);
+  clip-path: polygon(0 50%, 82% 20%, 100% 50%, 82% 80%);
+}
+.piece-layer .flight-tail::after {
+  inset: 44% 4% 44% 15%;
+  background: #fff;
+}
+/* A bead of light, a comet with two flecks, a double rail, a blade, a
+   split satin train and a gold inlay, all aligned to their direction. */
+.piece-layer .wake-p { background: radial-gradient(ellipse 41% 10% at 62% 50%, #fff, var(--ink) 43%, transparent) }
+.piece-layer .wake-p::before, .piece-layer .wake-p::after { content: none }
+.piece-layer .wake-n::before,
+.piece-layer .wake-vault::before {
+  inset: 24% 0;
+  clip-path: polygon(0 46%, 72% 25%, 20% 9%, 88% 19%, 100% 50%, 89% 83%, 6% 102%, 66% 70%);
+}
+.piece-layer .wake-n::after,
+.piece-layer .wake-vault::after {
+  inset: 0;
+  clip-path: none;
+  background: radial-gradient(circle at 15% 32%, white 2%, #ffcd46 3%, transparent 5%),
+              radial-gradient(circle at 34% 73%, white 3%, #ffce68 4%, transparent 6%),
+              radial-gradient(ellipse 38% 6% at 66% 50%, white 46%, transparent);
+}
+.piece-layer .wake-r::before, .piece-layer .wake-r::after {
+  inset: 30% 6% 56% 0;
+  background: var(--ribbon);
+  clip-path: polygon(0 48%, 96% 0, 100% 50%, 96% 100%);
+}
+.piece-layer .wake-r::after { transform: translateY(180%) }
+.piece-layer .wake-b::before { inset: 34% 0 }
+.piece-layer .wake-b::after { inset: 47% 3% 47% 0; clip-path: polygon(0 50%, 100% 0, 100% 100%) }
+.piece-layer .wake-q::before {
+  inset: 27% 1%;
+  clip-path: polygon(12% 4%, 98% 21%, 100% 77%, 0 100%, 44% 64%, 24% 48%, 65% 40%);
+}
+.piece-layer .wake-q::after { inset: 9% 9% 12%; background: linear-gradient(90deg, transparent, #ffdc7a, #fff); clip-path: polygon(0 50%, 73% 44%, 76% 27%, 81% 45%, 100% 50%, 81% 56%, 76% 78%, 73% 57%) }
+.piece-layer .wake-k::before { inset: 32% 6% }
+.piece-layer .wake-k::after { inset: 41% 6%; background: #ffe377 }
+
+/* The two special moves link the squares involved, even when playing black. */
+.piece-layer .flight-clasp, .piece-layer .flight-passant {
+  z-index: 5;
+  background: radial-gradient(ellipse 47% 22%, #fffbdc, #ffab246b 48%, transparent);
+}
+.piece-layer .flight-clasp::before, .piece-layer .flight-passant::before {
+  content:""; position:absolute; inset:45% 2%;
+  background: linear-gradient(90deg, transparent, #ffc14d 8%, #fff4c7 35% 65%, #ffc14d 92%, transparent);
+  border-radius: 100%;
+  box-shadow: 0 1px 2px #a55b17;
+}
+.piece-layer .flight-clasp::after, .piece-layer .flight-passant::after {
+  content:""; position:absolute; inset:39%;
+  background: linear-gradient(135deg, #fff 36%, #ffce5e 38% 75%, #ed8312 76%);
+  transform: rotate(45deg);
+  box-shadow: 0 0 0 1px #984319, 0 0 .85cqw #fff2ad;
+}
+.piece-layer .flight-passant::after {
+  inset: 29% 12% 29% 56%; transform:none; box-shadow:none;
+  clip-path:polygon(0 0, 100% 50%, 0 100%, 30% 50%);
+}
+.piece-layer .flight-facets {
+  z-index:5;
+  background: radial-gradient(circle at 15% 22%, #fff 2%, #ffa31b 3%, transparent 5%),
+              radial-gradient(circle at 92% 42%, #fff 2%, #ffa31b 4%, transparent 6%),
+              radial-gradient(circle at 77% 82%, #fff 3%, #ffcf62 4%, transparent 6%),
+              radial-gradient(circle at 9% 66%, #fff 2%, #ffd57c 4%, transparent 6%);
+}
+.piece-layer .flight-facets::before,
+.piece-layer .flight-facets::after {
+  content:""; position:absolute; inset:0;
+  background:linear-gradient(#fff, #ffe591 42%, #ffac20 80%, #ffebac);
+  clip-path:polygon(12% 2%, 29% 19%, 25% 23%, 12% 2%, 70% 28%, 82% 2%, 76% 26%, 70% 28%, 96% 84%, 77% 76%, 82% 71%, 96% 84%, 2% 95%, 24% 74%, 29% 78%, 2% 95%, 96% 84%, 70% 28%);
+}
+.piece-layer .flight-facets::after { transform: rotate(51deg) scale(.86) }
+.piece-layer .flight-ascend {
+  background: radial-gradient(ellipse 47% 65% at 50% 67%, #fff9d7 27%, #ffba42ab 64%, transparent);
+}
+.piece-layer .flight-ascend::after {
+  content:""; position:absolute; inset:0;
+  clip-path:polygon(40% 95%, 0 12%, 34% 51%, 17% 2%, 43% 43%, 50% 0, 58% 42%, 87% 5%, 67% 52%, 100% 14%, 60% 95%);
+  background: linear-gradient(#ffa215, #fff6cb 55%, #ffbf33);
+}
+/* The middle remains empty, protecting the king's silhouette. */
+.piece-layer .flight-check {
+  z-index:5;
+  border-radius:16%;
+  border:max(2px,.74cqw) solid #fff9dc;
+  box-shadow:0 0 0 1px #97001f, inset 0 0 0 1px #9e1343;
+  clip-path:polygon(0 0,30% 0,30% 30%,70% 30%,70% 0,100% 0,100% 30%,70% 30%,70% 70%,100% 70%,100% 100%,70% 100%,70% 70%,30% 70%,30% 100%,0 100%,0 70%,30% 70%,30% 30%,0 30%);
+}

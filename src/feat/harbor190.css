@@ -1,0 +1,82 @@
+/* Brass, ultramarine and the blue/green of the port. Keep the city stage's
+   outer geometry unchanged so that dragging and the roof hit boxes agree. */
+html[data-app] .city-stage {
+  background: linear-gradient(#30365f 12%, #213565 32%, #102649);
+  box-shadow: 0 0 0 1px #fed99c, 0 3px 0 #9d6845, 0 6px 0 #273454, 0 10px 20px #0c042e59;
+}
+html[data-app] .city-stage .port189-sea ~ rect[width="824"] { fill: #203153 }
+html[data-app] .city-stage .city-svg .port189-sea ~ .coord {
+  fill: #ffe5ab;
+  stroke: #192745;
+  stroke-width: 3;
+}
+.city-stage .city-svg .hm-board, .city-stage .port189-sea {
+  pointer-events: none;
+}
+.city-stage .city-svg .city-need rect {
+  fill: #fff4d7; stroke: #322651; stroke-width: 4;
+}
+.city-stage .city-svg .city-need > path:first-of-type { fill: #fff4d7 }
+.city-stage .city-svg .city-need > text { fill: #452661 }
+.city-stage .city-svg .city-heart path { fill: #ef255b; stroke: #fff6dc; stroke-width: 7 }
+.city-stage .city-svg .near { fill: #ffbc59; stroke: #f5672e }
+.city-stage .city-svg .wave { stroke-linejoin: round }
+.city-stage .city-svg [data-city-label] > circle:first-child { stroke: #fff2b9; stroke-width: 3.2 }
+html[data-app] .city-kit .city-tool:is(.on,[aria-pressed=true]) {
+  background: linear-gradient(160deg, #25527f, #2b3564 63%, #34264c);
+  box-shadow: inset 0 1px 0 #ffeea863, 0 2px 0 #7f5236;
+  border-color: #f4c77a;
+  color: #fff6d9;
+}
+html[data-app] .city-kit .city-tool:is(.on,[aria-pressed=true]) .city-tool-n { color: #ffe29d }
+
+/* All keyframes end in the ordinary static position. No timers to tear down
+   on undo, no overlay intercepts input. Only the touched building rises. */
+@media (prefers-reduced-motion: no-preference) {
+  html:not([data-lite]) .city-stage .hm-gulls {
+    animation: hmGlide 4.4s ease-in-out;
+  }
+  html:not([data-lite]) .city-stage .city-svg .thing.pop {
+    animation: hmSettle .42s cubic-bezier(.25,.7,.34,1) both;
+  }
+  html:not([data-lite]) .city-stage .hm-dock {
+    transform-box: fill-box;
+    transform-origin: center;
+    animation: hmDock .46s .14s ease-out both;
+  }
+  html:not([data-lite]) .city-stage .port189-arrive path.hm-package {
+    stroke-dasharray: .06 1;
+    animation: hmDeliver var(--travel) ease-out both;
+  }
+  html:not([data-lite]) .city-stage .hm-spark {
+    transform-box: fill-box;
+    transform-origin: center;
+    animation: hmBurst .56s ease-out both;
+  }
+}
+@keyframes hmGlide {
+  40% { transform: translate(-26px, -4px) }
+  73% { transform: translate(-14px, 3px) }
+}
+@keyframes hmSettle {
+  0% { transform: translateY(-13px) scale(.7, .81); opacity: .65 }
+  48% { transform: translateY(1px) scale(1.04, .91); opacity: 1 }
+  78% { transform: translateY(-2px) scale(.99, 1.03) }
+  100% { transform: none }
+}
+@keyframes hmDock {
+  0% { transform: scale(.68); opacity: 0 }
+  31% { transform: scale(1); opacity: .96 }
+  100% { transform: scale(1.26); opacity: 0 }
+}
+@keyframes hmDeliver {
+  0% { stroke-dashoffset: .06; opacity: 0 }
+  13%, 87% { opacity: 1 }
+  100% { stroke-dashoffset: -1; opacity: 0 }
+}
+@keyframes hmBurst {
+  0% { transform: translateY(14px) scale(.58); opacity: 0 }
+  27% { transform: translateY(-2px) scale(1); opacity: 1 }
+  54% { opacity: .95 }
+  100% { transform: translateY(-20px) scale(1.18); opacity: 0 }
+}

@@ -1,0 +1,86 @@
+/* Sea glass, linen and brass. The club board keeps its functional marks, theme
+   overrides and untouched square geometry. No global animation loop. */
+html[data-app] body{
+  background:radial-gradient(ellipse 88% 510px at 100% 6%,#1e476b8c,transparent),
+    radial-gradient(ellipse 63% 400px at -5% 55%,#17628360,transparent),
+    linear-gradient(170deg,#101f3e,#080f28 50%,#171b40);
+}
+html[data-app] .topbar{background:#0b1835;border-block-end:1px solid #ffdc7d42}
+html[data-app] .topbar .langs [aria-current=page]{background:linear-gradient(140deg,#ffeaa3,#ffa04e);color:#111e37}
+html[data-world=coast][data-scene=lights] #simba-app .game-scene{
+  background:radial-gradient(ellipse at top right,#22576e,transparent 56%),linear-gradient(165deg,#143254,#0c1535 78%)
+}
+html[data-world=coast][data-scene=lights] #simba-app .game-scene::after{background:linear-gradient(#11173750,#051535c7 16rem,#0d14367a)}
+html[data-app] #simba-app .mode-tabs button[data-mode-tab]:not([aria-current=page]){
+  color:#def1ff;background:linear-gradient(168deg,#23436b,#152442 83%);border-color:#97beec66
+}
+html[data-app] #simba-app .mode-tabs button[data-mode-tab][aria-current=page]{
+  color:#192343;background:linear-gradient(145deg,#fff0b9,#ffbf5d 66%,#ff9967);
+  border-color:#fff0ba;box-shadow:inset 0 -2px #a7452c45,0 2px 5px #060a23aa
+}
+html[data-app] #simba-app[data-mode=home] .sunset188{
+  border-color:#ffd489;box-shadow:0 3px 0 #a36938,0 9px 20px #01081c88,inset 0 1px #fff9ce
+}
+#simba-app .sunset188 .kicker{
+  background:linear-gradient(90deg,#0a1431d9,#163252fa,#0a1431ed);border-top:1px solid #ffdf866b;color:#ffeaac
+}
+#simba-app .st189-row .rw188-home{background:linear-gradient(120deg,#1d5071,#1c2d56);border-color:#98e1e8a6}
+#simba-app .st189-row .st189-open{background:linear-gradient(130deg,#994539,#632546 72%);border-color:#ffd194}
+#simba-app[data-mode=home] .hero .start:is(.play,.minis,.learn,.daily){
+  background:radial-gradient(ellipse 45% 95% at 12% 10%,#fff3,transparent),
+    linear-gradient(166deg,#ffffff03 58%,#ffffff1c 58.5%,#ffffff00 90%),
+    linear-gradient(118deg,var(--light),var(--deep));box-shadow:inset 0 2px #fff4,inset 0 -4px #1410441c,0 3px var(--shadow),0 6px 10px #000d2f66
+}
+#simba-app[data-mode=home] .hero-text .start.minis{--light:#336ab0;--deep:#3e3690;--plinth:#a0cffa;--shadow:#1b2b61}
+#simba-app[data-mode=home] .hero .start:is(.play,.minis,.learn,.daily):active{box-shadow:inset 0 2px 4px #00193355}
+html[data-app] #simba-app[data-mode=play][data-phase=game] .board-col{
+  --card:linear-gradient(110deg,#142b4e,#0e203c);--trim:#6588aa;--turn:linear-gradient(110deg,#0d4e61,#122844)
+}
+html[data-app] #simba-app[data-mode=play][data-phase=game] .board-col:has(> #board-host:not(.view-3d)) #board-controls > .ctl:enabled{
+  background:linear-gradient(155deg,#30587c,#1c3658 68%,#172b4d);border-color:#7faccd;
+  box-shadow:inset 0 1px #ffffff38,inset 0 -3px #10153075,0 3px 6px #040d2880
+}
+html[data-app] #simba-app[data-mode=play][data-phase=game] .board-col:has(> #board-host:not(.view-3d)) #board-controls > .ctl:enabled:active{
+  background:#176281;box-shadow:inset 0 3px #081e39ad
+}
+html[data-world=coast] #simba-app:not([data-mode=city]) #board-host{
+  --rim:#ecbd78;background:linear-gradient(117deg,#254b59,#0c233e 10%,#254358 37%,#14243a 58%,#263b60 85%,#0d1831);
+}
+html[data-world=coast] #board-host::before{
+  background:linear-gradient(123deg,#b7773b,#ffedba 12%,#ba7e36 22%,#fff4bb 45%,#db9648 56%,#875032 74%,#ffdaa1 91%,#834e31);
+}
+html[data-world=coast] #board-host::after{border-color:#ebc68066}
+html[data-world=coast] #board-host .frame-label.top{align-items:center;inset-inline:4px;block-size:1.67rem;top:2px}
+html[data-world=coast] #board-host .world-rail{opacity:1;border-radius:14px 14px 2px 2px}
+html[data-world=coast] #board-host .world-rail .coast190{width:100%;height:100%;top:0}
+html[data-world=coast] #board-host .frame-label span.td-name{
+  background:linear-gradient(170deg,#173955,#0c1831);color:#ffe5a1;border:1px solid #ecc688;
+  line-height:1;white-space:nowrap;box-shadow:0 2px #0412315c
+}
+html[data-world=coast] #board-host .frame-label.bottom span{background:#0b1d32;color:#fce1a7;border-color:#efce8761}
+html[data-board]:not([data-theme=beach]) .swatch-art[data-skin=club] i:nth-child(3),
+html[data-board]:not([data-theme=beach]) .swatch-art[data-skin=club] i:nth-child(2){background:#247882}
+html[data-board=club]:not([data-theme=beach]) #simba-app:not([data-mode=arcade]) #board-host .square:where(:not([data-last],[data-selected],[data-mark]:not([data-mark=""]),[data-check])),
+.cine190 .cine-stage .mini-board .sq{
+  --sheen:134deg;
+  background:linear-gradient(var(--sheen),#ffefd5,#f8dfb9 61%,#f2d3a4);
+  box-shadow:inset 0 1px #fff7e6a8,inset 1px 0 #fffdf328,inset 0 -1px #98553851
+}
+html[data-board=club]:not([data-theme=beach]) #simba-app:not([data-mode=arcade]) #board-host .square.dark:where(:not([data-last],[data-selected],[data-mark]:not([data-mark=""]),[data-check])),
+.cine190 .cine-stage .mini-board .sq.dark{
+  background:linear-gradient(var(--sheen),#36868b,#237280 54%,#18556a);
+  box-shadow:inset 0 1px #defafc5c,inset 1px 0 #a6fdf521,inset 0 -1px #05193394
+}
+html[data-board=club] #simba-app:not([data-mode=arcade]) #board-host .square:where(:nth-child(3n+1)){--sheen:161deg}
+html[data-board=club] #simba-app:not([data-mode=arcade]) #board-host .square:where(:nth-child(5n)){--sheen:113deg}
+html[data-board=club] #simba-app:not([data-mode=arcade]) #board-host .square.dark .coord:not(:empty){
+  color:#fff8dc;background:#0f4358b3;text-shadow:none
+}
+@media(prefers-reduced-motion:no-preference){
+  html:not([data-lite]) #board-host .c190-water{animation:lagoon190-ripples 3.2s ease-in-out 2}
+  html:not([data-lite]) #board-host .c190-lamp{animation:lagoon190-beacon 2s ease-in-out 3}
+  html:not([data-lite]) #simba-app[data-mode=home] .hero .start-icon{animation:lagoon190-arrive .52s .12s ease-out backwards}
+}
+@keyframes lagoon190-ripples{0%,100%{transform:translateX(0);opacity:.9}50%{transform:translateX(4px);opacity:.58}}
+@keyframes lagoon190-beacon{0%,100%{opacity:.32}45%{opacity:.82}}
+@keyframes lagoon190-arrive{from{transform:translateY(5px) rotate(-7deg);opacity:.5}68%{transform:translateY(-2px) rotate(3deg)}to{transform:none;opacity:1}}

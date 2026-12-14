@@ -1,0 +1,123 @@
+/* Keep the camera's angle. Flatten the entire sky into a single board
+   plane. The playable cells sit between the backdrop and the tokens. */
+#simba-app[data-level=stars] #board-host .board {
+  contain:paint; isolation:isolate; transform-style:flat;
+  --sk-day:#fc9077; --sk-twilight:#af467c; --sk-ice:#ffe7ae;
+}
+#simba-app[data-sk-sky=whale] #board-host .board { --sk-day:#44d9de; --sk-twilight:#138698; --sk-ice:#b8ffed }
+#simba-app[data-sk-sky=butterfly] #board-host .board { --sk-day:#f480d2; --sk-twilight:#9142c3; --sk-ice:#ffdbf6 }
+#simba-app[data-sk-sky=rocket] #board-host .board { --sk-day:#fc9349; --sk-twilight:#c14e36; --sk-ice:#ffe7aa }
+#simba-app[data-sk-sky=comet] #board-host .board { --sk-day:#58befc; --sk-twilight:#3956d2; --sk-ice:#ccf7ff }
+#simba-app[data-level=stars] #board-host .board::after { display:none }
+#simba-app[data-level=stars] #board-host .board-row { position:relative; z-index:1 }
+.sk-sky .sk-firmament {
+  z-index:0;
+  background:
+    radial-gradient(ellipse 31% 24% at 71% 18%, var(--sk-day),transparent 80%),
+    radial-gradient(ellipse 54% 23% at 16% 80%, var(--sk-twilight),transparent 89%),
+    radial-gradient(ellipse 33% 25% at 98% 65%, var(--sk-haze),transparent),
+    linear-gradient(158deg,#04082f 16%,var(--sk-edge) 39%,#0c1653 62%,var(--sk-dawn) 86%,#161143);
+}
+/* A dim lens behind the squares preserves the contrast of stars and ring
+   targets, including when a target sits on the planet's sunlit edge. */
+.sk-sky .sk-firmament::after {
+  content:"";position:absolute;inset:0;background:linear-gradient(150deg,#090a321f,#0a113b42 57%,#0c103411);
+}
+.sk-sky::before { z-index:2 }
+.sk-sky .sk-trace { z-index:3 }
+.sk-sky .sk-token { z-index:4 }
+.sk-sky .sk-knight { z-index:5 }
+.sk-sky::after { z-index:6 }
+.sk-sky .sk-token.sk-star {
+  background:radial-gradient(circle,#ffea72 12%,#ff97227d 47%,#1409316b 55%,transparent 69%);
+}
+.sk-sky .sk-token.sk-star svg { width:77%;height:77% }
+.sk-sky .sk-token.sk-rock svg { width:81%;height:81% }
+.sk-sky .sk-knight svg { width:100%;height:100% }
+#simba-app[data-level=stars] .sk-stage {
+  background:linear-gradient(#fff4b8,#ffc468);color:#261844;
+  box-shadow:inset 0 1px #fff,0 2px 0 #b55f29;
+}
+#simba-app[data-level=stars] .sk-strip {
+  background:
+    radial-gradient(ellipse 72% 170% at 2% -40%,var(--sk-edge),transparent),
+    linear-gradient(154deg,#182d61,#0c1233 92%);
+  box-shadow:inset 0 1px 0 #dbfdff33,0 2px 0 #121033;
+}
+#simba-app[data-level=stars] .sk-strip:dir(rtl) {
+  background:
+    radial-gradient(ellipse 72% 170% at 98% -40%,var(--sk-edge),transparent),
+    linear-gradient(206deg,#182d61,#0c1233 92%);
+}
+#simba-app[data-level=stars] .sk-atlas {
+  border-color:#88c9ffc9;
+  box-shadow:inset 0 1px 0 #b5edff55,inset 0 -2px 0 #0606235c;
+}
+#simba-app[data-level=stars] .sk-actions .sk-next {
+  background:linear-gradient(#fff6be,#ffd468 60%,#ffac53);
+  color:#2b1840;box-shadow:inset 0 2px #fffde0, inset 0 -3px #c976306e;
+}
+.sk-sky .sk-meteor,.sk-sky .sk-pickup,.sk-sky .sk-wake { opacity:0 }
+.sk-sky[data-state=won] .sk-reveal { --sk-start:620ms }
+.sk-preview .sk-galaxy { --sk-start:120ms }
+.sk-collection .sk-log {
+  font:650 .89rem/1.45 var(--display);letter-spacing:.04em;text-align:center;
+  width:100%;color:#ddfcff;background:#0e153e;border-radius:.65rem;padding:.38rem .48rem;
+  text-wrap:balance;box-sizing:border-box;
+}
+@media (prefers-reduced-motion:no-preference) {
+  html:not([data-lite]) .sk-sky .sk-meteor {
+    animation:sk190-comet 1.05s .16s cubic-bezier(.36,.12,.33,.96) both;
+  }
+  html:not([data-lite]) .sk-sky .sk-pickup {
+    transform-box:fill-box;transform-origin:center;
+    animation:sk190-burst .45s .17s cubic-bezier(.16,.58,.3,.96) both;
+  }
+  html:not([data-lite]) .sk-sky .sk-wake {
+    stroke-dasharray:36;animation:sk190-trail .4s linear both;
+  }
+  html:not([data-lite]) .sk-galaxy .sk-stitch {
+    stroke-dasharray:var(--sk-distance);
+    animation:sk190-draw var(--sk-time) linear var(--sk-start) backwards;
+  }
+  html:not([data-lite]) .sk-galaxy .sk-light {
+    transform-box:fill-box;transform-origin:center;
+    animation:sk190-light .41s ease-out calc(var(--sk-start) + var(--sk-arrive)) backwards;
+  }
+}
+@keyframes sk190-comet {
+  0% { opacity:0; transform:translate(510px,-15px) }
+  14% { opacity:.88 }
+  73% { opacity:.67 }
+  100% { opacity:0; transform:translate(-36px,178px) }
+}
+@keyframes sk190-burst {
+  0% { transform:scale(.43); opacity:0 }
+  33% { opacity:1 }
+  100% { transform:scale(1.48);opacity:0 }
+}
+@keyframes sk190-trail {
+  0% { stroke-dashoffset:36;opacity:0 }
+  23% { opacity:.98 }
+  62% { stroke-dashoffset:0;opacity:.74 }
+  100% { stroke-dashoffset:-36;opacity:0 }
+}
+@keyframes sk190-draw { from { stroke-dashoffset:var(--sk-distance) } to { stroke-dashoffset:0 } }
+@keyframes sk190-light {
+  0% { transform:scale(.25);opacity:0 }
+  37% { transform:scale(1.34);opacity:1 }
+  100% { transform:scale(1);opacity:1 }
+}
+/* One moving glint, even on the longest route. No timers survive a new tap. */
+.sk-galaxy .sk-firefly { opacity:0 }
+@media (prefers-reduced-motion:no-preference) {
+  html:not([data-lite]) .sk-galaxy .sk-firefly {
+    stroke-dasharray:.02 calc(var(--sk-distance) + 2);
+    animation:sk190-glint var(--sk-time) linear var(--sk-start) both;
+  }
+}
+@keyframes sk190-glint {
+  0% { stroke-dashoffset:0;opacity:0 }
+  6%,94% { opacity:1 }
+  100% { stroke-dashoffset:calc(-1 * var(--sk-distance));opacity:0 }
+}

@@ -3,6 +3,7 @@
 import {T, pick, PIECE_NAMES, RU_COLOUR, FR_COLOUR, HE_COLOUR, COLOUR_NAMES} from './content.js';
 import {installPieces, pieceSVG} from './pieces.js';
 import {sound} from './sound.js';
+import {bindPhoneDrag, renderPhoneBoard, waitPhoneAnimation} from './feat/frame191.js';
 import {phoneMove} from './feat/motion188.js';
 
 const FILES = 'abcdefgh';
@@ -175,6 +176,9 @@ export class Board {
 
   set({chess, orientation = this.orientation, interactive, mover, last} = {}) {
     if (typeof __SIMBA_NATIVE__ !== 'undefined' && __SIMBA_NATIVE__ && ((chess && chess !== this.chess) || orientation !== this.orientation || reduced())) this.stopFlight?.();
+    if (typeof __SIMBA_NATIVE__ !== 'undefined' && __SIMBA_NATIVE__ && this.cancelDrag &&
+        (interactive === false || (chess && chess !== this.chess) || orientation !== this.orientation ||
+         (mover && mover !== this.mover) || this.chess.turn() !== this.mover)) this.cancelDrag();
     if (this.cue && ((chess && chess !== this.chess) || orientation !== this.orientation)) this.clearCue();
     // A promotion belongs to one live position. A lesson change, undo or timeout cancels it.
     if (!this.promo.hidden && (interactive === false || (chess && chess !== this.chess) ||
@@ -207,6 +211,7 @@ export class Board {
   // waits for the moves on the board to end; never longer than the animations' own length, so a browser that
   // pauses animations (a hidden tab, a power-saving mode) cannot hold the game up
   settled() {
+    if (typeof __SIMBA_NATIVE__ !== 'undefined' && __SIMBA_NATIVE__) return Promise.all([...this.running].map(waitPhoneAnimation));
     const wait = a => {
       let left = 2000;
       try { const t = a.effect.getComputedTiming(); left = Math.max(0, (t.endTime || 0) - (a.currentTime || 0)) + 250; } catch {}
@@ -217,6 +222,7 @@ export class Board {
 
   // ----- drawing -----
   render() {
+    if (typeof __SIMBA_NATIVE__ !== 'undefined' && __SIMBA_NATIVE__) return renderPhoneBoard(this, pieceLabel);
     const board = this.chess.board();
     const inCheck = this.chess.inCheck();
     const turn = this.chess.turn();
@@ -818,6 +824,7 @@ export class Board {
       if (typeof __SIMBA_NATIVE__ !== 'undefined' && __SIMBA_NATIVE__ && reduced()) return;
       this.run(el, [{transform: from}, {transform: this.tf(sq)}], {duration: 220});
     };
+    if (typeof __SIMBA_NATIVE__ !== 'undefined' && __SIMBA_NATIVE__) return bindPhoneDrag(this, e, move, up, () => dragging);
     window.addEventListener('pointermove', move, {passive: false});
     window.addEventListener('pointerup', up);
     window.addEventListener('pointercancel', up);
@@ -844,7 +851,12 @@ export class Board {
   }
   focus(sq) {
     this.focusSquare = sq;
-    for (const [s, c] of this.cells) c.tabIndex = s === sq ? 0 : -1;
+    if (typeof __SIMBA_NATIVE__ !== 'undefined' && __SIMBA_NATIVE__) {
+      for (const [s, c] of this.cells) {
+        const index = s === sq ? 0 : -1;
+        if (c.tabIndex !== index) c.tabIndex = index;
+      }
+    } else for (const [s, c] of this.cells) c.tabIndex = s === sq ? 0 : -1;
     this.cells.get(sq).focus();
   }
   select(sq) {

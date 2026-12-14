@@ -2,6 +2,7 @@
 // The knight is the only piece on this board. No artificial kings or legal chess game.
 import {routeFor, jumps, solve} from './star-routes.js';
 import {constellation, planet, showAtlas, skyText} from './galaxy189.js';
+import {nightSky, hop, pickupBurst, horizon} from './cosmos190.js';
 import {mergeCharts} from './galaxy189-store.js';
 
 const storageKey = 'simba-arcade';
@@ -118,27 +119,6 @@ function skyMap(h, t, sky, total) {
   return {art, name, chain, steps};
 }
 
-// One static layer per sky, behind every route. Star dust stays clear of
-// the edge coordinates and has no hit targets, random redraws or timers.
-function nightSky(seed) {
-  const dust = [[], []];
-  for (let n = 0; n < 78; n++) {
-    const x = 26 + (n * 193 + seed * 53) % 757;
-    const y = 12 + (n * n * 37 + seed * 43 + n * 37) % 756;
-    dust[n % 4 === 0 ? 1 : 0].push('M' + x + ' ' + y + 'h1');
-  }
-  return `<svg focusable="false" viewBox="0 0 800 800" fill="none">
-    <g stroke-linecap="round">
-      <path stroke="#cfedff" opacity=".45" stroke-width="3" d="${dust[0].join('')}"/>
-      <path stroke="currentColor" opacity=".76" stroke-width="5" d="${dust[1].join('')}"/>
-    </g>
-    <g transform="translate(687 71) scale(8.7)" opacity=".25">${planet}</g>
-    <path fill="currentColor" opacity=".7" d="M124 32l2 10 9 2-9 2-2 9-2-9-9-2 9-2Z
-      M382 289l2 8 8 2-8 2-2 8-2-8-8-2 8-2ZM78 524l3 12 11 2-11 3-3 12-3-12-11-3 11-2Z
-      M621 707l2 10 10 3-10 2-2 10-2-10-10-2 10-3Z"/>
-  </svg>`;
-}
-
 const coords = (board, sq) => board.xy(sq).map(v => 10*v + 5);
 function position(node, board, sq, flatSprites) {
   if (!flatSprites) { node.style.transform = board.tf(sq); return; }
@@ -146,14 +126,29 @@ function position(node, board, sq, flatSprites) {
   node.style.left = col * 12.5 + '%';
   node.style.top = row * 12.5 + '%';
 }
-function drawPath(board, trail, stars, hint, won, flatSprites, landing) {
+// All markers of one colour share a path. Relative commands keep the same
+// 2.6-unit star and 0.88-unit dot at every centre, even on a return trip.
+function trailMarkers(pts, trail, stars) {
+  let gems = '', stops = '';
+  for (let i = 0; i < trail.length - 1; i++) {
+    if (trail.indexOf(trail[i]) !== i) continue;
+    const [x,y] = pts[i];
+    if (stars.includes(trail[i])) {
+      gems += `M${x} ${y}m0 -2.6l.8 1.8 1.8 .8 -1.8 .8 -.8 1.8 -.8 -1.8 -1.8 -.8 1.8 -.8Z`;
+    } else {
+      stops += `M${x} ${y}m-.88 0a.88 .88 0 1 0 1.76 0a.88 .88 0 1 0 -1.76 0Z`;
+    }
+  }
+  return (gems && `<path d="${gems}" fill="#ffe171" stroke="#fff6ca" stroke-width=".3"/>`) +
+    (stops && `<path d="${stops}" fill="#eaffff" stroke="currentColor" stroke-width=".5"/>`);
+}
+function drawPath(board, trail, stars, hint, won, flatSprites, landing, wake = '') {
   const pts = trail.map(sq => coords(board, sq));
-  const route = '<polyline fill="none" stroke="currentColor" stroke-linejoin="round" stroke-width=".55"' +
-    (won || flatSprites ? '' : ' stroke-dasharray="1.2 .75"') + ' points="' + pts.join(' ') + '"/>';
-  const dots = pts.slice(0,-1).map(([x,y], i) => {
-    if (stars.includes(trail[i])) return '<path transform="translate(' + x + ' ' + y + ')" d="M0-2.6.8-.8 2.6 0 .8.8 0 2.6-.8.8-2.6 0-.8-.8Z" fill="#ffe171" stroke="#fff6ca" stroke-width=".3"/>';
-    return '<circle cx="'+x+'" cy="'+y+'" r=".88" fill="#eaffff" stroke="currentColor" stroke-width=".5"/>';
-  }).join('');
+  const points = pts.join(' ');
+  const route = '<polyline fill="none" stroke="#0a133b" opacity=".72" stroke-linejoin="round" stroke-width="1.05" points="' + points + '"/>' +
+    '<polyline fill="none" stroke="currentColor" stroke-linejoin="round" stroke-width=".55"' +
+    (won || flatSprites ? '' : ' stroke-dasharray="1.2 .75"') + ' points="' + points + '"/>';
+  const dots = trailMarkers(pts, trail, stars);
   // Teach the L shape on request. Take the two-square leg first, in either
   // direction. This doesn't reveal the rest of the solution.
   let guide = '';
@@ -168,15 +163,16 @@ function drawPath(board, trail, stars, hint, won, flatSprites, landing) {
   // Replacing the trace cancels the old effect, even on back-to-back taps.
   // This layer never holds the controls or changes the knight's position.
   const pulse = landing ? `<g transform="translate(${x} ${y})">
+    ${landing === 'star' ? pickupBurst : ''}
     <g class="sk-arrival" fill="none" stroke="${landing === 'star' ? '#ffe275' : 'currentColor'}">
       <circle r="4.2" stroke-width=".45"/>
       ${landing === 'star' ? '<path stroke-width=".65" stroke-linecap="round" d="M-5.4 0h-1.4M5.4 0h1.4M0-5.4v-1.4M0 5.4v1.4M-4-4l-1-1M4 4l1 1M4-4l1-1M-4 4l-1 1"/>' : ''}
     </g>
   </g>` : '';
-  if (won) return '<svg viewBox="0 0 80 80"><g class="sk-last">' + route + dots + pulse +
-    '</g><g class="sk-reveal"><g transform="translate(61 11.35) scale(.78)">' + planet +
+  if (won) return '<svg viewBox="0 0 80 80"><g class="sk-last">' + route + dots + wake + pulse +
+    '</g><g class="sk-reveal">' + horizon + '<g transform="translate(61 11.35) scale(.78)">' + planet +
     '</g>' + constellation(pts, trail, stars) + '</g></svg>';
-  return '<svg viewBox="0 0 80 80">' + route + dots + guide + pulse + '</svg>';
+  return '<svg viewBox="0 0 80 80">' + route + dots + guide + wake + pulse + '</svg>';
 }
 
 export class StarKnight {
@@ -215,15 +211,19 @@ export class StarKnight {
     }
     delete app.dataset.level; delete app.dataset.arcade; delete app.dataset.skSky;
   }
-  open(level, day = '') {
+  open(level, day = '', resume = null) {
     this.flight?.cancel();
     this.atlasDialog?.remove();
     this.atlasDialog = null;
+    if (this.level !== level || this.day !== day) {
+      this.route = resume?.route ?? routeFor(day ? 'sky-' + day : 'simba', level);
+    }
     this.day = day;
     this.level = level;
-    this.route = routeFor(day ? 'sky-' + day : 'simba', level);
-    this.trail = [this.route.start];
-    this.usedHint = false; this.done = false; this.reward = 0;
+    this.trail = resume?.trail ?? [this.route.start];
+    this.usedHint = resume?.used ?? false; this.done = false; this.reward = 0;
+    this.view = null;
+    this.rewind = undefined;
     this.tokens = new Map();
     const {h, board, t, head, panel, $, app} = this.X;
     const chapter = Math.floor((level - 1) / 3);
@@ -244,6 +244,7 @@ export class StarKnight {
     sky.innerHTML = nightSky(day ? 4 : chapter % skies.length);
     this.sky.replaceChildren(sky, this.track, ...this.tokens.values(), this.knight);
     this.status = h('strong', {class:'sk-stage'});
+    this.status.textContent = day ? t('skDaily') : t('skLevel',{n:level});
     this.collected = h('b', {dir:'ltr'});
     this.left = h('b', {dir:'ltr'});
     this.note = h('div', {class:'sk-note', role:'status', 'aria-live':'polite', 'aria-atomic':'true'});
@@ -281,11 +282,11 @@ export class StarKnight {
   }
   toggle() {
     if (!this.day) {
-      this.campaign = {level:this.level, trail:this.trail.slice(), used:this.usedHint, done:this.done};
+      this.campaign = {level:this.level, route:this.route, trail:this.trail.slice(), used:this.usedHint, done:this.done};
       this.open(5, this.X.today());
     } else if (this.campaign && !this.campaign.done) {
       const c = this.campaign;
-      this.open(c.level); this.trail = c.trail; this.usedHint = c.used; this.draw();
+      this.open(c.level, '', c);
     } else this.open(this.best + 1);
   }
   play(sq) {
@@ -307,13 +308,18 @@ export class StarKnight {
     this.trail.pop(); this.draw();
   }
   suggestUndo(needed) {
+    if (this.rewind === needed) return;
     this.rewind = needed;
     this.back.dataset.recommended = String(needed);
     this.light.disabled = needed;
     if (needed) this.note.textContent = this.X.t('skBack');
   }
   hint() {
-    if (this.done || this.rewind) return;
+    if (this.done || this.rewind || this.tip) return;
+    // The generator already found a shortest path. Only search again after a detour.
+    if (this.trail.every((sq, i) => sq === this.route.path[i])) {
+      this.usedHint = true; this.draw(this.route.path[this.trail.length]); return;
+    }
     const solution = solve(this.trail.at(-1), this.remaining, this.route.blocked);
     if (!solution || solution.length > this.route.budget + 2 - this.trail.length) {
       this.suggestUndo(true); return;
@@ -364,48 +370,73 @@ export class StarKnight {
   draw(hint = '', landing = '') {
     const {t, board} = this.X, {stars, blocked, budget} = this.route;
     const current = this.trail.at(-1), left = budget + 1 - this.trail.length;
-    this.remaining = stars.filter(sq => !this.trail.includes(sq));
-    this.moves = !this.done && left ? jumps(current, blocked) : [];
-    position(this.knight, board, current, this.flatSprites);
+    const prev = this.view;
+    const moved = prev?.current !== current;
+    if (moved) {
+      this.remaining = stars.filter(sq => !this.trail.includes(sq));
+      this.moves = !this.done && left ? jumps(current, blocked) : [];
+      position(this.knight, board, current, this.flatSprites);
+    }
     // The hit target always lands immediately, including Android's untransformed
     // token. Only the illustration flies. A new tap replaces the previous hop.
     this.flight?.cancel();
     this.flight = null;
     const picture = this.knight.firstElementChild;
+    let wake;
     if (landing && picture?.animate && document.documentElement.dataset.lite === undefined &&
         globalThis.matchMedia?.('(prefers-reduced-motion: no-preference)').matches) {
-      const [x,y] = board.xy(this.trail.at(-2)), [u,v] = board.xy(current);
-      const frames = Array.from({length:9}, (_, i) => {
-        const a = i/8, remaining = 1-a*a*(3-2*a), arc = 4*a*(1-a);
-        const dx = (x-u)*remaining, dy = (y-v)*remaining;
-        const lift = Math.min(.63*arc, .04 + (v+dy)*.78);
-        const tilt = Math.sign(u-x)*Math.sin(a*Math.PI*2)*9;
-        return {transform:'translate('+dx*100+'%,'+(dy-lift)*100+'%) rotate('+tilt+'deg) scale('+(1+.1*arc)+')'};
-      });
-      this.flight = picture.animate(frames,{duration:235,easing:'linear'});
+      const path = hop(board.xy(this.trail.at(-2)), board.xy(current));
+      wake = path.wake;
+      this.flight = picture.animate(path.frames,{duration:235,easing:'linear'});
     }
-    for (const sq of stars) this.tokens.get(sq).hidden = !this.remaining.includes(sq);
-    this.sky.dataset.state = this.done ? 'won' : left ? 'go' : 'out';
-    this.track.innerHTML = drawPath(board, this.trail, stars, hint, this.done, this.flatSprites, landing);
-    this.progress();
-    for (const [sq,el] of board.cells) {
+    const state = this.done ? 'won' : left ? 'go' : 'out';
+    if (prev?.state !== state) {
+      this.sky.dataset.state = this.note.dataset.state = state;
+      this.progress();
+      this.light.hidden = this.back.hidden = this.done;
+      this.next.hidden = !this.done;
+      this.dailyButton.hidden = !!(this.done && this.day);
+    }
+    this.track.innerHTML = drawPath(board, this.trail, stars, hint, this.done, this.flatSprites, landing, wake);
+    // One hop (or undo) changes only the old/new destinations and knight.
+    // A hint only changes the marked square. Opening a level always resets all 64.
+    const changed = prev ? new Set() : board.cells.keys();
+    if (prev) {
+      if (moved) {
+        changed.add(prev.current).add(current);
+        for (const sq of prev.moves) changed.add(sq);
+        for (const sq of this.moves) changed.add(sq);
+      }
+      if (prev.hint) changed.add(prev.hint);
+      if (hint) changed.add(hint);
+    }
+    for (const sq of changed) {
+      const el = board.cells.get(sq);
       const can = this.moves.includes(sq);
-      if (can) el.dataset.skMove = '1'; else delete el.dataset.skMove;
-      if (sq === hint) el.dataset.skHint = '1'; else delete el.dataset.skHint;
+      if (!prev || prev.moves.includes(sq) !== can) {
+        if (can) el.dataset.skMove = '1'; else delete el.dataset.skMove;
+      }
+      if (!prev || prev.hint === sq || sq === hint) {
+        if (sq === hint) el.dataset.skHint = '1'; else delete el.dataset.skHint;
+      }
       const key = sq === current ? 'skHorse' : this.remaining.includes(sq) ? 'skStar' : blocked.includes(sq) ? 'skRock' : '';
       const label = [sq, key && t(key), can && t('skMove'), sq === hint && t('hint')].filter(Boolean).join(', ');
       if (el.getAttribute('aria-label') !== label) el.setAttribute('aria-label', label);
     }
-    this.status.textContent = this.day ? t('skDaily') : t('skLevel',{n:this.level});
-    const found = stars.length - this.remaining.length, tally = found + '/' + stars.length;
-    this.fill.style.width = (100 * found / stars.length) + '%';
-    if (this.collected.textContent !== tally) this.collected.textContent = tally;
-    if (this.left.textContent !== String(left)) this.left.textContent = String(left);
-    this.light.hidden = this.back.hidden = this.done;
-    this.back.disabled = this.trail.length === 1;
-    this.next.hidden = !this.done;
-    this.note.dataset.state = this.sky.dataset.state;
-    this.dailyButton.hidden = !!(this.done && this.day);
+    const found = stars.length - this.remaining.length;
+    if (prev?.found !== found) {
+      for (const sq of stars) {
+        const token = this.tokens.get(sq), hidden = !this.remaining.includes(sq);
+        if (token.hidden !== hidden) token.hidden = hidden;
+      }
+      this.fill.style.width = (100 * found / stars.length) + '%';
+      this.collected.textContent = found + '/' + stars.length;
+    }
+    if (moved) {
+      this.left.textContent = String(left);
+      if (!prev || prev.left === budget || left === budget) this.back.disabled = left === budget;
+    }
+    this.view = {current, moves:this.moves, hint, found, left, state};
     this.tip = hint;
     this.suggestUndo(left < this.remaining.length);
     if (this.done) this.celebrate();

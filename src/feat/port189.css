@@ -1,3 +1,4 @@
+@import './harbor190.css';
 .city-stage .port189-ripples { opacity: .62 }
 .city-stage .port189-lines { opacity: .88 }
 .city-stage .city-svg.port189-review .port189-lines { opacity: .16 }
@@ -29,7 +30,7 @@
   html:not([data-lite]) .port189-sea[data-port-ride] ~ .port189-park .port189-tram {
     animation: tram189 2.6s cubic-bezier(.28,.24,.32,1) both;
   }
-  html:not([data-lite]) .port189-ray { transform-origin: 70px 19px; animation: sweep189 4.4s ease-in-out }
+  html:not([data-lite]) .port189-ray { transform-origin: 49px 18px; animation: sweep189 4.4s ease-in-out }
   html:not([data-lite]) .port189-sail { animation: drift189 4.2s ease-in-out }
   html:not([data-lite]) .port189-ripples { animation: waves189 2s ease-in-out 2 }
   html:not([data-lite]) .port189-arrive path[pathLength] {
