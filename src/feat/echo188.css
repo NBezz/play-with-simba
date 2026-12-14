@@ -127,7 +127,7 @@ html[data-app=android] .echo-surface{contain:paint}
   #simba-app[data-level=echo] .mode-tabs{padding-block:.2rem;row-gap:.24rem}
   #simba-app[data-level=echo] #board-host .frame-label{display:none}
   html[data-app] #simba-app[data-level=echo] #board-host{
-    padding:.4rem;max-width:clamp(264px,calc(100svh - 278px - env(safe-area-inset-top,0px) - env(safe-area-inset-bottom,0px)),100%)
+    padding:.4rem;max-width:clamp(252px,calc(100svh - 308px - env(safe-area-inset-top,0px) - env(safe-area-inset-bottom,0px)),100%)
   }
   #simba-app[data-level=echo] .panel-head{margin-block:0}
   #simba-app[data-level=echo] .panel-head #panel-head{padding:.21rem .32rem}
@@ -135,4 +135,12 @@ html[data-app=android] .echo-surface{contain:paint}
   #simba-app[data-level=echo] .play-area{row-gap:.16rem;padding-top:0}
   #simba-app[data-level=echo] .echo-strip{padding:.16rem .4rem}
   #simba-app[data-level=echo] .board-controls{margin-top:.26rem}
+}
+/* Single-column portrait tablets keep replay and pace in reach.
+   Wide screens use the side panel, with no height cap on their board. */
+@media(min-width:601px) and (max-width:899px) and (orientation:portrait){
+  html[data-app] #simba-app[data-level=echo] #board-host{
+    margin-inline:auto;
+    max-width:clamp(342px,calc(100svh - 26rem - env(safe-area-inset-top,0px) - env(safe-area-inset-bottom,0px)),100%)
+  }
 }

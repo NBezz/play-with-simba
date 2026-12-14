@@ -223,8 +223,11 @@ async def walk(browser, base, out, locale, size):
         await shot('06-echo', '.echo-title h2,.echo-actions button,.echo-note', True)
         controls = await page.locator('.echo-actions').bounding_box()
         print(tag, 'header', round(header['height']), 'echo actions bottom', round(controls['y'] + controls['height']), flush=True)
-        if size[0] < 600:
-            require(controls['y'] >= 0 and controls['y'] + controls['height'] <= size[1]+1, 'replay buttons below the fold')
+        require(controls['y'] >= 0 and controls['y'] + controls['height'] <= height - 14,
+                f'replay buttons need a bottom margin on {tag}: {controls}')
+        grid = await page.locator('#board-host .board').bounding_box()
+        require(grid['y'] >= -1 and grid['y'] + grid['height'] <= controls['y'] + 1,
+                f'board not fully above replay buttons on {tag}: {grid}')
         path = await page.evaluate('window.__simba.controller.route.path.slice(1)')
         require(len(path) == 2, f'unexpected Echo introduction {path}')
         require(await page.locator('.echo-token svg').first.is_visible(), 'missing Echo piece')
