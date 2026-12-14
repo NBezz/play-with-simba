@@ -36,10 +36,18 @@ New icon or launch screen: replace `art/simba-reach-full.png`, run `npm run art`
 ## The phone check on GitHub
 
 Every change to the game or the app runs the real app in an iPhone simulator and an Android emulator on GitHub
-(workflow "Apps"). A short script, `mobile/smoke/smoke.js`, built only into this test copy, opens the first screen,
-plays a game against Simba and one against Stockfish, opens the puzzle of the day and a lesson, checks that progress
-is kept and that no script error happened, and takes a screenshot at each step. Small copies of the screenshots are
-printed in the run's log; the full ones are attached to the run.
+(workflow "Apps"; on the `android-ci` branches also the workflow "Android", which in addition builds an unsigned
+release AAB and checks package, versionCode, targetSdk and the absence of smoke.js in both files).
+
+A short script, `mobile/smoke/smoke.js`, built only into this test copy, opens the first screen, plays a game against
+Simba and one against Stockfish, opens the puzzle of the day, a lesson and a level of City on the Board, checks that
+progress is kept and that no script error happened, and takes six screenshots. Each screenshot is marked only when
+the screen is really in that state (the right mode, the launch screen gone, animations finished, the daily puzzle
+loaded, the lesson card open with its controller active, the city level won), and the page then holds that screen.
+On Android, `scripts/ci-phone-check.sh` polls the page's lines, takes the screenshot as soon as the mark appears,
+answers the page through the app's own files, and then requires six full-size screenshots that are not one colour,
+not the launch screen and all different from each other. Small copies of the screenshots are printed in the run's
+log; the full ones are attached to the run.
 
 ## Publishing: what only the club can do
 
@@ -63,9 +71,17 @@ The order matters: the D-U-N-S number takes the longest.
 7. **First upload, iPhone**: in Xcode, Product → Archive → Distribute App → App Store Connect. Then invite testers in
    TestFlight: parents of the club join as outside testers by a link (the first build passes a short beta review).
    When ready, "Submit for Review".
-8. **First upload, Android**: in Android Studio, Build → Generate Signed App Bundle (keep the key file and its
-   password safe: losing them blocks updates; Play App Signing keeps a copy). Upload to "Internal testing" first.
-   New personal accounts must run a closed test before going public; organisation accounts do not.
+8. **First upload, Android**: in Android Studio, Build → Generate Signed App Bundle. Two different keys are involved:
+   - the **upload key** is the one made here and kept by the club (the key file and its passwords; never in git,
+     never in GitHub). It only proves to Google that an upload comes from the club. Google does not keep a copy of it.
+     If it is lost or leaks, the account owner asks for an upload key reset in Play Console (App integrity), and
+     uploads stop until the new one is registered;
+   - the **app signing key** is created and kept by Google with **Play App Signing** (required for new apps that are
+     uploaded as AAB). Google re-signs every copy installed from Play with it; it never leaves Google and the club
+     cannot lose it.
+   Upload to "Internal testing" first. New personal accounts must run a closed test before going public;
+   organisation accounts do not. The GitHub builds (workflow "Android") are not for upload: the APK is signed only
+   with a throw-away debug key and the AAB is unsigned.
 
 ## Homework links that open in the app
 
@@ -73,8 +89,10 @@ The app already listens for the coach's links (`https://tsamerethashivyon.com/ru
 open them in the app only after the site proves it belongs to the app, with two small files. They need two numbers that
 exist only after the accounts are open:
 
-- **Android**: `https://tsamerethashivyon.com/.well-known/assetlinks.json` with the SHA-256 fingerprint of the app's
-  signing key (Play Console → Test and release → App integrity → App signing).
+- **Android**: `https://tsamerethashivyon.com/.well-known/assetlinks.json` with the SHA-256 fingerprint of the **app
+  signing key** (Play Console → Test and release → App integrity → App signing), not of the upload key: phones get the
+  copy Google signed. To test the links with a copy signed by the upload key (installed by hand), add the upload key's
+  fingerprint as a second line. Debug builds (the GitHub APK) never verify.
 - **iPhone**: `https://tsamerethashivyon.com/.well-known/apple-app-site-association` with the Team ID (developer.apple.com →
   Membership), and the "Associated Domains" capability with `applinks:tsamerethashivyon.com` in Xcode (Signing &
   Capabilities). The free personal team cannot use this capability, so it is added only with the amuta's paid
@@ -87,8 +105,9 @@ the game on the site, as they do today.
 
 - **Not just a website in a box** (Apple 4.2): the game runs from its own files offline, with haptics and the
   daily reminder. Keep these working.
-- **Children** (Google Families, Apple Kids rules): no ads, no analytics, no accounts; outside links behind the
-  grown-ups' question.
+- **Children** (Google Families, Apple Kids rules): no ads, no analytics, no accounts; outside links (WhatsApp included)
+  and the system share menu behind the grown-ups' question; no Lichess user-name lookup in the app (pasted moves or
+  PGN are analysed on the device; the lookup exists only on the website).
 - **Privacy labels**: "Data not collected" on both stores (see `docs/store/listing.md`).
 - **Updates**: raise the version in Xcode (General → Version) and in `mobile/android/app/build.gradle`
   (`versionCode` +1, `versionName`) for every upload.

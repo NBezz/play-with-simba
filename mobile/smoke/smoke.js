@@ -1,7 +1,9 @@
 // The phone check: runs inside the real app (iPhone simulator, Android emulator) only in the build made with
-// SIMBA_SMOKE=1 by .github/workflows/apps.yml, never in the app people install. It walks through the main screens
+// SIMBA_SMOKE=1 by .github/workflows/apps.yml and android.yml, never in the app people install. It walks through the main screens
 // and writes one line per check to the console, which the app passes to the phone's log:
-//   SIMBA-SMOKE PASS <name> | SIMBA-SMOKE FAIL <name> <detail> | SIMBA-SMOKE SHOT <n> <name> | SIMBA-SMOKE DONE <pass>/<all>
+//   SIMBA-SMOKE PASS <name> | SIMBA-SMOKE FAIL <name> <detail> | SIMBA-SMOKE SHOT <n> <name> | SIMBA-SMOKE HELD <n> <name>
+//   | SIMBA-SMOKE DONE <pass>/<all>   (each line ends with ' @<the phone's own time in ms>')
+// A SHOT is written only when the screen is in its real, finished state; the screen then stays as it is until HELD.
 // The workflow reads these lines, takes a screenshot at each SHOT and fails the run on any FAIL or no DONE.
 (function () {
   window.__simbaSmoke = true;
@@ -19,42 +21,86 @@
   var check = function (name, ok, detail) { all++; if (ok) pass++; out((ok ? 'PASS ' : 'FAIL ') + name + (ok ? '' : ' ' + (detail || ''))); };
   var wait = function (ms) { return new Promise(function (r) { setTimeout(r, ms); }); };
   var until = async function (fn, ms) { var t = Date.now(); while (Date.now() - t < ms) { try { if (fn()) return true; } catch (e) {} await wait(250); } return false; };
-  var shots = 0, shot = async function (name) { shots++; out('SHOT ' + shots + ' ' + name); await wait(5000); };
-  var go = function (hash) { history.pushState(null, '', location.pathname + hash); dispatchEvent(new PopStateEvent('popstate')); };
   var q = function (s) { return document.querySelector(s); };
+  var X = function () { return window.__simba && window.__simba.controller; };
+  var mode = function () { var a = q('#simba-app'); return a ? a.dataset.mode : ''; };
+  var go = function (hash) { history.pushState(null, '', location.pathname + hash); dispatchEvent(new PopStateEvent('popstate')); };
   var tap = function (sq) { var e = q('#board-host .square[data-square="' + sq + '"]'); if (e) e.click(); return !!e; };
-  var moves = function () { return window.__simba.controller.chess.history().length; };
+  var moves = function () { return X().chess.history().length; };
+  var ANDROID = !!(window.Capacitor && window.Capacitor.getPlatform && window.Capacitor.getPlatform() === 'android');
+  // the screen is still: no view transition and no finite animation running (palms and sun loop forever and are allowed)
+  var settled = function () {
+    if (document.documentElement.dataset.vt) return false;
+    var anims = document.getAnimations ? document.getAnimations() : [];
+    return !anims.some(function (a) {
+      if (a.playState === 'finished' || a.playState === 'idle' || a.playState === 'paused') return false;
+      var t = a.effect && a.effect.getComputedTiming ? a.effect.getComputedTiming() : null;
+      return !t || isFinite(t.endTime);
+    });
+  };
+  var frames = function () { return new Promise(function (r) { requestAnimationFrame(function () { requestAnimationFrame(r); }); }); };
+  // the host's answer: on Android scripts/ci-phone-check.sh writes the number of the last screenshot taken into the
+  // app's own files (files/smoke-ack, through run-as), which the page reads from Capacitor's local server
+  var ACK = location.origin + '/_capacitor_file_/data/user/0/com.tsamerethashivyon.simba/files/smoke-ack';
+  var acked = async function () { try { var r = await fetch(ACK + '?t=' + Date.now(), {cache: 'no-store'}); return r.ok ? parseInt(await r.text(), 10) || 0 : 0; } catch (e) { return 0; } };
+  // a screenshot step: wait for the screen's real state, let it finish animating and paint, then mark SHOT and hold
+  // the screen until the host has taken it (Android: until its answer; iPhone: 5 s, the host picks by the clock)
+  var shots = 0;
+  async function shot(name, ready, why) {
+    var ok = await until(ready, 45000), still = ok && await until(settled, 15000);
+    check('the ' + name + ' screen is ready', ok && still, ok ? 'animations still running' : 'mode=' + mode() + ' hash=' + location.hash + ' ' + (why ? why() : ''));
+    await frames(); await wait(700); await frames();
+    var n = ++shots; out('SHOT ' + n + ' ' + name); await saving;
+    if (ANDROID) {
+      var got = false, t0 = Date.now();
+      while (!got && Date.now() - t0 < 40000) { got = (await acked()) >= n; if (!got) await wait(200); }
+      check('screenshot ' + n + ' ' + name + ' taken while held', got, 'no answer from the host');
+    } else await wait(5000);
+    out('HELD ' + n + ' ' + name); await saving;
+  }
   async function play(level, label) {
     go('#play');
     if (!await until(function () { return q('label.choice input[value=' + level + ']'); }, 15000)) return check(label + ': level choice', false, 'no form');
     q('label.choice input[value=' + level + ']').click(); q('#simba-app button.primary.big[type=submit]').click();
-    await until(function () { return window.__simba.controller && window.__simba.controller.chess; }, 10000);
+    await until(function () { return mode() === 'play' && q('#simba-app').dataset.level === level && X() && X().chess; }, 10000);
     await wait(1200); tap('e2'); await wait(300); tap('e4');
-    check(label + ': Simba answers the first move', await until(function () { return moves() >= 2; }, 45000), 'moves ' + (window.__simba.controller ? moves() : '?'));
+    check(label + ': Simba answers the first move', await until(function () { return moves() >= 2; }, 45000), 'moves ' + (X() ? moves() : '?'));
   }
+  var playing = function (level) { return function () { var a = q('#simba-app'); return mode() === 'play' && a.dataset.level === level && X() && X().chess && moves() >= 2 && !a.hasAttribute('data-thinking'); }; };
   async function run() {
-    out('START ' + navigator.userAgent + ' wasm=' + (typeof WebAssembly));
+    out('START ' + navigator.userAgent + ' wasm=' + (typeof WebAssembly) + ' platform=' + (ANDROID ? 'android' : 'other'));
     check('the game page is drawn', await until(function () { return q('#simba-app') && q('#simba-app').dataset.mode; }, 20000));
     check('the app knows it is the app', !!document.documentElement.dataset.app, document.documentElement.dataset.app);
-    await shot('home');
+    // the launch screen goes first (it hides itself after 2.5 s; hiding it again is harmless), then its fade
+    var S = window.Capacitor.Plugins.SplashScreen; if (S && S.hide) { try { await S.hide(); } catch (e) {} } await wait(800);
+    if (document.fonts && document.fonts.ready) await document.fonts.ready;
+    await shot('home', function () { var hero = q('#simba-app .hero'); return mode() === 'home' && hero && hero.offsetHeight > 0 && (q('.start-buttons:not([hidden])') || q('.first-run')); });
     var P = window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.Preferences;
     if (P) { try { await P.set({key: 'smoke', value: 'ok'}); var r = await P.get({key: 'smoke'}); check('the app keeps its own copy of the progress', r && r.value === 'ok', JSON.stringify(r)); } catch (e) { check('the app keeps its own copy of the progress', false, String(e)); } }
     else check('the app keeps its own copy of the progress', false, 'no Preferences plugin');
     check('the phone tap is there', !!(window.Capacitor.Plugins.Haptics), 'no Haptics');
-    await play('novice', 'beginner level'); await shot('game');
-    await play('gm', 'Stockfish level'); await shot('stockfish');
-    go('#daily'); var dok = await until(function () { return q('.question') && q('.question').textContent.length > 3; }, 45000);
-    check('the puzzle of the day', dok, dok ? '' : 'mode=' + q('#simba-app').dataset.mode + ' hash=' + location.hash + ' head=' + ((q('#panel-head') || {}).textContent || '').slice(0, 60) + ' errors=' + errors.slice(0, 2).join(' | '));
-    await shot('daily');
-    go('#learn-knight'); check('a lesson', await until(function () { return q('#board-host .square'); }, 20000)); await shot('lesson');
+    await play('novice', 'beginner level'); await shot('game', playing('novice'));
+    await play('gm', 'Stockfish level'); await shot('stockfish', playing('gm'));
+    // the puzzle of the day: its puzzle loaded and the opponent's first move made, the board waiting for the player
+    go('#daily');
+    var daily = function () { var c = X(); return mode() === 'daily' && c && c.p && c.chess && c.chess.history().length >= 1 && q('#panel-head .question') && q('#panel-head .question').textContent.length > 3; };
+    var dok = await until(daily, 45000);
+    check('the puzzle of the day', dok, dok ? '' : 'mode=' + mode() + ' hash=' + location.hash + ' head=' + ((q('#panel-head') || {}).textContent || '').slice(0, 60) + ' errors=' + errors.slice(0, 2).join(' | '));
+    await shot('daily', daily);
+    // a lesson: the knight's lesson card open, its controller the page's own and its short demonstration over
+    go('#learn-knight');
+    var lesson = function () { var c = X(); return mode() === 'learn' && c && c.L && c.L.id === 'knight' && !c.busy && q('#panel .learn-card') && q('#board-host .square'); };
+    check('a lesson', await until(lesson, 20000), 'mode=' + mode());
+    await shot('lesson', lesson);
     // «Город на доске»: the first level, solved with its own answer, on the phone's engine
     go('#city-L1');
-    if (await until(function () { return q('.city-svg') && window.__simba.controller && window.__simba.controller.level; }, 20000)) {
-      var c = window.__simba.controller; c.level.answer.forEach(function (a) { c.pick(a[1]); c.press(a[0]); });
+    if (await until(function () { return mode() === 'city' && q('.city-svg') && X() && X().level; }, 20000)) {
+      var c = X(); c.level.answer.forEach(function (a) { c.pick(a[1]); c.press(a[0]); });
+      var won = function () { return mode() === 'city' && X() === c && c.done && !q('.mission-banner'); };
       check('City on the Board: a level is won', await until(function () { return c.done; }, 5000));
-      await shot('city');
+      await shot('city', won);
     } else check('City on the Board: a level is won', false, 'the city did not open');
-        // the board's styles reached the squares (whether the phone really paints them, the screenshots show)
+    // the board's styles reached the squares (whether the phone really paints them, the screenshots show)
     var dark = q('#board-host .square.dark'), cs = dark ? getComputedStyle(dark) : null;
     check('the board squares have their colours', cs && (cs.backgroundImage !== 'none' || !/rgba\(0, 0, 0, 0\)|rgb\(0, 0, 0\)/.test(cs.backgroundColor)), cs ? cs.backgroundImage.slice(0, 60) : 'no dark square');
     check('no script errors', errors.length === 0, errors.slice(0, 3).join(' | '));

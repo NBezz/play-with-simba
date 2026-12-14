@@ -15,16 +15,26 @@ Category: Education (second category on Google Play: Board). Price: free. No in-
 **Age rating** (both stores): no violence, no gambling, no user chat, no purchases, no ads. Expected result: 4+ (App Store),
 Everyone / PEGI 3 (Google Play).
 
-**App Store, App Privacy**: "Data Not Collected". The game asks the club's site for the schedule and pictures and,
-only when the player types a nickname, lichess.org for public games; nothing is stored by us and nothing identifies the player.
+**App Store, App Privacy**: "Data Not Collected". What the app does (v183), for checking each answer:
+- progress, settings, homework results, the diary and the coach's "My Group" (pupils' labels and results) are kept
+  only on the device; the app turns off Android's cloud backup and device-to-device transfer of its storage;
+- it asks the club's site, tsamerethashivyon.com, over HTTPS for the schedule and photos; that server sees the IP
+  address and the request's technical details, as any web server does (check how long the site's logs keep them);
+- there is no Lichess nickname in the app: games are pasted as moves or PGN and analysed on the device. The lookup
+  by Lichess user name exists only on the website (it sends the name to lichess.org and keeps it in that browser tab);
+- results, links, QR codes and problem reports leave the device only when the player sends them (WhatsApp, copy,
+  the system share menu), to people the player chooses, never to us automatically.
+The privacy policy says the same, with a contact address for privacy questions and deletion requests.
 
 **Google Play, Data safety**: "No data collected", "No data shared". Is data encrypted in transit: yes (HTTPS only).
 Account deletion: no accounts.
 
 **Google Play, Target audience**: ages 6 to 12 and 13 to 15, and 16+. Because children are among them, the Families policy
-applies: no ads, no analytics SDKs, links outside the app behind a grown-up question (the app has this).
+applies: no ads, no analytics SDKs; every link that leaves the app and the system share menu open only after a grown-up
+solves a multiplication question (the app has this).
 
-**App Store, Kids category**: optional. The app already meets its rules (grown-up question before outside links, no tracking).
+**App Store, Kids category**: optional. The app already meets its rules (grown-up question before outside links and the
+share menu, no tracking).
 Starting outside the Kids category (in Education) keeps review simpler; it can be moved later.
 
 **Export compliance (Apple)**: the app uses only the phone's standard HTTPS. `ITSAppUsesNonExemptEncryption` is already set to NO.
@@ -47,12 +57,12 @@ Made by the Tsameret-Duna chess club in Ashdod for its pupils, and free for ever
 • Play Simba at your level, from first moves to a strong club player. Simba says what he is thinking.
 • The puzzle of the day, matched to your rating.
 • Lessons from the first moves to checkmate patterns, with practice after each one.
-• Homework from the coach: open the link, solve, send the result back.
-• Review of your games: where the game turned and what to try next time.
+• Homework from the coach: open the link, solve, send the result to the coach by WhatsApp or copy it.
+• Review of your games (paste the moves or a PGN): where the game turned and what to try next time.
 • Works without the internet once installed. No account, no ads, no tracking.
 • Four languages: English, Russian, Hebrew, French.
 
-A grown-up question guards every link that leaves the app.
+A grown-up question guards every link that leaves the app and the share menu.
 
 ## Русский
 
@@ -70,12 +80,12 @@ A grown-up question guards every link that leaves the app.
 • Партии с Симбой на твоём уровне: от первых ходов до сильного клубного игрока. Симба говорит, о чём думает.
 • Задача дня под твой рейтинг.
 • Уроки от первых ходов до матовых схем, с практикой после каждого.
-• Задания от тренера: открой ссылку, реши, отправь результат.
-• Разбор твоих партий: где всё решилось и что попробовать в следующий раз.
+• Задания от тренера: открой ссылку, реши и отправь результат тренеру в WhatsApp или скопируй его.
+• Разбор твоих партий (вставь ходы или PGN): где всё решилось и что попробовать в следующий раз.
 • Работает без интернета после установки. Без регистрации, рекламы и слежки.
 • Четыре языка: русский, иврит, английский, французский.
 
-Перед каждой ссылкой, ведущей из приложения, взрослый решает короткий пример.
+Перед каждой ссылкой, ведущей из приложения, и перед меню «Поделиться» взрослый решает пример на умножение.
 
 ## עברית
 
@@ -93,12 +103,12 @@ A grown-up question guards every link that leaves the app.
 • משחקים מול סימבה ברמה שלכם, מהמהלכים הראשונים ועד שחקן מועדון חזק. סימבה אומר מה הוא חושב.
 • חידת היום לפי הדירוג שלכם.
 • שיעורים מהמהלכים הראשונים ועד תבניות מט, עם תרגול אחרי כל שיעור.
-• שיעורי בית מהמאמן: פותחים את הקישור, פותרים, שולחים את התוצאה.
-• ניתוח המשחקים שלכם: איפה המשחק התהפך ומה לנסות בפעם הבאה.
+• שיעורי בית מהמאמן: פותחים את הקישור, פותרים ושולחים את התוצאה למאמן בוואטסאפ או מעתיקים אותה.
+• ניתוח המשחקים שלכם (מדביקים מסעים או PGN): איפה המשחק התהפך ומה לנסות בפעם הבאה.
 • עובד בלי אינטרנט אחרי ההתקנה. בלי חשבון, בלי פרסומות ובלי מעקב.
 • ארבע שפות: עברית, רוסית, אנגלית, צרפתית.
 
-שאלה למבוגרים שומרת על כל קישור שיוצא מהאפליקציה.
+שאלה למבוגרים שומרת על כל קישור שיוצא מהאפליקציה ועל תפריט השיתוף.
 
 ## Français
 
@@ -116,9 +126,9 @@ Créé par le club d’échecs Tsameret-Duna d’Ashdod pour ses élèves, et gr
 • Joue contre Simba à ton niveau, des premiers coups jusqu’au bon joueur de club. Simba dit ce qu’il pense.
 • Le problème du jour, adapté à ton classement.
 • Des leçons des premiers coups jusqu’aux schémas de mat, avec des exercices après chacune.
-• Les devoirs de l’entraîneur : ouvre le lien, résous, renvoie le résultat.
-• L’analyse de tes parties : où la partie a basculé et quoi essayer la prochaine fois.
+• Les devoirs de l’entraîneur : ouvre le lien, résous, envoie le résultat à l’entraîneur par WhatsApp ou copie-le.
+• L’analyse de tes parties (colle les coups ou un PGN) : où la partie a basculé et quoi essayer la prochaine fois.
 • Fonctionne sans internet une fois installé. Sans compte, sans publicité, sans pistage.
 • Quatre langues : français, anglais, russe, hébreu.
 
-Une question pour les adultes protège chaque lien qui sort de l’application.
+Une question pour les adultes protège chaque lien qui sort de l’application et le menu de partage.
