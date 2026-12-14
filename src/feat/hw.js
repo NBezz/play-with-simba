@@ -1,7 +1,7 @@
 // Part of the game loaded on demand: hw (see PARTS in app.js). It imports nothing from the page:
 // everything shared comes in through X, and what the page needs back is returned at the end.
 export default X => {
-const {$, trustOf, coachReportPanel, homeworkSheet, verifySheet, COACH, Chess, HOMEWORK, HW_KEEP, MILESTONES, app, atNoon, banner, board, bot, catPop, clock, copyText, diploma, explainText, forcesMate, fullFen, h, head, homeworkById, hwStore, hwTitle, ic, isMate, iso, keysIn2, lang, linkSet, logStore, longDate, matesIn1, ownStore, panel, pause, pick, prefix, printOut, repeatEntry, repeatSet, repeatStore, respect, setMode, solvedCount, sound, syncPanel, t, taskOf, today, uciMove, waLink} = X;
+const {sharePage, $, trustOf, coachReportPanel, homeworkSheet, verifySheet, COACH, Chess, HOMEWORK, HW_KEEP, MILESTONES, app, atNoon, banner, board, bot, catPop, clock, copyText, diploma, explainText, forcesMate, fullFen, h, head, homeworkById, hwStore, hwTitle, ic, isMate, iso, keysIn2, lang, linkSet, logStore, longDate, matesIn1, ownStore, panel, pause, pick, prefix, printOut, repeatEntry, repeatSet, repeatStore, respect, setMode, solvedCount, sound, syncPanel, t, taskOf, today, uciMove, waLink} = X;
 class HomeworkController {
   constructor(which) {
     app.dataset.phase = 'puzzle';
@@ -13,7 +13,7 @@ class HomeworkController {
   }
   destroy() { this.token = (this.token || 0) + 1; clearTimeout(this.timer); bot.cancel(); board.clearArrows(); board.clearMarks(); }
   hash() { return this.set.repeat ? '#hw-repeat' : this.set.custom ? '#hw=' + this.set.code + (this.set.sig ? '.' + this.set.sig : '') : '#hw-' + this.set.id; }
-  link() { return location.origin + location.pathname + this.hash(); }
+  link() { return sharePage + this.hash(); }
   states() { return this.set.positions.map((_, k) => this.rec.r[k] || ''); }
   // a set opens at its first position not yet done
   choose(set, address = true) {
@@ -98,7 +98,7 @@ class HomeworkController {
         S += sv; N += x.n; C += v.filter(y => y === 's').length; T += Object.values(all[x.id]?.tm || {}).reduce((a, b) => a + b, 0);
         return t('hwMonthLine', {d: longDate(x.date, false), title: x.title, s: sv, n: x.n});
       });
-      return '♟ ' + t('pageTitle') + '\n' + t('hwMonthReport', {m: monthName(m), lines: lines.join('\n'), s: S, n: N, c: C, time: clock(T)}) + '\n' + location.origin + location.pathname + '#hw';
+      return '♟ ' + t('pageTitle') + '\n' + t('hwMonthReport', {m: monthName(m), lines: lines.join('\n'), s: S, n: N, c: C, time: clock(T)}) + '\n' + sharePage + '#hw';
     };
     const next = MILESTONES.find(x => s < x), earned = MILESTONES.filter(x => s >= x), text = month ? report(month) : '';
     const bar = h('i', {class: 'hw-mile-bar'}); bar.style.setProperty('--p', Math.min(1, s / MILESTONES.at(-1)));

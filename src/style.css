@@ -1140,7 +1140,15 @@ html[data-board=marble] .square{background:linear-gradient(125deg,#fafaf7 0%,#e9
 html[data-board=marble] .square.dark{background:linear-gradient(125deg,#6b8791 0%,#4e6a75 40%,#62808a 55%,#3c555f 100%)}
 html[data-board=sand] .square{background:radial-gradient(circle at 30% 30%,#fff7df,#fbe8bd 70%,#f3d9a2)}
 html[data-board=sand] .square.dark{background:radial-gradient(circle at 30% 30%,#f0bd78,#e2a55c 70%,#cf8d44)}
-html[data-board=wood] .square[data-last],html[data-board=marble] .square[data-last],html[data-board=sand] .square[data-last]{background:linear-gradient(150deg,#ffe08a,#ffb347)}
+/* v183: the club's own board — maple and mahogany squares cut from a photo of it */
+html[data-board=clubwood] .square{background:#ecd3ac url(./art/board/club-light0.webp) center/cover}
+html[data-board=clubwood] .square:nth-child(3n){background-image:url(./art/board/club-light1.webp)}
+html[data-board=clubwood] .square.dark{background:#84302a url(./art/board/club-dark0.webp) center/cover}
+html[data-board=clubwood] .square.dark:nth-child(3n+1){background-image:url(./art/board/club-dark1.webp)}
+html[data-board=clubwood] .square.dark::before{display:none}
+html[data-board=clubwood] .board{background:#6e2019}
+html[data-board=clubwood] .square .coord{color:#fff;opacity:.85;text-shadow:0 1px 2px #3b0d08}
+html[data-board=clubwood] .square[data-last],html[data-board=wood] .square[data-last],html[data-board=marble] .square[data-last],html[data-board=sand] .square[data-last]{background:linear-gradient(150deg,#ffe08a,#ffb347)}
 /* --- awards --- */
 #respect{cursor:pointer}
 .badge-shelf ul{list-style:none;margin:0;padding:0;display:grid;gap:.45rem}
@@ -1552,6 +1560,10 @@ html[data-holiday=hanukkah] #board-host .board{outline:2px solid rgba(255,211,10
 .sync-dialog::backdrop{background:rgba(8,6,20,.7)}
 .sync-dialog h2{margin:0 0 .5rem;font-family:var(--display);font-size:1.3rem}
 .sync-dialog p{margin:.3rem 0}
+.privacy-dialog[open]{display:flex;flex-direction:column;gap:.6rem;width:min(32rem,92vw);max-height:80vh;max-height:80dvh;color:#f8f4ff;overflow:hidden}
+.privacy-dialog .privacy-body{overflow:auto;overscroll-behavior:contain;overflow-wrap:anywhere;min-height:0;line-height:1.5}
+.privacy-dialog .privacy-body p{color:inherit;margin:0 0 .85rem}
+.privacy-dialog .ctl{flex:none;align-self:flex-end}
 .mission-banner.failed strong{color:#ffb3b3}
 /* v152: the threat map. Red: my piece is attacked and not protected enough; green: a piece I can take for free */
 .sq-alert{position:absolute;top:3%;inset-inline-end:3%;width:28%;aspect-ratio:1;border-radius:50%;display:none;place-items:center;z-index:4;pointer-events:none;
@@ -1800,6 +1812,8 @@ html[data-app] body{padding-top:env(safe-area-inset-top);padding-bottom:env(safe
 html[data-app]{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;overscroll-behavior:none;-webkit-tap-highlight-color:transparent}
 html[data-app] body{overscroll-behavior:none}
 html[data-app] :is(button,a,.square,.board,label,select){touch-action:manipulation}
+/* A single finger moves a player's piece. Leave page scrolling on the rest of the board. */
+#board-host .square[data-draggable]{touch-action:pinch-zoom}
 html[data-app] :is(input,textarea,[contenteditable],.selectable,pre,code){-webkit-user-select:text;user-select:text;-webkit-touch-callout:default}
 /* v164: on narrow phones (360 px, many Android phones) the four languages stayed on one line only by wrapping into
    two rows and cutting the club's name; now the languages keep their size and the name gives way first */
@@ -1997,7 +2011,7 @@ button.text-link{background:none;border:0;cursor:pointer;font:inherit;font-weigh
 
 /* v180: the "real" set — pictures of pieces turned in 3D */
 .ps-real{display:none}
-.swatch-art[data-set=real]{background:url(./art/pieces/wn.webp) 18% 60%/52% no-repeat,url(./art/pieces/bq.webp) 82% 60%/52% no-repeat}
+.swatch-art[data-set=real]{background:url(./art/pieces/wn.webp) 14% 70%/56% no-repeat,url(./art/pieces/bq.webp) 86% 70%/56% no-repeat}
 
 /* v182: the mini games in one window; «Цвет клетки»; the town of the day */
 .start.minis{background-image:repeating-linear-gradient(-55deg,rgba(255,255,255,.14) 0 2px,transparent 2px 9px),linear-gradient(100deg,#7ad7ff,#8a7bff 55%,#ff7ad1);color:#1a0c38}
@@ -2017,3 +2031,39 @@ button.text-link{background:none;border:0;cursor:pointer;font:inherit;font-weigh
 .city-day-btn{background:linear-gradient(120deg,#ffb23d33,#ff5d6c33)}
 .city-day-btn.done{opacity:.92}
 .city-day-run{color:#ffd36b;font-weight:700}
+/* v183: the wooden club set is drawn in its true, slender proportions, so a king is taller than a square and its top
+   overlaps the square behind a little, as on a real board. The svg box is grown upwards with padding, because a
+   3D-transformed svg is cut at its own box. */
+html[data-pieces=real] .pc .pc-svg{box-sizing:content-box;padding-top:65%;margin-top:-65%;transform-origin:50% 91%}
+html[data-pieces=real] .board-host:not(.view-3d) .pc .pc-svg{transform:scale(.86)}
+html[data-pieces=real] .board-host.view-3d .pc .pc-svg{transform:rotateX(calc(-1 * var(--tilt))) scale(1);transform-origin:50% 93%}
+html[data-pieces=real] .board-host.view-3d .pc.lifted .pc-svg{transform:rotateX(calc(-1 * var(--tilt))) translateY(-6%) scale(1.05)}
+html[data-pieces=real] .board-host:not(.view-3d) .board{overflow:visible}
+
+/* Compact setup and tabs. Allow labels to wrap and grow under larger text. */
+@media (max-width: 520px) {
+  .setup fieldset, .setup .choice, .setup .choice > span { min-inline-size: 0 }
+  .setup .choices.three { grid-template-columns: repeat(3,minmax(0,1fr)) }
+  .setup .choices.three .choice { flex-direction: column; justify-content: center; text-align: center; padding: .45rem .15rem; gap: .25rem }
+  .setup .choices.three strong { font-size: .91rem; overflow-wrap: anywhere; letter-spacing: 0 }
+  .mode-tabs button[data-mode-tab] { padding-inline: .1rem; letter-spacing: 0; min-height: 44px }
+  .mode-tabs button[data-mode-tab] .short { min-width: 0; overflow-wrap: anywhere }
+  #board-host .promo[role=dialog] { padding: .65rem; width: 96%; max-width: 22rem }
+  #board-host .promo-choice { padding-inline: .1rem; min-width: 0 }
+  #board-host .promo-choice .pc-svg { width: min(100%, 48px); height: auto }
+}
+@media (max-width: 380px) {
+  #simba-app:not([data-mode=home]) .mode-tabs { gap: .23rem }
+  .mode-tabs .respect { order: 1; margin-inline-start: 0 }
+  #simba-app:not([data-mode=home]) .mode-tabs .board-tools { order: 2; flex-basis: calc(100% - 4.5rem); flex-wrap: wrap; row-gap: .25rem }
+  .mode-tabs button[data-mode-tab] { flex: 1 0 17%; }
+}
+/* Flatten just the board while the picker is up so raised pieces never paint over it. */
+#board-host.view-3d:has(> .promo[role=dialog]:not([hidden])) { transform-style: flat }
+/* Web only: both packaged phone projects use portrait orientation. */
+@media (orientation: landscape) and (max-height: 520px) and (max-width: 899px) {
+  html:not([data-app]) #simba-app:not([data-mode=city]) #board-host {
+    max-width: min(100%, calc(100svh - 5.5rem)); margin-inline: auto;
+    padding-block: 1rem; scroll-margin-top: 3.2rem;
+  }
+}

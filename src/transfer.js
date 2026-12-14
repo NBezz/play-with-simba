@@ -3,7 +3,7 @@
 // sound settings stay as they are. Nothing in it names the pupil. Merging never loses anything: the better
 // result of the two devices wins, position by position.
 
-export const SYNC_KEYS = ['simba-hw', 'simba-openings', 'simba-themes', 'simba-respect', 'simba-rating', 'simba-mates', 'simba-daily', 'simba-badges', 'simba-own', 'simba-repeat', 'simba-learn', 'simba-wins', 'simba-rep', 'simba-learn-log', 'simba-city', 'simba-city-earn'];
+export const SYNC_KEYS = ['simba-hw', 'simba-openings', 'simba-themes', 'simba-respect', 'simba-rating', 'simba-mates', 'simba-daily', 'simba-badges', 'simba-own', 'simba-repeat', 'simba-learn', 'simba-wins', 'simba-rep', 'simba-learn-log', 'simba-city', 'simba-city-earn', 'simba-arcade'];
 const MAX_CODE = 60000;
 // the most a link may unpack to: far above any real progress, far below what would freeze a phone
 export const MAX_UNPACKED = 400000;
@@ -47,11 +47,11 @@ export function merge(a = {}, b = {}) {
   d['simba-hw'] = mergeHomework(a['simba-hw'], b['simba-hw']);
   d['simba-openings'] = union(a['simba-openings'], b['simba-openings']);
   d['simba-badges'] = union(a['simba-badges'], b['simba-badges']);
-  // puzzles from the player's own games: both lists, newest first, the last six (their codes make the link long)
+  // Respect ownStore's 24-set capacity. An import must never evict a set already on this device.
   const ownSets = new Map();
   for (const x of [...(Array.isArray(a['simba-own']) ? a['simba-own'] : []), ...(Array.isArray(b['simba-own']) ? b['simba-own'] : [])])
     if (x && typeof x.code === 'string' && /^[A-Za-z0-9_-]{8,3000}$/.test(x.code) && !ownSets.has(x.code)) ownSets.set(x.code, {code: x.code, date: String(x.date || '').slice(0, 10), n: num(x.n)});
-  d['simba-own'] = [...ownSets.values()].sort((x, y) => y.date.localeCompare(x.date)).slice(0, 6);
+  d['simba-own'] = [...ownSets.values()].slice(0, 24).sort((x, y) => y.date.localeCompare(x.date));
   // repetition: for a position on both devices, the one that needs it sooner
   const rep = {};
   for (const src of [obj(a['simba-repeat']) || {}, obj(b['simba-repeat']) || {}])
@@ -106,7 +106,28 @@ export function merge(a = {}, b = {}) {
   for (const src of [obj(ca.stars) || {}, obj(cb.stars) || {}]) for (const [k, v] of Object.entries(src)) if (/^L\d{1,3}$/.test(k)) cs[k] = Math.min(3, Math.max(cs[k] || 0, num(v)));
   const okTown = t => (Array.isArray(t) ? t.filter(p => Array.isArray(p) && Number.isInteger(p[0]) && p[0] >= 0 && p[0] < 64 && /^[a-z]{1,12}$/.test(p[1])).slice(0, 64).map(p => [p[0], p[1]]) : []);
   const town = okTown(ca.town).length ? okTown(ca.town) : okTown(cb.town);
-  d['simba-city'] = {stars: cs, last: typeof ca.last === 'string' && /^L\d{1,3}$/.test(ca.last) ? ca.last : '', town};
+  // Aggregate histories cannot be added: repeated imports must be idempotent.
+  const count = v => Math.min(2147483647, Math.floor(num(v)));
+  const cityDays = [ca.day, cb.day].filter(x => obj(x) && typeof x.date === 'string' &&
+    /^\d{4}-\d\d-\d\d$/.test(x.date) && Number.isFinite(Date.parse(x.date)) &&
+    new Date(x.date).toISOString().slice(0, 10) === x.date);
+  const day = {};
+  if (cityDays.length) {
+    day.date = cityDays.map(x => x.date).sort().at(-1);
+    const latest = cityDays.filter(x => x.date === day.date);
+    day.run = Math.max(...latest.map(x => count(x.run)));
+    day.stars = Math.min(3, Math.max(...latest.map(x => count(x.stars))));
+    day.n = Math.max(day.run, ...cityDays.map(x => count(x.n)));
+  }
+  const last = [ca.last, cb.last].find(x => typeof x === 'string' && /^L\d{1,3}$/.test(x)) || '';
+  d['simba-city'] = {stars: cs, last, town, day};
+  const arcade = {};
+  for (const game of ['eye', 'mate', 'coord', 'color']) {
+    const records = [a['simba-arcade']?.[game], b['simba-arcade']?.[game]].filter(obj);
+    if (records.length) arcade[game] = Object.fromEntries(['best', 'n', 'runs'].map(key =>
+      [key, Math.max(...records.map(row => count(row[key])))]));
+  }
+  d['simba-arcade'] = arcade;
   // what was earned for the city in Simba: the days of both devices, the more wins of each level
   const ea = obj(a['simba-city-earn']) || {}, eb = obj(b['simba-city-earn']) || {}, wins = {};
   for (const src of [obj(ea.wins) || {}, obj(eb.wins) || {}]) for (const [k, v] of Object.entries(src)) if (/^[a-z]{1,10}$/.test(k)) wins[k] = Math.max(wins[k] || 0, Math.min(9999, num(v)));
@@ -121,7 +142,7 @@ export function merge(a = {}, b = {}) {
 }
 // the progress exactly as it is stored now, key by key, to put back if a merge was a mistake
 export function rawCopy(store = globalThis.localStorage) { const c = {}; for (const k of SYNC_KEYS) { try { c[k] = store.getItem(k); } catch { c[k] = null; } } return c; }
-export function restore(c, store = globalThis.localStorage) { for (const k of SYNC_KEYS) { try { if (typeof c?.[k] === 'string' && c[k].length < 400000) store.setItem(k, c[k]); else store.removeItem(k); } catch {} } }
+export function restore(c, store = globalThis.localStorage) { for (const k of SYNC_KEYS) { try { if (!Object.hasOwn(c || {}, k)) continue; if (typeof c?.[k] === 'string' && c[k].length < 400000) store.setItem(k, c[k]); else store.removeItem(k); } catch {} } }
 export function apply(d, store = globalThis.localStorage) {
   for (const k of SYNC_KEYS) {
     if (!(k in d)) continue;

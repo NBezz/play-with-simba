@@ -89,7 +89,15 @@ async def main():
             check('Android back: from a screen of the game to the first screen', await pg.evaluate("document.querySelector('#simba-app').dataset.mode") == 'home')
             await pg.evaluate("window.__app.backButton()"); await pg.wait_for_timeout(200)
             check('Android back on the first screen puts the app aside', await pg.evaluate("window.__calls.some(c => c[1] === 'minimizeApp')"))
-            await pg.evaluate("navigator.share({title: 'T', text: 'x', url: 'https://tsamerethashivyon.com/play-with-simba'})")
+            share = "window.__shared = navigator.share({title:'T',text:'x',url:'https://tsamerethashivyon.com/play-with-simba'}).then(() => 'sent', e => e.name); 0"
+            await pg.evaluate(share)
+            check('No system share before approval', await pg.locator('.grown-up-gate').count() == 1 and not await pg.evaluate("window.__calls.some(c => c[0] === 'Share')"))
+            await pg.evaluate("window.__app.backButton()")
+            check('Android back cancels sharing', await pg.evaluate("window.__shared") == 'AbortError' and not await pg.evaluate("window.__calls.some(c => c[0] === 'Share')"))
+            await pg.evaluate(share)
+            q = await pg.inner_text('.grown-up-gate p'); a, bb = map(int, re.findall(r'(\d+) × (\d+)', q)[0])
+            await pg.click(f'.grown-up-gate .gate-choices button:text-is("{a*bb}")')
+            check('A single approval shares once', await pg.evaluate("window.__shared") == 'sent' and await pg.evaluate("window.__calls.filter(c => c[0] === 'Share').length") == 1)
             check('Sharing goes to the phone\'s own share sheet', await pg.evaluate("window.__calls.some(c => c[0] === 'Share' && c[2][0].url.includes('play-with-simba'))"))
             # progress: kept in the app's own settings, put back when the phone cleared the page's storage
             await pg.evaluate("localStorage.setItem('simba-wins', '7')"); await pg.evaluate("document.dispatchEvent(new Event('visibilitychange'))")

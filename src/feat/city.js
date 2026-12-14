@@ -17,7 +17,7 @@ const reduced = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
 let warmed = null;   // the time of day whose pictures were already asked for
 // progress: stars per level (3 without a hint, 2 with one, 1 with more), kept with the rest of the game's progress
 const cityStore = {
-  get() { try { const d = JSON.parse(localStorage.getItem('simba-city') || '{}'); return {day: d.day && typeof d.day === 'object' && !Array.isArray(d.day) ? d.day : {}, stars: d.stars && typeof d.stars === 'object' ? d.stars : {}, last: typeof d.last === 'string' ? d.last : '', town: Array.isArray(d.town) ? d.town.filter(p => Array.isArray(p) && Number.isInteger(p[0]) && p[0] >= 0 && p[0] < 64 && typeof p[1] === 'string') : []}; } catch { return {stars: {}, last: '', town: []}; } },
+  get() { try { const d = JSON.parse(localStorage.getItem('simba-city') || '{}'); return {day: d.day && typeof d.day === 'object' && !Array.isArray(d.day) ? d.day : {}, stars: d.stars && typeof d.stars === 'object' ? d.stars : {}, last: typeof d.last === 'string' ? d.last : '', town: Array.isArray(d.town) ? d.town.filter(p => Array.isArray(p) && Number.isInteger(p[0]) && p[0] >= 0 && p[0] < 64 && typeof p[1] === 'string') : []}; } catch { return {day: {}, stars: {}, last: '', town: []}; } },
   save(d) { try { localStorage.setItem('simba-city', JSON.stringify(d)); } catch {} },
   star(id, n) { const d = this.get(); d.stars[id] = Math.max(d.stars[id] || 0, n); d.last = id; this.save(d); },
   town(list) { const d = this.get(); d.town = list; this.save(d); },

@@ -3,20 +3,22 @@
 export default X => {
 const {cityEarn, $, banner, Cancelled, Chess, HUMAN_MAX, HUMAN_MIN, THUMB, alertsFor, announce, app, badges, board, bot, catPop, clearResult, explainText, figurine, flyCapture, gameId, h, head, hideHud, humanElo, ic, lang, levelElo, loadEco, logStore, longDate, moveWords, openReview, openReviewT, openingInfo, panel, rating, renderHud, repStore, respect, seenOpenings, sheetToSan, showNextSteps, showOpening, showResult, simbaLineMove, simbaNap, simbaPeek, sound, stopReview, t, tweakFor, voice, winStore} = X;
 function parseGame(text) {
-  const src = sheetToSan(String(text || '').slice(0, 20000)).trim();
+  if (String(text || '').length > 20000) return null;
+  const src = sheetToSan(String(text || '')).trim();
   if (!src) return null;
   const c = new Chess();
   try { c.loadPgn(src); } catch {
     // plain moves, with or without numbers
     c.reset();
-    for (const tok of src.replace(/\{[^}]*\}/g, ' ').split(/\s+/)) { const m = tok.replace(/^\d+\.+/, '').replace(/[?!]+$/, ''); if (!m || /^(1-0|0-1|1\/2-1\/2|\*)$/.test(m)) continue; try { c.move(m); } catch { break; } }
+    for (const tok of src.replace(/\{[^}]*\}/g, ' ').split(/\s+/)) { const m = tok.replace(/^\d+\.+/, '').replace(/[?!]+$/, ''); if (!m || /^(1-0|0-1|1\/2-1\/2|\*)$/.test(m)) continue; try { c.move(m); } catch { return null; } }
   }
   // (a real game is never this long; a huge paste would only stall the review)
   if (c.history().length < 4 || c.history().length > 400) return null;
   const res = /(1-0|0-1|1\/2-1\/2)\s*$/.exec(src)?.[1] || c.header?.().Result || '';
-  return {chess: c, result: res};
+  return {chess: c, result: ['1-0', '0-1', '1/2-1/2'].includes(res) ? res : ''};
 }
 async function lichessGames(nick) {
+  if (X.IN_APP) return [];
   const r = await fetch('https://lichess.org/api/games/user/' + encodeURIComponent(nick) + '?max=8&moves=true', {headers: {Accept: 'application/x-ndjson'}});
   if (!r.ok) throw new Error(String(r.status));
   return (await r.text()).split('\n').filter(Boolean).map(l => { try { return JSON.parse(l); } catch { return null; } })
@@ -27,6 +29,9 @@ function ownGamesBox(play) {
   const area = h('textarea', {rows: 5, dir: 'ltr', spellcheck: false, placeholder: '1. e4 e5 2. Nf3 Nc6 3. Bc4 …', 'aria-label': t('ownGamePaste')});
   const side = h('select', {'aria-label': t('yourColour')}, h('option', {value: 'w', text: t('ownGameWhite')}), h('option', {value: 'b', text: t('ownGameBlack')}));
   const open = (g, colour, label) => { const lost = colour === 'w' ? '0-1' : '1-0'; play.importGame(g.chess, colour, label, g.result === '1/2-1/2' ? 'd' : g.result === lost ? 'l' : g.result ? 'w' : ''); };
+  const box = h('details', {class: 'own-box'}, h('summary', {text: t('ownGameTitle')}), h('p', {class: 'fine', text: t('ownGameLead')}),
+    area, h('div', {class: 'hw-share'}, side, h('button', {type: 'button', class: 'ctl strong', onclick: () => { const g = parseGame(area.value); if (!g) { msg.textContent = t('ownGameBad'); return; } open(g, side.value, t('ownGameLabel')); }}, ic('chart'), t('ownGameReview'))));
+  if (X.IN_APP) { box.append(msg); return box; }
   const nick = h('input', {type: 'text', maxlength: 30, dir: 'ltr', autocomplete: 'off', placeholder: 'lichess', 'aria-label': t('ownGameNick')});
   try { nick.value = sessionStorage.getItem('simba-lichess') || ''; } catch {}
   const list = h('ul', {class: 'own-games'});
@@ -45,10 +50,10 @@ function ownGamesBox(play) {
         h('span', {class: 'hw-count', text: mine})));
     }));
   };
-  return h('details', {class: 'own-box'}, h('summary', {text: t('ownGameTitle')}), h('p', {class: 'fine', text: t('ownGameLead')}),
-    area, h('div', {class: 'hw-share'}, side, h('button', {type: 'button', class: 'ctl strong', onclick: () => { const g = parseGame(area.value); if (!g) { msg.textContent = t('ownGameBad'); return; } open(g, side.value, t('ownGameLabel')); }}, ic('chart'), t('ownGameReview'))),
+  box.append(
     h('p', {class: 'fine own-sep', text: t('ownGameOr')}),
     h('div', {class: 'group-add'}, nick, h('button', {type: 'button', class: 'ctl', onclick: load}, t('ownGameLoad'))), h('p', {class: 'fine', text: t('ownGamePrivacy')}), list, msg);
+  return box;
 }
 class PlayController {
   constructor() {
@@ -202,8 +207,7 @@ class PlayController {
       const key = info && (info.full || info.name);
       if (info && key !== this.openingShown) { this.openingShown = key; showOpening(info.name, info); seenOpenings.add(info.family); announce(t('opening') + ': ' + info.name); }
     }
-    const playerMoves = this.chess.history().length - (this.colour === 'b' ? 1 : 0);
-    this.undoBtn.disabled = playerMoves <= 0 && !thinking;
+    this.undoBtn.disabled = !hist.length || (hist.length === 1 && this.chess.turn() === this.colour);
   }
   async hint() {
     catPop('idea'); this.helped = true;
@@ -266,9 +270,12 @@ class PlayController {
     if (move.san.includes('+')) return voice.say(byPlayer ? 'youCheck' : 'simbaChecks');
   }
   async onMove({from, to, promotion}) {
-    if (this.over || this.chess.turn() !== this.colour || bot.busy) return;
+    if (this.over || this.chess.turn() !== this.colour || bot.busy || document.hidden) return;
+    const at = performance.now();
+    if (this.clock?.run === this.colour && this.clockLeft(this.colour, at) <= 0) return this.flag();
     let move;
     try { move = this.chess.move({from, to, promotion}); } catch { return; }
+    this.clockCommit(this.colour, at);
     board.clearArrows(); this.whyEl?.replaceChildren();
     const token = this.token;
     if (move.captured === 'q' || move.captured === 'r') setTimeout(() => { if (X.controller === this) catPop('shock'); }, 420);
@@ -276,7 +283,7 @@ class PlayController {
     if (token !== this.token || X.controller !== this) return;
     announce(moveWords(move));
     this.remark(move, true);
-    this.clockPress(this.colour);
+    this.clockResume();
     if (this.checkOver()) return;
     this.botTurn();
   }
@@ -327,9 +334,10 @@ class PlayController {
       const legal = this.chess.moves({verbose: true});
       move = this.chess.move(legal[Math.floor(Math.random() * legal.length)]);
     }
+    this.clockCommit(move.color, performance.now());
     await board.set({last: {from: move.from, to: move.to}});
     if (token !== this.token) return;
-    this.clockPress(this.colour === 'w' ? 'b' : 'w');
+    this.clockResume();
     announce(t('simbaMoved', {move: moveWords(move)}));
     if (typeof reply.score === 'number' && reply.score > 29700 && !this.mateShown && !this.chess.isGameOver()) {
       // Simba has found a forced mate and says so, like a stamp in a game
@@ -372,15 +380,35 @@ class PlayController {
     this.clockStop(); this.clock = null;
     const m = /^(\d+)\+(\d+)$/.exec(this.from ? '' : this.settings.clock || '');
     if (!m) return;
-    this.clock = {w: +m[1] * 60000, b: +m[1] * 60000, inc: +m[2] * 1000, run: null, at: 0};
+    const initial = {w: +m[1] * 60000, b: +m[1] * 60000, started: false};
+    this.clock = {...initial, inc: +m[2] * 1000, run: null, held: null, at: 0, frames: [initial]};
   }
-  clockLeft(c) { const k = this.clock; return Math.max(0, k[c] - (k.run === c ? performance.now() - k.at : 0)); }
-  // the side that has just moved stops its clock and gets the increment; the other side's clock starts
-  clockPress(moved) {
+  clockLeft(c, at = performance.now()) { const k = this.clock; return Math.max(0, k[c] - (k.run === c ? at - k.at : 0)); }
+  // Settle time at move acceptance. Neither side pays for the board animation.
+  // The first human move starts the clock, even when the player is Black.
+  clockCommit(moved, at) {
     const k = this.clock; if (!k || this.over) return;
-    if (k.run === moved) k[moved] = this.clockLeft(moved) + k.inc;
-    k.run = moved === 'w' ? 'b' : 'w'; k.at = performance.now();
-    clearInterval(this.clockTimer);
+    this.clockStop(at);
+    if (k.started) k[moved] += k.inc;
+    if (moved === this.colour) k.started = true;
+    k.frames.push({w: k.w, b: k.b, started: k.started});
+  }
+  clockResume() {
+    const k = this.clock; if (!k?.started || this.over) return;
+    // A reply may finish while hidden. Only the current side can resume.
+    this.clockVis = () => {
+      if (X.controller !== this || this.clock !== k || this.over) return;
+      if (document.hidden || document.querySelector('.privacy-dialog[open]')) {
+        if (k.run) k[k.run] = this.clockLeft(k.run);
+        k.run = null;
+        k.held = this.chess.turn();
+      } else if (!k.run) {
+        k.run = this.chess.turn(); k.held = null; k.at = performance.now();
+      }
+      this.clockPaint();
+    };
+    document.addEventListener('visibilitychange', this.clockVis);
+    this.clockVis();
     this.clockTimer = setInterval(() => {
       if (X.controller !== this) return this.clockStop();
       this.clockPaint();
@@ -391,19 +419,24 @@ class PlayController {
       if (left < 10000 && !k.warned) { k.warned = true; sound.play('check'); announce(t('clockLow')); }
       if (left > 12000) k.warned = false;
     }, 250);
-    this.clockPaint();
-    // a hidden tab (a call, a message) does not cost time: the clock waits until the game is on screen again
-    if (!this.clockVis) {
-      this.clockVis = () => {
-        const c = this.clock; if (X.controller !== this) return document.removeEventListener('visibilitychange', this.clockVis);
-        if (!c || this.over) return;
-        if (document.hidden) { if (c.run) { c[c.run] = this.clockLeft(c.run); c.held = c.run; c.run = null; } }
-        else if (c.held) { c.run = c.held; c.held = null; c.at = performance.now(); this.clockPaint(); }
-      };
-      document.addEventListener('visibilitychange', this.clockVis);
-    }
   }
-  clockStop() { clearInterval(this.clockTimer); if (this.clock?.run) { this.clock[this.clock.run] = this.clockLeft(this.clock.run); this.clock.run = null; } }
+  clockStop(at = performance.now()) {
+    clearInterval(this.clockTimer);
+    if (this.clockVis) document.removeEventListener('visibilitychange', this.clockVis);
+    this.clockVis = null;
+    const k = this.clock; if (!k) return;
+    if (k.run) k[k.run] = this.clockLeft(k.run, at);
+    k.run = k.held = null;
+  }
+  clockUndo() {
+    const k = this.clock; if (!k) return;
+    this.clockStop();
+    const ply = this.chess.history().length;
+    if (!k.frames[ply]) return;
+    k.frames.length = ply + 1;
+    Object.assign(k, k.frames[ply], {warned: false});
+    this.clockResume();
+  }
   clockPaint() {
     const k = this.clock; if (!k) return;
     for (const c of ['w', 'b']) {
@@ -414,6 +447,14 @@ class PlayController {
       el.classList.toggle('run', k.run === c); el.classList.toggle('low', ms < 30000);
     }
   }
+  // The animation delay may outlive the current game, even within this controller.
+  queueResult(mood, gain, delay = 450) {
+    const {token, over} = this;
+    setTimeout(() => {
+      if (X.controller === this && this.token === token && this.over === over && app.dataset.phase === 'game')
+        showResult(mood, over, gain);
+    }, delay);
+  }
   // the player's time has run out
   flag() {
     this.token++; bot.cancel(); this.clockStop();
@@ -422,7 +463,7 @@ class PlayController {
     announce(t('resultTitle') + '. ' + this.over);
     if (this.chess.history().length) logStore.game(gameId(this.chess.history({verbose: true})), 'l', this.level);
     this.rate(0);
-    setTimeout(() => { if (this.over) showResult('simbaWins', this.over, 0); }, 450);
+    this.queueResult('simbaWins', 0);
     showNextSteps({again: () => this.start()});
     if (this.chess.history().length) panel.prepend(h('button', {type: 'button', class: 'ctl review-open wide', onclick: () => openReviewT(this)}, ic('chart'), h('span', {text: t('reviewBtn')})));
   }
@@ -436,7 +477,7 @@ class PlayController {
     const gain = 100 * ({novice: 1, club: 2, expert: 3, master: 5, gm: 8}[this.level] || 1);
     respect.add(gain);
     this.rate(1);
-    setTimeout(() => { if (this.over) showResult('youWin', this.over, gain); }, 450);
+    this.queueResult('youWin', gain);
     showNextSteps({again: () => this.start()});
     if (this.chess.history().length) panel.prepend(h('button', {type: 'button', class: 'ctl review-open wide', onclick: () => openReviewT(this)}, ic('chart'), h('span', {text: t('reviewBtn')})));
   }
@@ -474,7 +515,7 @@ class PlayController {
     if (c.isCheckmate() && !matchMedia('(prefers-reduced-motion: reduce)').matches) { const lm = c.history({verbose: true}).at(-1); board.mateReplay(lm.from, lm.to); }
     if (mood === 'simbaWins') $('#board-host').classList.add('wasted');
     if (mood === 'draw') { board.drawFx(); catPop('shake'); }
-    setTimeout(() => { if (this.over) showResult(mood, result, gain); }, c.isCheckmate() && !matchMedia('(prefers-reduced-motion: reduce)').matches ? 1900 : mood === 'draw' && !matchMedia('(prefers-reduced-motion: reduce)').matches ? 1500 : 450);
+    this.queueResult(mood, gain, c.isCheckmate() && !matchMedia('(prefers-reduced-motion: reduce)').matches ? 1900 : mood === 'draw' && !matchMedia('(prefers-reduced-motion: reduce)').matches ? 1500 : 450);
     showNextSteps({again: () => this.start()});
     if (c.history().length) panel.prepend(h('button', {type: 'button', class: 'ctl review-open wide', onclick: () => openReviewT(this)}, ic('chart'), h('span', {text: t('reviewBtn')})));
     return true;
@@ -490,15 +531,14 @@ class PlayController {
     this.spark.innerHTML = `<span>${t('advantage')}</span><svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none"><line x1="0" y1="${H / 2}" x2="${W}" y2="${H / 2}" class="mid"/><path d="${d} L${x(last[0])} ${H / 2} L${x(pts[0][0])} ${H / 2} Z" class="area"/><path d="${d}" class="line"/><circle cx="${x(last[0])}" cy="${y(last[1])}" r="3.5"/></svg>`;
   }
   undo() {
+    const steps = this.chess.turn() === this.colour ? 2 : 1;
+    if (this.chess.history().length < steps) return;
     this.helped = true;
-    const wasThinking = bot.busy;
     this.token++; bot.cancel();
-    const steps = wasThinking ? 1 : (this.chess.turn() === this.colour ? 2 : 1);
-    for (let i = 0; i < steps; i++) {
-      if (this.chess.history().length <= (this.colour === 'b' ? 1 : 0)) break;
-      this.chess.undo();
-    }
+    for (let i = 0; i < steps; i++) this.chess.undo();
     this.over = null;
+    this.clockUndo();
+    board.clearArrows(); this.whyEl?.replaceChildren();
     delete app.dataset.result;
     clearResult();
     $('#next-steps').hidden = true;

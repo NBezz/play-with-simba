@@ -1,7 +1,7 @@
 // Part of the game loaded on demand: rep (see PARTS in app.js). It imports nothing from the page:
 // everything shared comes in through X, and what the page needs back is returned at the end.
 export default X => {
-const {$, Chess, REPERTOIRE, app, board, catPop, copyText, h, head, ic, lang, lineMoves, logStore, packLink, panel, pause, pick, pieceSVG, printBoard, repAll, repCheckLine, repClean, repFind, repStore, respect, setMode, sound, t, today, waLink} = X;
+const {sharePage, $, Chess, REPERTOIRE, app, board, catPop, copyText, h, head, ic, lang, lineMoves, logStore, packLink, panel, pause, pick, pieceSVG, printBoard, repAll, repCheckLine, repClean, repFind, repStore, respect, setMode, sound, t, today, shareText} = X;
 class RepController {
   constructor(which) {
     const rep = repFind(which) || repStore.chosen() || REPERTOIRE[0];
@@ -40,7 +40,7 @@ class RepController {
       this.done && this.rep.lines.length > 1 ? h('button', {type: 'button', class: 'ctl strong', onclick: () => this.open(this.rep, next)}, t('repNextLine'), ic('next')) : null].filter(Boolean));
   }
   menu() {
-    const d = repStore.get(), mine = d.chosen === this.rep.id, here = location.origin + location.pathname;
+    const d = repStore.get(), mine = d.chosen === this.rep.id, here = sharePage;
     const urlIn = h('input', {type: 'text', readonly: true, dir: 'ltr', value: here + '#rep=' + this.rep.id, 'aria-label': t('repForCoach'), onfocus: e => e.target.select()});
     if (this.rep.custom) packLink({k: 'rep', n: this.rep.name[0], s: this.rep.side, l: this.rep.lines}).then(code => { urlIn.value = here + '#rep=' + code; });
     // the coach's own lines: a name, a side, one line of moves per row
@@ -79,7 +79,7 @@ class RepController {
       h('details', {class: 'hw-sync-box'}, h('summary', {text: t('repForCoach')}), h('div', {class: 'hw-sync'}, h('p', {class: 'fine', text: t('repForCoachSub')}),
         urlIn,
         h('div', {class: 'hw-share'}, h('button', {type: 'button', class: 'ctl strong', onclick: e => copyText(urlIn.value, e.currentTarget)}, t('coachCopy')),
-          h('button', {type: 'button', class: 'ctl', onclick: () => window.open(waLink(t('repShare', {name: pick(this.rep.name, lang)}) + '\n' + urlIn.value), '_blank', 'noopener')}, ic('external'), t('syncShare'))),
+          h('button', {type: 'button', class: 'ctl', onclick: () => shareText(t('pageTitle'), t('repShare', {name: pick(this.rep.name, lang)}) + '\n' + urlIn.value, true)}, ic('external'), t('syncShare'))),
         h('h4', {text: t('repOwnTitle')}), h('p', {class: 'fine', text: t('repOwnLead')}),
         h('div', {class: 'group-add'}, ownName, ownSide), ownLines, ownCheck, ownView,
         h('div', {class: 'hw-share'}, h('button', {type: 'button', class: 'ctl', onclick: make}, ic('plus'), t('repOwnMake'))), ownMsg)),

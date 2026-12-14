@@ -1,7 +1,7 @@
 // Part of the game loaded on demand: coach (see PARTS in app.js). It imports nothing from the page:
 // everything shared comes in through X, and what the page needs back is returned at the end.
 export default X => {
-const {loadQr, loadTheme, loadThemes, coachKey, canSign, $, APP_VERSION, Chess, EMPTY_CELLS, HOMEWORK, LESSONS, TASKS, addDays, app, board, bot, cellsFen, coachDraft, copyText, encodeSet, fenCells, fullFen, h, head, homeworkById, hwStore, hwTitle, ic, iso, keysIn2, lang, learnLog, learnStore, legalFen, linkSet, logStore, longDate, matesIn1, miniBoard, ownStore, packLink, panel, pick, pieceLabel, pieceSVG, printBoard, printOut, rating, repeatStore, themeStat, sanOf, setMode, streak, t, taskOf, today, unpackLink, waLink} = X;
+const {sharePage, loadQr, loadTheme, loadThemes, coachKey, canSign, $, APP_VERSION, Chess, EMPTY_CELLS, HOMEWORK, LESSONS, TASKS, addDays, app, board, bot, cellsFen, coachDraft, copyText, encodeSet, fenCells, fullFen, h, head, homeworkById, hwStore, hwTitle, ic, iso, keysIn2, lang, learnLog, learnStore, legalFen, linkSet, logStore, longDate, matesIn1, miniBoard, ownStore, packLink, panel, pick, pieceLabel, pieceSVG, printBoard, printOut, rating, repeatStore, themeStat, sanOf, setMode, streak, t, taskOf, today, unpackLink, waLink} = X;
 function sheetAnswer(set, p) {
   if (p[2]) return p[2];
   const task = taskOf(set, p), c = new Chess(fullFen(p[0]));
@@ -64,7 +64,7 @@ function coachReportData() {
     tw: Object.entries(themeStat.get()).filter(([, v]) => v && v.a >= 5).map(([k, v]) => [k, Math.round(100 * v.c / v.a), v.a]).sort((a, b) => a[1] - b[1]).slice(0, 4)};
 }
 async function coachReportPanel() {
-  const url = location.origin + location.pathname + '#report=' + await packLink(coachReportData());
+  const url = sharePage + '#report=' + await packLink(coachReportData());
   const share = navigator.share ? h('button', {type: 'button', class: 'ctl', onclick: () => navigator.share({title: t('pageTitle'), url}).catch(() => {})}, ic('external'), t('syncShare'))
     : h('a', {class: 'ctl', href: waLink(t('reportFor') + '\n' + url), target: '_blank', rel: 'noopener'}, ic('external'), t('syncShare'));
   return h('div', {class: 'hw-sync hw-report'}, h('p', {class: 'fine', text: t('reportLead')}),
@@ -336,7 +336,7 @@ class CoachController {
   async links() {
     if (!this.items.length) return this.linkBox.replaceChildren();
     const code = await coachKey.signed(encodeSet({title: this.title.trim(), date: this.date, positions: this.items}));
-    const url = location.origin + location.pathname + '#hw=' + code;
+    const url = sharePage + '#hw=' + code;
     const text = t('coachInvite', {title: this.title.trim() || t('modeHw')}) + '\n' + url;
     this.linkBox.replaceChildren(h('h3', {text: t('coachLink')}),
       h('input', {type: 'text', readonly: true, dir: 'ltr', value: url, 'aria-label': t('coachLink'), onfocus: e => e.target.select()}),

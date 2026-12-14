@@ -1,4 +1,6 @@
 # Prints what the page does after a few key actions, to see where a browser differs (used in CI for WebKit).
+from browser_preflight import require_gui
+require_gui()
 import asyncio, json
 from playwright.async_api import async_playwright
 from browser import launch, NAME

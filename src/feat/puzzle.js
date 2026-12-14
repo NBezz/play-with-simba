@@ -8,9 +8,14 @@ class PuzzleController {
     // the detective comes out once each time the grandmaster positions are opened
     setTimeout(() => { if (X.controller === this) catPop('detective'); }, 700);
   }
-  destroy() { clearTimeout(this.revertTimer); board.clearMarks(); board.clearArrows(); }
+  cancelPending() {
+    clearTimeout(this.revertTimer); clearTimeout(this.chimeTimer); clearTimeout(this.leapTimer);
+    this.reverting = false;
+  }
+  destroy() { this.cancelPending(); board.clearMarks(); board.clearArrows(); }
   load(index) {
-    clearTimeout(this.revertTimer);
+    this.cancelPending();
+    delete app.dataset.verified;
     board.clearArrows();
     this.index = index;
     this.p = PUZZLES[index];
@@ -65,8 +70,8 @@ class PuzzleController {
     if (this.hints >= 2) board.mark(this.p.from, 'hint');
   }
   async onMove({from, to, promotion}) {
-    if (this.finished) return;
-    clearTimeout(this.revertTimer);
+    if (this.finished || this.reverting) return;
+    const chess = this.chess;
     let move;
     try { move = this.chess.move({from, to, promotion}); } catch { return; }
     const player = pick(this.p.short, lang);
@@ -74,8 +79,9 @@ class PuzzleController {
       this.chess.undo(); board.render();
       return this.finish('solved');
     }
+    this.reverting = true;
     await board.set({last: {from, to}, interactive: false});
-    if (X.controller !== this) return;
+    if (X.controller !== this || chess !== this.chess || this.finished) return;
     const sameSquare = from === this.p.from && to === this.p.to;
     sound.play('wrong');
     this.feedback.replaceChildren(h('p', {class: 'wrong', text: t(sameSquare ? 'wrongPiece' : 'wrong', {player})}));
@@ -83,23 +89,37 @@ class PuzzleController {
     voice.say('wrongTry');
     // Put the position back so the reader can try again.
     this.revertTimer = setTimeout(() => {
+      if (X.controller !== this || chess !== this.chess || this.finished) return;
+      this.reverting = false;
       this.chess.undo();
       board.set({last: null, interactive: true});
     }, 1100);
   }
   async reveal() { return this.finish('revealed'); }
   async finish(how) {
+    if (this.finished) return;
     this.finished = true;
+    // A new position always has a fresh Chess instance, even on retry.
+    const chess = this.chess, live = () => X.controller === this && chess === this.chess;
+    for (const button of this.actions.children) button.disabled = true;
+    if (this.reverting) {
+      this.cancelPending();
+      chess.undo();
+    }
     board.set({interactive: false});
     board.clearMarks();
-    if (how === 'revealed') { board.arrow(this.p.from, this.p.to); await new Promise(r => setTimeout(r, 650)); if (X.controller !== this) return; }
+    if (how === 'revealed') { board.arrow(this.p.from, this.p.to); await new Promise(r => setTimeout(r, 650)); if (!live()) return; }
     this.chess.move({from: this.p.from, to: this.p.to, promotion: this.p.promotion});
     await board.set({last: {from: this.p.from, to: this.p.to}, interactive: false});
+    if (!live()) return;
     if (how === 'solved') board.arrow(this.p.from, this.p.to, {draw: true});
     // Check the result against the verified final position from the file.
     const ok = this.chess.fen() === this.p.after;
     app.dataset.verified = ok ? 'yes' : 'NO';
-    if (!ok) console.error('Position mismatch', this.p.id, this.chess.fen(), this.p.after);
+    if (!ok) {
+      console.error('Position mismatch', this.p.id, this.chess.fen(), this.p.after);
+      return this.load(this.index);
+    }
     if (puzzleState[this.index] === 'open') {
       puzzleState[this.index] = how; savePuzzles();
       if (puzzleState.every(x => x === 'solved')) badges.earn('puzzles');
@@ -125,7 +145,7 @@ class PuzzleController {
       h('p', {class: 'idea', text: pick(this.p.idea, lang)}),
       h('p', {}, h('a', {class: 'text-link', href: link}, t('fullAnalysis'), ic('external'))));
     announce((head || '') + ' ' + moveNo + '. ' + pick(this.p.idea, lang));
-    if (how === 'solved') { setTimeout(() => sound.play('right'), 250); setTimeout(catLeap, 350); }
+    if (how === 'solved') { this.chimeTimer = setTimeout(() => sound.play('right'), 250); this.leapTimer = setTimeout(catLeap, 350); }
     if (how === 'solved') voice.say(this.p.voice === 'knightJump' ? 'knightJump' : 'solvedPromo', {force: true});
     this.renderActions();
     this.feedback.scrollIntoView({block: 'nearest', behavior: 'smooth'});

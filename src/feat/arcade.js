@@ -152,6 +152,13 @@ class ArcadeController {
       const p = pool[Math.floor(Math.random() * pool.length)]; let c;
       try { c = new Chess(p[1]); c.move(uciMove(p[2].split(' ')[0])); } catch { continue; }
       const hang = hanging(c); if (!hang.length || hang.length > 3) continue;
+      // Exclude ambiguous positions. A pinned attacker or a check may make
+      // a geometrically attacked enemy piece impossible to take this turn.
+      const enemy = hang.filter(sq => c.get(sq).color !== c.turn());
+      if (enemy.length) {
+        const legal = new Set(c.moves({verbose: true}).map(m => m.to));
+        if (enemy.some(sq => !legal.has(sq))) continue;
+      }
       const pieces = c.board().flat().filter(Boolean).length;
       if (!loose) loose = [c, hang];
       if (pieces <= cap && p[0] !== this.lastId) { pick = [c, hang]; this.lastId = p[0]; break; }
@@ -183,7 +190,7 @@ class ArcadeController {
   }
   answerMate(v) {
     const c = this.chess, ksq = c.board().flat().find(p => p && p.type === 'k' && p.color === c.turn())?.square;
-    if (v === this.isMate) { this.good(ksq); return this.after(reduced() ? 250 : 550, () => this.next()); }
+    if (v === this.isMate) { this.locked = true; this.good(ksq); return this.after(reduced() ? 250 : 550, () => this.next()); }
     // wrong: show why, with the clock stopped while Simba explains
     this.locked = true; this.paused = true; this.bad(0);
     if (this.isMate) { this.note.textContent = t('arcMateWasYes'); if (ksq) board.mark(ksq, 'defend'); }
@@ -209,7 +216,6 @@ class ArcadeController {
     const g = this.g, G = GAMES[g]; this.stop(); this.unshow(); this.paused = false; delete app.dataset.arcade;
     board.clearArrows();
     const record = this.score > 0 && arcStore.put(g, this.score, this.right), stars = starsOf(g, this.right), need = G.stars.find(x => this.right < x);
-    if (!record && this.score > 0) arcStore.put(g, this.score, this.right);
     const gain = Math.min(40, this.right * 2); if (gain) respect.add(gain);
     sound.play(stars ? 'win' : 'draw');
     this.headFor(g, t('arcOver'));

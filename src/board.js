@@ -172,6 +172,9 @@ export class Board {
   }
 
   set({chess, orientation = this.orientation, interactive, mover, last} = {}) {
+    // A promotion belongs to one live position. A lesson change, undo or timeout cancels it.
+    if (!this.promo.hidden && (interactive === false || (chess && chess !== this.chess) ||
+        this.chess.fen() !== this.promoFen)) this.closePromotion();
     if (chess && chess !== this.chess) { if (this.chess) this.reset = true; this.chess = chess; }
     if (orientation !== this.orientation) {
       const spin = !this.first && this.els.size && !reduced() && !this.silent;
@@ -222,6 +225,7 @@ export class Board {
       const isLast = this.last && (this.last.from === sq || this.last.to === sq);
       const isTarget = this.targets.some(m => m.to === sq);
       cell.dataset.piece = piece ? piece.color + piece.type : '';
+      cell.toggleAttribute('data-draggable', !!(this.interactive && turn === this.mover && piece?.color === this.mover));
       cell.toggleAttribute('data-last', !!isLast);
       cell.toggleAttribute('data-selected', this.selected === sq);
       cell.toggleAttribute('data-target', isTarget);
@@ -717,7 +721,7 @@ export class Board {
 
   // ----- dragging -----
   dragStart(e) {
-    if (e.button !== 0 || !this.promo.hidden) return;
+    if (e.button !== 0 || e.isPrimary === false || !this.promo.hidden || !this.chess) return;
     const cell = this.cellOf(e);
     if (!cell) return;
     const sq = cell.dataset.square;
@@ -730,6 +734,7 @@ export class Board {
     const rect = this.root.getBoundingClientRect();
     const size = rect.width / 8;
     const move = ev => {
+      if (ev.pointerId !== e.pointerId) return;
       if (!dragging && Math.hypot(ev.clientX - start.x, ev.clientY - start.y) < 6) return;
       if (!dragging) {
         dragging = true;
@@ -749,6 +754,7 @@ export class Board {
       el.style.transform = `translate(${px * 100}%, ${py * 100}%) scale(1.22) rotate(${this.dragTilt.toFixed(1)}deg)`;
     };
     const up = ev => {
+      if (ev.pointerId !== e.pointerId) return;
       window.removeEventListener('pointermove', move);
       window.removeEventListener('pointerup', up);
       window.removeEventListener('pointercancel', up);
@@ -757,6 +763,13 @@ export class Board {
       this.suppressClick = true;
       setTimeout(() => { this.suppressClick = false; }, 0);
       el.classList.remove('dragging');
+      // Android may cancel the gesture for a system action. Never treat it as a drop.
+      if (this.els.get(sq) !== el) return;
+      if (ev.type === 'pointercancel' || !this.interactive || this.selected !== sq) {
+        el.style.transform = this.tf(sq);
+        if (this.selected === sq) { this.selected = null; this.targets = []; this.render(); }
+        return;
+      }
       const target = document.elementFromPoint(ev.clientX, ev.clientY)?.closest('.square')?.dataset.square;
       const options = target ? this.targets.filter(m => m.to === target) : [];
       if (options.length) {
@@ -831,6 +844,7 @@ export class Board {
   }
   askPromotion(from, to) {
     const color = this.chess.turn();
+    this.promoFen = this.chess.fen();
     this.promo.innerHTML = '';
     const title = document.createElement('p');
     title.textContent = pick(T.promoteTo, this.lang);
@@ -843,15 +857,19 @@ export class Board {
       b.dataset.piece = color + type;
       b.innerHTML = pieceSVG(color + type) + '<small>' + pick(PIECE_NAMES[type], this.lang) + '</small>';
       b.addEventListener('click', () => {
+        if (this.promo.hidden || !this.promo.contains(row)) return;
         this.focusSquare = to; this.cells.get(to).focus();
-        this.closePromotion(); this.selected = null; this.targets = [];
+        this.closePromotion();
         this.onMove({from, to, promotion: type});
       });
       row.append(b);
     }
     const cancel = document.createElement('button');
     cancel.type = 'button'; cancel.className = 'promo-cancel'; cancel.textContent = pick(T.cancel, this.lang);
-    cancel.addEventListener('click', () => { this.closePromotion(); this.selected = null; this.targets = []; this.render(); this.cells.get(from).focus(); });
+    cancel.addEventListener('click', () => {
+      if (this.promo.hidden || !this.promo.contains(cancel)) return;
+      this.closePromotion(); this.render(); this.cells.get(from).focus();
+    });
     this.promo.append(row, cancel);
     this.promo.hidden = false;
     this.promo.setAttribute('role', 'dialog');
@@ -859,5 +877,8 @@ export class Board {
     this.promo.addEventListener('keydown', this.promoKey = e => { if (e.key === 'Escape') cancel.click(); });
     row.firstChild.focus();
   }
-  closePromotion() { this.promo.hidden = true; this.promo.removeEventListener('keydown', this.promoKey); }
+  closePromotion() {
+    this.promo.hidden = true; this.promo.removeEventListener('keydown', this.promoKey);
+    this.selected = null; this.targets = []; this.promoFen = null;
+  }
 }

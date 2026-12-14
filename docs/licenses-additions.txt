@@ -26,3 +26,5 @@ Lichess position evaluations and games (used only to tune Simba; no part of them
   - шрифт Russo One числится в зависимостях проекта, но в сборку не попадает (проверено); в список его вносить не нужно.
 
 Chess set "real" (src/art/pieces): modelled and rendered for this project with three.js (MIT); the knight's head is extruded from the club's own piece outline. No third-party models.
+
+v183: src/art/board/club-*.webp are cut from the club's own photograph of its board (taken by the club, 2026-12-10); src/art/pieces/*.webp are rendered from our own models (scripts/piece-render), shaped after the club's photographs of its pieces.

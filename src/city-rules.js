@@ -50,7 +50,12 @@ export function survey(level, placed) {
 // A building is only tried where it reaches at least one house (other buildings can only shorten its lines, never
 // lengthen them), which keeps the search quick; `kit` may be given to ask about a smaller set of buildings.
 export function solve(level, cap = 50, start = [], kitOver = null) {
-  const kit = (kitOver || Object.entries(level.kit).flatMap(([k, n]) => Array(n).fill(k))).slice(start.length);
+  const kit = kitOver ? [...kitOver] : Object.entries(level.kit).flatMap(([k, n]) => Array(n).fill(k));
+  for (const [, kind] of start) {
+    const index = kit.indexOf(kind);
+    if (index < 0) return [];
+    kit.splice(index, 1);
+  }
   const used = new Set([...level.houses, ...Object.keys(level.blocks || {}).map(Number), ...start.map(p => p[0])]);
   const houses = new Set(level.houses), taken = i => used.has(i);
   const cand = {};

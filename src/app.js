@@ -1,4 +1,5 @@
 import {Chess} from 'chess.js';
+import {showPrivacy} from './privacy.js';
 import leapUrl from './art/simba-leap.webp?url';
 import sleepUrl from './art/simba-sleep.webp?url';
 import sitUrl from './art/simba-sit.webp?url';
@@ -49,6 +50,7 @@ import thShock from './art/thumb-shock.webp?url';
 // a small portrait of Simba for each level: from sleepy novice to grandmaster
 const THUMB = {novice: thNovice, club: thClub, expert: thExpert, master: thMaster, gm: thGm};
 import {Board, miniBoard, pieceLabel} from './board.js';
+import {watchGameLinks} from './app-links.js';
 import {rawCopy, restore as restoreProgress, safeText, snapshot, merge as mergeProgress, apply as applyProgress, summary as progressSummary, encode as encodeProgress, decode as decodeProgress, pack as packLink, unpack as unpackLink} from './transfer.js';
 import {makeKey, sign as signCode, signer, canSign, SIG_RE} from './sign.js';
 import {COACH_KEYS} from './coach-keys.js';
@@ -67,7 +69,7 @@ import bdWeek from './art/badge-week.webp?url';
 import {T, pick, prefix, PUZZLES, PLAYERS, STORIES, VOICE, DONATE, LANGS, OPENINGS, ARCHIVE_NAMES, PIECE_NAMES} from './content.js';
 
 const lang = LANGS.includes(document.documentElement.lang) ? document.documentElement.lang : 'en';
-const APP_VERSION = '182';
+const APP_VERSION = '183';
 // the last few script errors are kept in memory for the "report a problem" text (nothing is sent anywhere)
 const lastErrors = [];
 addEventListener('error', e => { lastErrors.push(String(e.message || e.error || 'error').slice(0, 160) + (e.lineno ? ' @' + e.lineno : '')); if (lastErrors.length > 8) lastErrors.shift(); });
@@ -102,6 +104,8 @@ if (IN_APP) document.documentElement.dataset.app = window.Capacitor.getPlatform?
 // a path on the club's site: on the web it stays a path, in the app it becomes the site's full address
 const siteUrl = u => (IN_APP && typeof u === 'string' && u.startsWith('/') && !u.startsWith('//')) ? SITE + u : u;
 const site = path => siteUrl('/' + prefix(lang) + path);
+// URLs that leave a native WebView must work on another device.
+const sharePage = IN_APP ? site('play-with-simba') : location.origin + location.pathname;
 const ic = (name, extra = {}) => { const w = document.createElement('span'); w.className = 'ico-wrap'; w.setAttribute('aria-hidden', 'true'); w.innerHTML = icon(name, {rtl: lang === 'he', ...extra}); return w; };
 const sanText = san => h('bdi', {dir: 'ltr', class: 'san'}, san);
 
@@ -308,6 +312,7 @@ function setModeNow(mode, {push = true, puzzle, game} = {}) {
   simbaNap(false);
   bot.cancel();
   controller?.destroy?.();
+  if (!board.promo.hidden) board.closePromotion();
   controller = null;
   app.dataset.mode = mode;
   $('#next-steps').hidden = true;
@@ -853,8 +858,10 @@ function linkSet(codeAndSig) {
 }
 async function copyText(text, btn) {
   try { await navigator.clipboard.writeText(text); }
-  catch { const ta = h('textarea', {class: 'sr-only'}); ta.value = text; document.body.append(ta); ta.select(); try { document.execCommand('copy'); } catch {} ta.remove(); }
+  catch { const ta = h('textarea', {class: 'sr-only'}); ta.value = text; document.body.append(ta); ta.select(); let copied = false; try { copied = document.execCommand('copy'); } catch {} ta.remove();
+    if (!copied) { btn?.closest('.hw-sync')?.querySelector('input[readonly]')?.select(); return false; } }
   if (btn) { const kids = [...btn.childNodes]; btn.replaceChildren(t('hwCopied')); setTimeout(() => btn.replaceChildren(...kids), 1600); }
+  return true;
 }
 const waLink = text => 'https://wa.me/?text=' + encodeURIComponent(text);
 // what a move must keep for the pupil, in centipawns by Simba's count, after the first move and after the second
@@ -898,18 +905,18 @@ function printBoard(fen, flipped) {
 }
 // (coach: src/feat/coach.js, loaded on demand)
 async function syncPanel() {
-  const code = await encodeProgress(snapshot()), url = location.origin + location.pathname + '#sync=' + code;
+  const code = await encodeProgress(snapshot()), url = sharePage + '#sync=' + code;
   const qr = h('div', {class: 'hw-sheet-qr sync-qr'});
   if (code.length <= 2300) {
     try { const {default: qrcode} = await import('qrcode-generator'); const q = qrcode(0, 'L'); q.addData(url); q.make(); qr.innerHTML = q.createSvgTag({cellSize: 3, margin: 2, scalable: true}); } catch {}
   } else qr.append(h('small', {text: t('syncTooLong')}));
-  const share = navigator.share ? h('button', {type: 'button', class: 'ctl', onclick: () => navigator.share({title: t('pageTitle'), url}).catch(() => {})}, ic('external'), t('syncShare'))
+  const share = navigator.share ? h('button', {type: 'button', class: 'ctl', onclick: () => navigator.share({title: t('pageTitle'), url}).then(() => backupStore.saved()).catch(() => {})}, ic('external'), t('syncShare'))
     : h('a', {class: 'ctl', href: waLink(url), target: '_blank', rel: 'noopener'}, ic('external'), t('syncShare'));
   const undo = syncUndo.get();
   return h('div', {class: 'hw-sync'}, h('p', {class: 'fine', text: t('syncLead')}), qr,
     undo ? h('button', {type: 'button', class: 'text-link sync-undo', onclick: e => { undoMerge(); e.target.remove(); }}, t('syncUndoLong', {d: longDate(undo.at, false)})) : '',
     h('input', {type: 'text', readonly: true, dir: 'ltr', value: url, 'aria-label': t('syncTitle'), onfocus: e => e.target.select()}),
-    h('div', {class: 'hw-share', onclick: e => { if (e.target.closest('button, a')) backupStore.saved(); }}, h('button', {type: 'button', class: 'ctl strong', onclick: e => copyText(url, e.currentTarget)}, t('coachCopy')), share));
+    h('div', {class: 'hw-share'}, h('button', {type: 'button', class: 'ctl strong', onclick: async e => { if (await copyText(url, e.currentTarget)) backupStore.saved(); }}, t('coachCopy')), share));
 }
 // the coach's summary: what the pupil did, in numbers, as a link; no name, nothing sent anywhere
 // (coach: src/feat/coach.js, loaded on demand)
@@ -1382,7 +1389,7 @@ function styleMenu() {
   };
   return h('div', {class: 'style-menu'},
     h('h3', {text: t('stylePieces')}), h('div', {class: 'swatches'}, swatch('pieces', 'club', t('setClub')), swatch('pieces', 'classic', t('setClassic')), swatch('pieces', 'neon', t('setNeon')), swatch('pieces', 'geo', t('setGeo')), swatch('pieces', 'real', t('setReal'))),
-    h('h3', {text: t('styleBoard')}), h('div', {class: 'swatches'}, swatch('board', 'club', t('skinClub')), swatch('board', 'wood', t('skinWood')), swatch('board', 'marble', t('skinMarble')), swatch('board', 'sand', t('skinSand'))),
+    h('h3', {text: t('styleBoard')}), h('div', {class: 'swatches'}, swatch('board', 'club', t('skinClub')), swatch('board', 'wood', t('skinWood')), swatch('board', 'marble', t('skinMarble')), swatch('board', 'sand', t('skinSand')), swatch('board', 'clubwood', t('skinClubwood'))),
     h('h3', {text: t('styleScene')}), h('div', {class: 'swatches'}, swatch('scene', 'lights', t('sceneLights')), swatch('scene', 'day', t('sceneDay')), swatch('scene', 'hall', t('sceneHall'))),
     comfortMenu());
 }
@@ -1403,7 +1410,12 @@ function comfortMenu() {
   return h('div', {class: 'comfort'}, h('div', {class: 'comfort-row phone-only'}, proxy('theme-toggle'), proxy('talk-toggle')), reminderRow(), h('h3', {text: t('liteTitle')}), h('div', {class: 'comfort-row'}, liteBtn('auto', t('liteAuto')), liteBtn('on', t('liteOn')), liteBtn('off', t('liteOff'))), note,
     h('div', {class: 'comfort-row'}, bigBtn, h('button', {type: 'button', class: 'ctl small', id: 'report-problem', onclick: () => { closePop(); problemDialog(); }}, t('problemBtn'))),
     // the licences of everything the game is built from: the list kept on the site, and Stockfish's own notes
-    h('p', {class: 'fine licences'}, h('a', {id: 'licences-link', href: '/play-with-simba/licenses.txt', target: '_blank', rel: 'noopener', text: t('licences')}), ' · ', h('a', {href: '/play-with-simba/stockfish/SOURCE.txt', target: '_blank', rel: 'noopener', text: t('licencesEngine')}), ' · ', h('a', {href: '/play-with-simba/privacy.html', target: '_blank', rel: 'noopener', text: t('privacy')})));
+    h('p', {class: 'fine licences'}, h('a', {id: 'licences-link', href: '/play-with-simba/licenses.txt', target: '_blank', rel: 'noopener', text: t('licences')}), ' · ', h('a', {href: '/play-with-simba/stockfish/SOURCE.txt', target: '_blank', rel: 'noopener', text: t('licencesEngine')}), ' · ', IN_APP
+        ? h('button', {type: 'button', class: 'text-link', id: 'privacy-open', text: t('privacy'), onclick: () => {
+          closePop();
+          showPrivacy(h, lang, t('reportClose'), () => controller?.clockVis?.(), styleBtn);
+        }})
+        : h('a', {href: '/play-with-simba/privacy.html', target: '_blank', rel: 'noopener', text: t('privacy')})));
 }
 function problemText() {
   const root = document.documentElement, nav = navigator;
@@ -1423,7 +1435,7 @@ function problemDialog() {
   const all = () => (what.value.trim() ? what.value.trim() + '\n\n' : '') + tech.value;
   dlg.append(h('h2', {text: t('problemBtn')}), h('p', {text: t('problemLead')}), what, h('p', {class: 'fine', text: t('problemTech')}), tech,
     h('div', {class: 'hw-share'}, h('button', {type: 'button', class: 'ctl strong', onclick: e => copyText(all(), e.currentTarget)}, t('coachCopy')),
-      navigator.share ? h('button', {type: 'button', class: 'ctl', onclick: () => navigator.share({title: t('problemBtn'), text: all()}).catch(() => {})}, ic('external'), t('syncShare')) : h('a', {class: 'ctl', target: '_blank', rel: 'noopener', href: '#', onclick: e => { e.currentTarget.href = waLink(all()); }}, ic('external'), t('syncShare')),
+      h('button', {type: 'button', class: 'ctl', onclick: () => shareText(t('problemBtn'), all())}, ic('external'), t('syncShare')),
       h('button', {type: 'button', class: 'ctl', onclick: close}, t('reportClose'))));
   document.body.append(dlg); try { dlg.showModal(); } catch { dlg.setAttribute('open', ''); }
 }
@@ -1543,17 +1555,30 @@ if (app.dataset.mode === 'home') setTimeout(backupRemind, 1500);
 // Links: the game's own pages open inside the app; anything else (the club's site, the press, Lichess, WhatsApp)
 // leaves the app, and only after a grown-up answers a sum (the stores ask this of games for children).
 const GAME_PAGE = /^\/((ru|he|fr)-)?play-with-simba(\.html)?$/;
-function grownUpGate(then) {
+function grownUpGate(then, cancel = () => {}) {
   const a = 3 + Math.floor(Math.random() * 7), b = 4 + Math.floor(Math.random() * 6), right = a * b;
   const choices = [right, right + a, right - b, right + 10].sort(() => Math.random() - .5);
   const dlg = h('dialog', {class: 'sync-dialog grown-up-gate', dir: lang === 'he' ? 'rtl' : 'ltr'});
-  const close = () => { dlg.close(); dlg.remove(); };
+  let finished = false;
+  const finish = allowed => {
+    if (finished) return;
+    finished = true; dlg.close(); dlg.remove();
+    if (allowed) then(); else cancel();
+  };
+  dlg.addEventListener('cancel', () => finish(false));
+  dlg.addEventListener('close', () => finish(false));
   dlg.append(h('h2', {text: t('gateTitle')}), h('p', {text: t('gateAsk', {a, b})}),
-    h('div', {class: 'gate-choices'}, ...choices.map(n => h('button', {type: 'button', class: 'ctl', onclick: () => { close(); if (n === right) then(); }}, String(n)))),
-    h('div', {class: 'hw-share'}, h('button', {type: 'button', class: 'text-link', onclick: close}, t('syncCancel'))));
+    h('div', {class: 'gate-choices'}, ...choices.map(n => h('button', {type: 'button', class: 'ctl', onclick: () => finish(n === right)}, String(n)))),
+    h('div', {class: 'hw-share'}, h('button', {type: 'button', class: 'text-link', onclick: () => finish(false)}, t('syncCancel'))));
   document.body.append(dlg); try { dlg.showModal(); } catch { dlg.setAttribute('open', ''); }
 }
 const openOutside = url => { const B = window.Capacitor?.Plugins?.Browser; if (B?.open) B.open({url}).catch(() => window.open(url, '_blank')); else window.open(url, '_blank'); };
+function shareText(title, text, webWhatsApp = false) {
+  if (navigator.share && (IN_APP || !webWhatsApp)) return navigator.share({title, text}).catch(() => {});
+  const url = waLink(text);
+  if (IN_APP) grownUpGate(() => openOutside(url));
+  else window.open(url, '_blank', 'noopener');
+}
 if (IN_APP) {
   document.addEventListener('click', e => {
     const a = e.target.closest?.('a[href]'); if (!a || e.defaultPrevented) return;
@@ -1592,20 +1617,24 @@ if (IN_APP) {
   P.App?.addListener?.('backButton', () => {
     const dlg = [...document.querySelectorAll('dialog[open]')].pop();
     if (dlg) { dlg.dispatchEvent(new Event('cancel', {cancelable: true})); dlg.close(); if (dlg.classList.contains('grown-up-gate')) dlg.remove(); return; }
+    if (!board.promo.hidden) { board.promo.querySelector('.promo-cancel').click(); return; }
     const open = document.querySelector('[aria-expanded="true"]'); if (open) { open.click(); return; }
     if (app.dataset.mode && app.dataset.mode !== 'home') { setMode('home'); return; }
     P.App.minimizeApp?.();
   });
   // sharing (a homework result, a puzzle, the game): the phone's own share sheet; Android's web view has none
-  if (P.Share?.share) navigator.share = d => P.Share.share({title: d?.title, text: d?.text, url: d?.url, dialogTitle: d?.title}).then(() => {});
+  const send = P.Share?.share
+    ? d => P.Share.share({title: d?.title, text: d?.text, url: d?.url, dialogTitle: d?.title})
+    : navigator.share?.bind(navigator);
+  if (send) navigator.share = d => new Promise((resolve, reject) => {
+    grownUpGate(() => {
+      try { Promise.resolve(send(d)).then(() => resolve(), reject); } catch (e) { reject(e); }
+    }, () => reject(new DOMException('Share cancelled', 'AbortError')));
+  });
   // the bar with the clock and battery follows the day and night look
   const bars = () => { const day = document.documentElement.dataset.theme === 'beach'; P.SystemBars?.setStyle?.({style: day ? 'LIGHT' : 'DARK'}).catch?.(() => {}); };
   bars(); new MutationObserver(bars).observe(document.documentElement, {attributes: true, attributeFilter: ['data-theme']});
-  // a homework link from the coach, opened on a phone that has the app, comes here
-  P.App?.addListener?.('appUrlOpen', ({url}) => {
-    try { const u = new URL(url); const m = u.pathname.match(/^\/((ru|he|fr)-)?play-with-simba(\.html)?$/); if (!m) return;
-      const page = '/' + (m[1] || '') + 'play-with-simba.html'; if (location.pathname === page) { location.hash = u.hash; fromHash(); } else location.href = page + u.hash; } catch {}
-  });
+  watchGameLinks(P.App, SITE, fromHash);
   // the launch picture stays until the game has drawn its first screen
   requestAnimationFrame(() => requestAnimationFrame(() => P.SplashScreen?.hide?.({fadeOutDuration: 250}).catch?.(() => {})));
 }
@@ -1665,7 +1694,7 @@ if (!IN_APP && 'serviceWorker' in navigator && (!navigator.webdriver || (() => {
   addEventListener('offline', () => banner(t('offlineNote'), '', 'seen'));
 }
 // <X> what the parts loaded on demand share with the page (written by the split tool; mutable ones go through accessors)
-const X = {$, boardHost, confetti, addDays, alertsFor, announce, app, APP_VERSION, atNoon, badges, banner, board, bot, Cancelled, canSign, CAP, catLeap, catPop, cellsFen, Chess, cityEarn, clampEval, clearResult, clock, COACH, coachDraft, coachKey, coachReportPanel, get controller() { return controller; }, set controller(v) { controller = v; }, copyText, COVERS, diploma, EMPTY_CELLS, encodeSet, explainBadText, explainText, fenCells, figurine, findDaily, flyCapture, forcesMate, fullFen, gameId, h, head, hideHud, HOMEWORK, homeworkById, homeworkSheet, HUMAN_MAX, HUMAN_MIN, humanElo, hush, HW_KEEP, hwEntry, hwStore, hwTitle, ic, isMate, iso, jerSmallUrl, jerUrl, keysIn2, lang, LANG_I, learnEntry, learnLog, learnStore, legalFen, LESSONS, levelElo, lineMoves, linkSet, loadArchive, loadDailyAround, loadEco, loadQr, loadStockfish, loadTheme, loadThemes, logStore, longDate, makeWorker, MARK, MATES, matesIn1, mateStart, mateStore, MILESTONES, miniBoard, moveWords, openingInfo, openReview, openReviewT, ownPositions, ownStore, packLink, panel, pause, pick, pickDaily, pieceLabel, pieceSVG, PLAYERS, playNow, playWin, pname, POSE, prefix, printBoard, printOut, PUZZLES, puzzleState, rating, renderHud, repAll, repCheckLine, repClean, repeatEntry, repeatSet, repeatStore, repEntry, REPERTOIRE, repFind, repStore, respect, get reviewWorker() { return reviewWorker; }, set reviewWorker(v) { reviewWorker = v; }, sanOf, sanText, savePuzzles, seenOpenings, setMode, severity, sheetToSan, showNextSteps, showOpening, showResult, simbaLineMove, simbaNap, simbaPeek, site, solvedCount, sound, speak, STAGE_KEY, stockfishReviewer, get stopFilm() { return stopFilm; }, set stopFilm(v) { stopFilm = v; }, stopReview, streak, surname, syncPanel, t, taskOf, TASKS, get THEME_DATA() { return THEME_DATA; }, set THEME_DATA(v) { THEME_DATA = v; }, themeDone, themeRepeat, themeStat, THUMB, today, trainThemes, trustOf, tweakFor, uciMove, unpackLink, verifySheet, voice, waLink, winEntry, winKey, winStore};
+const X = {$, sharePage, shareText, IN_APP, boardHost, confetti, addDays, alertsFor, announce, app, APP_VERSION, atNoon, badges, banner, board, bot, Cancelled, canSign, CAP, catLeap, catPop, cellsFen, Chess, cityEarn, clampEval, clearResult, clock, COACH, coachDraft, coachKey, coachReportPanel, get controller() { return controller; }, set controller(v) { controller = v; }, copyText, COVERS, diploma, EMPTY_CELLS, encodeSet, explainBadText, explainText, fenCells, figurine, findDaily, flyCapture, forcesMate, fullFen, gameId, h, head, hideHud, HOMEWORK, homeworkById, homeworkSheet, HUMAN_MAX, HUMAN_MIN, humanElo, hush, HW_KEEP, hwEntry, hwStore, hwTitle, ic, isMate, iso, jerSmallUrl, jerUrl, keysIn2, lang, LANG_I, learnEntry, learnLog, learnStore, legalFen, LESSONS, levelElo, lineMoves, linkSet, loadArchive, loadDailyAround, loadEco, loadQr, loadStockfish, loadTheme, loadThemes, logStore, longDate, makeWorker, MARK, MATES, matesIn1, mateStart, mateStore, MILESTONES, miniBoard, moveWords, openingInfo, openReview, openReviewT, ownPositions, ownStore, packLink, panel, pause, pick, pickDaily, pieceLabel, pieceSVG, PLAYERS, playNow, playWin, pname, POSE, prefix, printBoard, printOut, PUZZLES, puzzleState, rating, renderHud, repAll, repCheckLine, repClean, repeatEntry, repeatSet, repeatStore, repEntry, REPERTOIRE, repFind, repStore, respect, get reviewWorker() { return reviewWorker; }, set reviewWorker(v) { reviewWorker = v; }, sanOf, sanText, savePuzzles, seenOpenings, setMode, severity, sheetToSan, showNextSteps, showOpening, showResult, simbaLineMove, simbaNap, simbaPeek, site, solvedCount, sound, speak, STAGE_KEY, stockfishReviewer, get stopFilm() { return stopFilm; }, set stopFilm(v) { stopFilm = v; }, stopReview, streak, surname, syncPanel, t, taskOf, TASKS, get THEME_DATA() { return THEME_DATA; }, set THEME_DATA(v) { THEME_DATA = v; }, themeDone, themeRepeat, themeStat, THUMB, today, trainThemes, trustOf, tweakFor, uciMove, unpackLink, verifySheet, voice, waLink, winEntry, winKey, winStore};
 // </X>
 // when the first screen has settled, fetch the parts most people open next, so that the first press does not wait
 // (not on a metered connection that asked to save data)

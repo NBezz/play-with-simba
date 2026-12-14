@@ -35,24 +35,54 @@ writeFileSync(new URL('index.html', www), `<!doctype html><html><head><meta char
 <script>
 (function () {
   var pages = ${JSON.stringify(PAGES)}, pick = null;
-  // the page's storage may have been cleared by the phone: put the game's keys back from the app's own copy first
+  function known(lang) { return Object.prototype.hasOwnProperty.call(pages, lang); }
   function go() {
-  try { pick = localStorage.getItem('simba-app-lang'); } catch (e) {}
-  if (!pages[pick]) { var ls = navigator.languages || [navigator.language || 'en'];
-    for (var i = 0; i < ls.length && !pages[pick]; i++) { var l = String(ls[i]).slice(0, 2).toLowerCase(); pick = l === 'iw' ? 'he' : l; }
-    if (!pages[pick]) pick = 'en'; }
-  location.replace(pages[pick] + '.html' + location.hash);
+    try { pick = localStorage.getItem('simba-app-lang'); } catch (e) {}
+    var ls = navigator.languages || [navigator.language || 'en'];
+    for (var i = 0; i < ls.length && !known(pick); i++) {
+      var l = String(ls[i]).slice(0, 2).toLowerCase(); pick = l === 'iw' ? 'he' : l;
+    }
+    location.replace(pages[known(pick) ? pick : 'en'] + '.html' + location.hash);
   }
-  var has = false; try { for (var i = 0; i < localStorage.length; i++) if (String(localStorage.key(i)).indexOf('simba-') === 0) { has = true; break; } } catch (e) {}
+  // Permission to overwrite the native copy belongs to this launch only.
+  try { sessionStorage.removeItem('simba-kept'); } catch (e) { return go(); }
+  var done = false, pending = 'simba-restore-pending';
+  function finish(ready) {
+    if (done) return;
+    done = true;
+    if (ready) try {
+      localStorage.removeItem(pending);
+      sessionStorage.setItem('simba-kept', '1');
+    } catch (e) {}
+    go();
+  }
+  var has = false;
+  try {
+    for (var i = 0; i < localStorage.length; i++) {
+      var key = String(localStorage.key(i));
+      if (key.indexOf('simba-') === 0 && key !== 'simba-app-lang' && key !== pending) { has = true; break; }
+    }
+    if (has && !localStorage.getItem(pending)) return finish(true);
+    // A failed launch may still save the language and welcome screen. Retry on the next launch.
+    localStorage.setItem(pending, '1');
+  } catch (e) { return finish(false); }
   var P = window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.Preferences;
-  var ok = function () { try { sessionStorage.setItem('simba-kept', '1'); } catch (e) {} };
-  if (has || !P || !P.get) { ok(); return go(); }
-  var done = false, once = function () { if (!done) { done = true; go(); } };
-  setTimeout(once, 1500);
-  P.get({key: 'simba-all'}).then(function (r) {
-    try { var all = JSON.parse(r && r.value || '{}'); for (var k in all) if (k.indexOf('simba-') === 0 && typeof all[k] === 'string') localStorage.setItem(k, all[k]); } catch (e) {}
-    if (!done) ok(); once();
-  }, once);
+  if (!P || !P.get) return finish(false);
+  setTimeout(function () { finish(false); }, 1500);
+  try {
+    P.get({key: 'simba-all'}).then(function (r) {
+      if (done) return; // a late result belongs to the old page, never write to the running game
+      try {
+        if (!r || (r.value !== null && typeof r.value !== 'string')) return finish(false);
+        var all = r.value === null ? {} : JSON.parse(r.value);
+        if (!all || typeof all !== 'object' || Array.isArray(all)) return finish(false);
+        var keys = Object.keys(all).filter(function (k) { return k.indexOf('simba-') === 0 && k !== pending; });
+        if (keys.some(function (k) { return typeof all[k] !== 'string'; })) return finish(false);
+        keys.forEach(function (k) { if (localStorage.getItem(k) === null) localStorage.setItem(k, all[k]); });
+      } catch (e) { return finish(false); }
+      finish(true);
+    }, function () { finish(false); });
+  } catch (e) { finish(false); }
 })();
 </script></head><body></body></html>
 `);

@@ -41,7 +41,7 @@ export function installPieces() {
     <use href="#pi-${t}" fill="${c === 'w' ? '#fffaf2' : '#b79cff'}" opacity="${c === 'w' ? .95 : .45}" transform="translate(0 16)"/>
     <use href="#pi-${t}" fill="${c === 'w' ? '#5b3d7c' : '#020107'}" opacity="${c === 'w' ? .8 : .95}"/>
     </g>
-    <g class="ps-real"><ellipse cx="540" cy="-58" rx="430" ry="158" fill="url(#p-shadow)"/><image data-real="${c}${t}" x="-39" y="-1233" width="1079" height="1395" preserveAspectRatio="none"/></g>
+    <g class="ps-real"><ellipse cx="535" cy="-62" rx="300" ry="105" fill="url(#p-shadow)"/><image data-real="${c}${t}" x="-87" y="-1466" width="1174" height="1619" preserveAspectRatio="none"/></g>
     <g class="ps-geo">
     <use href="#go-${t}" fill="url(#p${c}-edge)" stroke="url(#p${c}-edge)" stroke-width="46" stroke-linejoin="round"/>
     <use href="#go-${t}" fill="url(#p${c}-body)"/>

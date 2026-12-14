@@ -1,6 +1,7 @@
 # Which browser the browser checks run in: BROWSER=chromium (default) or BROWSER=webkit (Safari's engine).
 # Every page's script errors are collected and printed at the end, so a check that stops early still says why.
 import os, atexit, time, collections
+from browser_preflight import require_gui
 NAME = os.environ.get('BROWSER', 'chromium')
 PDF = NAME == 'chromium'          # printing to PDF exists only in Chromium
 ERRS = []
@@ -23,6 +24,7 @@ BEAT = """(() => { let frames = 0, due = performance.now() + 1000; const tick = 
 
 
 async def launch(p, system_chrome=False):
+    require_gui()
     if NAME == 'webkit':
         b = await p.webkit.launch()
     elif system_chrome and os.path.exists('/usr/bin/google-chrome'):
