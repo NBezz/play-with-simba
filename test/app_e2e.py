@@ -1,7 +1,7 @@
 # The store app's copy of the game (mobile/www, made by scripts/app-www.mjs), run in a browser with a stand-in for
 # the phone's native side (window.Capacitor with Haptics, LocalNotifications and Browser that only record calls).
-# Checks that the game plays from its own files, that links leave the app only after the grown-ups' sum, that site
-# pictures come from the site, that the donation link and the install button are gone, and the daily reminder.
+# Checks local gameplay, illustrated stories, offline feedback, adult approval,
+# the daily reminder and the absence of automatic requests to external sites.
 import asyncio, sys, os, subprocess, json, time, re
 from playwright.async_api import async_playwright
 from browser import launch
@@ -34,18 +34,29 @@ async def main():
             pg = await b.new_page(viewport={'width': 402, 'height': 874}, has_touch=True, locale='ru-RU')
             ctx = pg.context
             await ctx.add_init_script(NATIVE)
-            site_req = []
-            ctx.on('request', lambda r: site_req.append(r.url) if 'tsamerethashivyon.com' in r.url else None)
-            async def block(route): await route.fulfill(status=404, body='')
-            await ctx.route('https://tsamerethashivyon.com/**', block)
+            external = []
+            async def guard(context):
+                async def local_only(route):
+                    if route.request.url.startswith(BASE + '/'):
+                        await route.continue_()
+                    else:
+                        external.append(route.request.url)
+                        await route.abort()
+                await context.route(re.compile(r'^https?://'), local_only)
+                # CSP can stop an attempted external fetch before routing sees it.
+                await context.expose_function('__externalAttempt', external.append)
+                await context.add_init_script("""addEventListener('securitypolicyviolation', e => {
+                  if (/^https?:/.test(e.blockedURI) && new URL(e.blockedURI).origin !== location.origin)
+                    window.__externalAttempt(e.blockedURI);
+                });""")
+            await guard(ctx)
             errs = []; pg.on('pageerror', lambda e: errs.append(str(e)))
             await pg.goto(BASE + '/index.html'); await pg.wait_for_url(re.compile(r'ru-play-with-simba\.html'), timeout=10000); await pg.wait_for_timeout(1200)
             check('The first page opens the phone\'s language', pg.url.endswith('/ru-play-with-simba.html'), pg.url)
             check('The page knows it is in the app', await pg.evaluate("document.documentElement.dataset.app") == 'ios')
             check('No donation link and no install button in the app', await pg.evaluate("[...document.querySelectorAll('.support-link,[data-give]')].every(e => getComputedStyle(e).display === 'none') && document.querySelector('#install-toggle').hidden"))
             check('No offline worker in the app', await pg.evaluate("navigator.serviceWorker ? navigator.serviceWorker.getRegistrations().then(r => r.length) : 0") == 0)
-            imgs = await pg.evaluate("[...document.querySelectorAll('.story img')].map(i => i.getAttribute('src'))")
-            check('Pictures from the club\'s site are asked from the site', imgs and all(s.startswith('https://tsamerethashivyon.com/assets/') for s in imgs if 'assets' in s), imgs[:3])
+            check('All eight stories are available', await pg.locator('.story-track .story').count() == 8)
             # a link to the site: the sum first, a wrong answer goes nowhere, the right one opens the site outside the app
             await pg.evaluate("document.querySelector('#story-coach-teacher a.button').scrollIntoView()")
             await pg.click('#story-coach-teacher a.button'); await pg.wait_for_selector('.grown-up-gate')
@@ -75,6 +86,17 @@ async def main():
             await pg.wait_for_function("() => window.__simba.controller.chess.history().length >= 2", timeout=20000)
             taps = await pg.evaluate("window.__calls.filter(c => c[0] === 'Haptics').length")
             check('A game plays from the app\'s own files, and the phone taps with the move', taps >= 1, taps)
+            await pg.evaluate("window.dispatchEvent(new Event('offline'))")
+            check('Losing connectivity explains that the local copy keeps working',
+                  'на этом устройстве' in await pg.inner_text('.mission-banner.seen strong', timeout=3000))
+            # Exercise the real end-of-game flow without playing an entire game.
+            await pg.evaluate("window.__simba.controller.resign()")
+            calendar = pg.locator('#next-steps .next-event a')
+            url = await calendar.get_attribute('href', timeout=3000)
+            check('After a game the schedule is a manual link', url == 'https://tsamerethashivyon.com/ru-schedule#week-calendar', url)
+            await calendar.evaluate('a => a.click()')
+            check('Calendar access also requires adult approval', await pg.locator('.grown-up-gate').count() == 1 and
+                  not await pg.evaluate("window.__calls.some(c => c[0] === 'Browser')"))
             await pg.goto('about:blank'); await pg.goto(BASE + '/ru-play-with-simba.html#daily'); await pg.wait_for_selector('.question', timeout=15000)
             check('The puzzle of the day works from the app\'s files', len(await pg.inner_text('.question')) > 3)
             # the reminder of the day's puzzle
@@ -118,13 +140,37 @@ async def main():
             vp = await pg.evaluate("document.querySelector('meta[name=viewport]').content")
             check('No zoom on a double tap, the page reaches under the notch', 'user-scalable=no' in vp and 'viewport-fit=cover' in vp, vp)
             check('No stray selection of the page\'s text', await pg.evaluate("getComputedStyle(document.body).webkitUserSelect || getComputedStyle(document.body).userSelect") == 'none')
-            check('Nothing is asked from other sites than the club\'s', all('tsamerethashivyon.com' in u for u in site_req))
-            # v165: no internet for the club's photos: Simba the coach stands in, with a line, not an empty frame
+            # v187 uses local illustrations and playable positions, never online photo placeholders.
             await pg.goto('about:blank'); await pg.goto(BASE + '/ru-play-with-simba.html'); await pg.wait_for_timeout(800)
-            await pg.evaluate("document.querySelector('#stories').scrollIntoView()"); await pg.wait_for_timeout(300)
-            await pg.evaluate("for (const i of document.querySelectorAll('.story img[loading=lazy]')) i.loading = 'eager'"); await pg.wait_for_timeout(1500)
-            off = await pg.evaluate("[...document.querySelectorAll('.story-media.offline')].map(f => [f.querySelector('img').getAttribute('src'), f.querySelector('.fine')?.textContent || ''])")
-            check('Offline, the club photos give way to Simba with a note', off and all('simba-coach' in a and 'сети' in b for a, b in off), off[:2])
+            art = await pg.evaluate("""async () => {
+              const images = [...document.querySelectorAll('.story-media img')];
+              await Promise.all(images.map(i => { i.loading = 'eager'; return i.decode(); }));
+              // The packager appends a version hash to each local file URL.
+              return Object.fromEntries(images.map(i => [i.closest('.story').id, i.currentSrc.split('?')[0]]));
+            }""")
+            expected_art = {'story-so-interview':'jerusalem-night-small.webp', 'story-so-board':'cover-2.webp',
+                            'story-coach-pupils':'bg-ashdod-day-small.webp', 'story-coach-teacher':'bg-club-hall-small.webp'}
+            check('Four story illustrations decode from the local package',
+                  art == {k:BASE + '/play-with-simba/' + v for k,v in expected_art.items()} and
+                  await pg.locator('.story-media.offline').count() == 0, art)
+            boards = await pg.evaluate("""() => {
+              const boards = [...document.querySelectorAll('.story-media.diagram .mini-board')];
+              return boards.map(board => {
+                const cells = [...board.querySelectorAll('.sq')];
+                const label = board.getAttribute('aria-label');
+                const id = board.closest('.story').id;
+                const index = {'story-sarana':0, 'story-rodshtein':1, 'story-erigaisi':2}[id];
+                if (!label || board.parentNode.querySelector('figcaption')?.textContent !== label || cells.length !== 64)
+                  return false;
+                if (index === undefined) return id === 'story-coach-player' && !!board.querySelector('use');
+                const p = window.__simba.PUZZLES[index];
+                const position = [...p.before.split(' ')[0].replaceAll('/', '')].flatMap(c =>
+                  +c ? Array(+c).fill(null) : ['#pc-' + (c === c.toUpperCase() ? 'w' : 'b') + c.toLowerCase()]);
+                if (p.mover === p.black) position.reverse();
+                return cells.every((sq,i) => (sq.querySelector('use')?.getAttribute('href') || null) === position[i]);
+              });
+            }""")
+            check('Four labelled diagrams match the puzzle positions and orientation', boards == [True] * 4, boards)
             # Check the real lesson button and its exact speech request. Isolate the
             # whole speech API: a plain fixture voice is not a native SpeechSynthesisVoice.
             # Install before the feature check that decides whether the button exists.
@@ -132,7 +178,7 @@ async def main():
             await pg.add_init_script("""(() => {
               const mock = new EventTarget();
               window.__said = [];
-              window.__languages = [{lang:'en-US', localService:true, name:'E'}];
+              window.__languages = [{lang:'en-US', localService:true, name:'E'}, {lang:'he-IL', localService:false, name:'Cloud'}];
               mock.getVoices = () => window.__languages;
               mock.cancel = () => {};
               mock.speak = u => {
@@ -152,18 +198,20 @@ async def main():
             }""")
             await pg.click('.listen')
             await pg.wait_for_selector('.mission-banner.failed strong')
-            check('Without a Hebrew voice the lesson explains the missing voice', await pg.evaluate("window.__said.length") == 0 and 'קול' in await pg.inner_text('.mission-banner.failed strong'))
+            check('A cloud-only Hebrew voice stays silent and the lesson explains the missing voice', await pg.evaluate("window.__said.length") == 0 and 'קול' in await pg.inner_text('.mission-banner.failed strong'))
             await pg.evaluate("window.__languages = [{lang:'he-IL', localService:true, name:'H'}]; 0")
             await pg.click('.listen')
             await pg.wait_for_function('window.__said.length > 0', timeout=5000)
             said = await pg.evaluate('window.__said')
             check('The lesson requests the Hebrew voice and exact text once (mock)', bool(re.search('[א-ת]', expected)) and said == [{'lang':'he-IL','name':'H','text':expected}], said)
             small = await b.new_page(viewport={'width': 360, 'height': 640})
+            await guard(small.context)
             for pgname in ('play-with-simba', 'fr-play-with-simba', 'ru-play-with-simba'):
                 await small.goto(f'{BASE}/{pgname}.html'); await small.wait_for_timeout(800)
                 hgt = await small.evaluate("document.querySelector('.topbar').getBoundingClientRect().height")
                 check(f'On a 360 px phone the top bar is one line ({pgname})', hgt < 70, hgt)
             await small.close()
+            check('No automatic external requests, including attempts blocked by CSP', not external, external[:3])
             check('No page errors', not errs, errs[:3])
             await b.close()
     finally:
