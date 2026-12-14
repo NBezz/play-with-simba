@@ -108,3 +108,13 @@ html[data-lite] .city-stage .city-svg *, html[data-lite] .city-kit .city-tool {
     transition: none !important;
   }
 }
+
+/* Android phones: the toolbar, controls and action row all add vertical
+   margins. Share the gap between them, leaving the town scroller intact. */
+@media (orientation: portrait) and (max-width: 520px) {
+  html[data-app=android] #simba-app[data-mode=city] .mode-tabs { padding-block: .3rem .2rem; }
+  html[data-app=android] #simba-app[data-mode=city] .play-area { padding-top: .2rem; row-gap: .35rem; }
+  html[data-app=android] #simba-app[data-mode=city] .board-controls { margin-top: .35rem; }
+  html[data-app=android] #simba-app[data-mode=city] .city-kit:not(.town) { margin-block: .15rem 0; row-gap: .35rem; }
+  html[data-app=android] #simba-app[data-mode=city] .city-kit:not(.town) + .puzzle-actions { margin-top: .15rem; }
+}

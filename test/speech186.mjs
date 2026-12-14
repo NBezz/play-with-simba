@@ -106,3 +106,20 @@ test('browser copy keeps the existing language-only request for empty lists', ()
   assert.equal(f.requests.length, 1); assert.equal(f.requests[0].lang, 'he-IL');
   assert.equal(f.requests[0].voice, undefined); f.requests[0].onend(); f.clean();
 });
+test('mobile never asks a network or unclassified voice to read a lesson', () => {
+  for (const lang of ['en', 'he', 'ru', 'fr']) {
+    for (const v of [voice(lang, false), {lang}, {lang, localService: 'false'}]) {
+      const f = fixture(lang);
+      f.synth.voices = [v];
+      f.speak(text); f.ready(); f.tick();
+      assert.equal(f.requests.length, 0);
+      assert.deepEqual(f.notes, [pick(T.voiceMissing, lang)]);
+      f.clean();
+      f.synth.voices.push(voice(lang, true));
+      f.speak(text); f.ready(); f.tick();
+      assert.equal(f.requests.length, 1);
+      assert.equal(f.requests[0].voice, f.synth.voices[1]);
+      f.requests[0].onend(); f.clean();
+    }
+  }
+});

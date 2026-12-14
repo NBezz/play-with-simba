@@ -3,10 +3,20 @@ import assert from 'node:assert/strict';
 import vm from 'node:vm';
 import {readFileSync} from 'node:fs';
 import {Chess} from 'chess.js';
-import {privacyText, showPrivacy} from '../src/privacy.js';
+import {privacyText as webText, mobilePrivacyText} from '../src/privacy.js';
+globalThis.__SIMBA_NATIVE__ = true;
+const {privacyText, showPrivacy} = await import('../src/privacy.js?native');
+delete globalThis.__SIMBA_NATIVE__;
+assert.deepEqual(privacyText, mobilePrivacyText);
 import makePlay from '../src/feat/play.js';
 const read = file => readFileSync(new URL('../' + file, import.meta.url), 'utf8');
-const app = read('src/app.js'), play = read('src/feat/play.js'), page = read('dist/play-with-simba/privacy.html');
+const app = read('src/app.js'), play = read('src/feat/play.js'), page = read('mobile/.game-build/play-with-simba/privacy.html');
+const webPage = read('dist/play-with-simba/privacy.html');
+for (const [title, date, ps] of Object.values(webText)) {
+  for (const t of [title, date, ...ps]) assert.ok(webPage.includes(t));
+}
+assert.notEqual(page, webPage);
+assert.match(read('mobile/android/app/src/main/AndroidManifest.xml'), /android:name="android.permission.INTERNET" tools:node="remove"/);
 assert.match(app, /const X = \{[^\n]*\bIN_APP\b/);
 assert.match(app, /id: 'privacy-open'[\s\S]{0,180}showPrivacy\(/);
 let dialog, now = 0;
@@ -28,6 +38,16 @@ for (const [lang, [title, date, paragraphs]] of Object.entries(privacyText)) {
   for (const text of [title,date,...paragraphs]) {
     assert.ok(page.includes(text), 'Missing on public page: '+lang);
     assert.ok(built.includes(text), 'Missing offline: '+lang);
+  }
+  assert.ok(!built.includes(webText[lang][2][3]), 'Website schedule notice in app: '+lang);
+  assert.doesNotMatch(built, /credentials:"omit"|lichess\.org\/api\/games|simba-lichess/);
+  const html = read('mobile/www/' + (lang === 'en' ? '' : lang + '-') + 'play-with-simba.html');
+  for (const markup of [html, read('mobile/www/index.html')]) {
+    assert.match(markup, /http-equiv="Content-Security-Policy"/i);
+    assert.match(markup, /connect-src 'self' blob: data:;/);
+    assert.match(markup, /img-src 'self' blob: data:;/);
+    assert.match(markup, /x-dns-prefetch-control" content="off"/i);
+    assert.doesNotMatch(markup, /\bsrc="https?:/i);
   }
   const X = {IN_APP:true, $:()=>null}, {PlayController}=makePlay(X);
   const c=X.controller=Object.assign(Object.create(PlayController.prototype), {
@@ -66,3 +86,12 @@ for (const IN_APP of [true,false]) {
   await api.lichessGames('sample'); assert.equal(requests,IN_APP?0:1);
   console.log('PASS', IN_APP?'native local PGN without username field or request':'web PGN and optional Lichess (mock request)');
 }
+
+const siteCode = app.slice(app.indexOf('const IN_APP ='), app.indexOf('const ic = '));
+const dataset = {};
+const bridgeMissing = vm.runInNewContext(siteCode + '\n;IN_APP', {
+  window: {}, document: {documentElement: {dataset}}, lang: 'en', prefix: () => '', __SIMBA_NATIVE__: true
+});
+assert.ok(bridgeMissing && dataset.app);
+assert.doesNotMatch(read('mobile/www/play-with-simba/play.js'), /lichess\.org\/api|simba-lichess/);
+console.log('PASS store restrictions without the native bridge, no Lichess endpoint, local content policy');

@@ -9,7 +9,7 @@ const run = (...args) => execFileSync(process.execPath, args, {
 });
 run('scripts/pages.mjs');
 run('node_modules/vite/bin/vite.js', 'build');
-for (const step of ['copy-stockfish', 'split-lang', 'stamp']) run('scripts/' + step + '.mjs');
+for (const step of ['copy-stockfish', 'split-lang', 'stamp', 'privacy']) run('scripts/' + step + '.mjs');
 // If the wrong edition was selected, stop before replacing even the previous phone copy.
 if (!readFileSync(new URL('play-with-simba/app-en.js', dist), 'utf8').includes('Star Knight') ||
     !readFileSync(new URL('play-with-simba/app.css', dist), 'utf8').includes('.sk-sky')) {
@@ -19,9 +19,23 @@ rmSync(www, {recursive: true, force: true}); mkdirSync(www, {recursive: true});
 cpSync(new URL('play-with-simba/', dist), new URL('play-with-simba/', www), {recursive: true,
   filter: src => !/\.webmanifest$/.test(src) && !/[\\/]privacy[^\\/]*\.html$/.test(src)});
 const PAGES = {en: 'play-with-simba', ru: 'ru-play-with-simba', he: 'he-play-with-simba', fr: 'fr-play-with-simba'};
+// Only packaged pages get these restrictions. Local WebView files, inline
+// startup logic and the Stockfish worker (with a blob WASM URL) stay usable.
+// Opening a link in the system browser still goes through the adult gate.
+const policy = [
+  "connect-src 'self' blob: data:", "img-src 'self' blob: data:",
+  "media-src 'self' blob: data:", "font-src 'self' data:",
+  "worker-src 'self' blob:", "style-src 'self' 'unsafe-inline'",
+  "script-src-elem 'self' 'unsafe-inline'", "object-src 'none'",
+  "frame-src 'none'", "base-uri 'none'", "form-action 'none'"
+].join('; ');
+const networkMeta = `<meta http-equiv="Content-Security-Policy" content="${policy}">
+<meta http-equiv="x-dns-prefetch-control" content="off">`;
 for (const [lang, name] of Object.entries(PAGES)) {
   let html = readFileSync(new URL(name + '.html', dist), 'utf8');
+  if (!/<meta charset="utf-8">/i.test(html)) throw new Error('Cannot install offline policy in ' + name);
   html = html
+    .replace(/<meta charset="utf-8">/i, '$&\n' + networkMeta)
     .replace(pick(T.miniSub, lang), pick(T.miniAppSub, lang))
     .replace(/<link rel="manifest"[^>]*>\s*/g, '')
     .replace(/<script defer src="\/giving\.js[^"]*"><\/script>\s*/g, '')
@@ -38,6 +52,7 @@ if (process.env.SIMBA_SMOKE === '1') {
 }
 // the first page: the phone's language, or the one the player chose last time
 writeFileSync(new URL('index.html', www), `<!doctype html><html><head><meta charset="utf-8">
+${networkMeta}
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"><title>Simba</title>
 <style>html,body{margin:0;height:100%;background:#1a0c38}</style>
 <script>

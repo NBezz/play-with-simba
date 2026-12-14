@@ -15,6 +15,8 @@ import coachUrl from './art/simba-coach.webp?url';
 import ideaUrl from './art/simba-idea.webp?url';
 import jerUrl from './art/jerusalem-night.webp?url';
 import jerSmallUrl from './art/jerusalem-night-small.webp?url';
+import ashdodDayUrl from './art/bg-ashdod-day-small.webp?url';
+import clubHallUrl from './art/bg-club-hall-small.webp?url';
 import thNovice from './art/thumb-novice.webp?url';
 import thClub from './art/thumb-club.webp?url';
 import thExpert from './art/thumb-expert.webp?url';
@@ -70,7 +72,8 @@ import bdWeek from './art/badge-week.webp?url';
 import {T, pick, prefix, PUZZLES, PLAYERS, STORIES, VOICE, DONATE, LANGS, OPENINGS, ARCHIVE_NAMES, PIECE_NAMES} from './content.js';
 
 const lang = LANGS.includes(document.documentElement.lang) ? document.documentElement.lang : 'en';
-const APP_VERSION = '186';
+const MOBILE_APP_VERSION = '187';
+const APP_VERSION = mobileEdition ? MOBILE_APP_VERSION : '186';
 // the last few script errors are kept in memory for the "report a problem" text (nothing is sent anywhere)
 const lastErrors = [];
 addEventListener('error', e => { lastErrors.push(String(e.message || e.error || 'error').slice(0, 160) + (e.lineno ? ' @' + e.lineno : '')); if (lastErrors.length > 8) lastErrors.shift(); });
@@ -99,9 +102,10 @@ const h = (tag, attrs = {}, ...children) => {
   return el;
 };
 // ---- inside the store app (Capacitor): the game's own files are in the app, the club's site is elsewhere ----
-const IN_APP = !!(window.Capacitor && typeof window.Capacitor.isNativePlatform === 'function' && window.Capacitor.isNativePlatform());
+// Keep the native link and sharing safeguards even when the bridge failed to initialise.
+const IN_APP = (typeof __SIMBA_NATIVE__ !== 'undefined' && __SIMBA_NATIVE__) || !!(window.Capacitor && typeof window.Capacitor.isNativePlatform === 'function' && window.Capacitor.isNativePlatform());
 const SITE = 'https://tsamerethashivyon.com';
-if (IN_APP) document.documentElement.dataset.app = window.Capacitor.getPlatform?.() || '1';
+if (IN_APP) document.documentElement.dataset.app = (typeof __SIMBA_NATIVE__ !== 'undefined' && __SIMBA_NATIVE__ && !window.Capacitor) ? '1' : window.Capacitor.getPlatform?.() || '1';
 // a path on the club's site: on the web it stays a path, in the app it becomes the site's full address
 const siteUrl = u => (IN_APP && typeof u === 'string' && u.startsWith('/') && !u.startsWith('//')) ? SITE + u : u;
 const site = path => siteUrl('/' + prefix(lang) + path);
@@ -1019,7 +1023,9 @@ function readLesson(text) {
         const code = String(v.lang).toLowerCase().split(/[-_]/)[0];
         return code === lang || (lang === 'he' && code === 'iw');
       });
-      const voice = matching.find(v => v.localService) || matching[0];
+      // A missing flag is not evidence of an offline voice. Never delegate to
+      // the system default or a cloud voice when a local one is unavailable.
+      const voice = matching.find(v => v.localService === true);
       if (!voice) return failed(true);
       clearTimeout(timer);
       const u = new SpeechSynthesisUtterance(text);
@@ -1216,6 +1222,9 @@ function showNextSteps({again, note}) {
 
 // Read the club calendar page of this language, so the game always shows the next real meeting.
 async function findNextEvent() {
+  // The app shows the calendar link. Its existing adult gate opens the
+  // schedule in the browser only on request, never at the end of a game.
+  if (mobileEdition) return null;
   try {
     let res = await fetch(site('schedule'), {credentials: 'omit'});
     if (!res.ok) res = await fetch(site('schedule') + '.html', {credentials: 'omit'});
@@ -1266,11 +1275,24 @@ function buildStories() {
   const track = $('.story-track', section);
   STORIES.forEach((s, i) => {
     let media;
-    if (s.photo) {
+    if (mobileEdition && s.photo) {
+      // Use the exact position the play button opens, or a local illustration.
+      // A photo caption would describe a photograph the app never downloads.
+      const puzzle = s.action.kind === 'puzzle' && PUZZLES[s.action.puzzle];
+      if (puzzle) {
+        const label = pick(puzzle.question, lang);
+        media = h('figure', {class: 'story-media diagram'},
+          miniBoard(puzzle.before, {flipped: puzzle.mover === puzzle.black, label}),
+          h('figcaption', {text: label}));
+      } else {
+        const art = {'so-interview': jerSmallUrl, 'so-board': cover2, 'coach-pupils': ashdodDayUrl, 'coach-teacher': clubHallUrl};
+        media = h('figure', {class: 'story-media'},
+          h('img', {src: art[s.id] || jerSmallUrl, loading: 'lazy', decoding: 'async', alt: ''}));
+      }
+    } else if (s.photo) {
       media = h('figure', {class: 'story-media'},
         h('img', {src: siteUrl(s.photo.src), width: s.photo.w, height: s.photo.h, loading: 'lazy', decoding: 'async', alt: pick(s.photo.caption, lang),
-          // without the internet (the app in a car or a plane) the club's photo cannot come: Simba the coach stands in,
-          // with a line saying the photo will appear online, instead of an empty frame
+          // In the offline web edition Simba stands in for unavailable photos.
           onerror: e => { const img = e.target, fig = img.closest('figure'); if (!fig || fig.classList.contains('offline')) return; fig.classList.add('offline'); img.dataset.photo = img.getAttribute('src'); img.removeAttribute('width'); img.removeAttribute('height'); img.src = coachUrl; img.alt = ''; fig.append(h('p', {class: 'fine', text: t('photoOffline')})); }}),
         h('figcaption', {text: pick(s.photo.caption, lang)}));
     } else {

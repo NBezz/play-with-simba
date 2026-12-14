@@ -53,7 +53,8 @@
 
     <!-- Permissions -->
 
-    <uses-permission android:name="android.permission.INTERNET" />
+    <!-- The WebView serves packaged assets. Only a separate browser opens user-selected links. -->
+    <uses-permission android:name="android.permission.INTERNET" tools:node="remove" />
     <!-- the daily reminder does not need to ring to the minute: no exact alarms (Google Play asks a declaration for them) -->
     <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" tools:node="remove" />
 </manifest>

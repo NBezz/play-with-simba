@@ -17,8 +17,11 @@ function parseGame(text) {
   const res = /(1-0|0-1|1\/2-1\/2)\s*$/.exec(src)?.[1] || c.header?.().Result || '';
   return {chess: c, result: ['1-0', '0-1', '1/2-1/2'].includes(res) ? res : ''};
 }
+// Drop both the lookup and its UI from store bundles even if the native
+// bridge fails to initialise. The runtime check also covers embedded pages.
+const storeBundle = typeof __SIMBA_NATIVE__ !== 'undefined' && __SIMBA_NATIVE__;
 async function lichessGames(nick) {
-  if (X.IN_APP) return [];
+  if (storeBundle || X.IN_APP) return [];
   const r = await fetch('https://lichess.org/api/games/user/' + encodeURIComponent(nick) + '?max=8&moves=true', {headers: {Accept: 'application/x-ndjson'}});
   if (!r.ok) throw new Error(String(r.status));
   return (await r.text()).split('\n').filter(Boolean).map(l => { try { return JSON.parse(l); } catch { return null; } })
@@ -31,7 +34,7 @@ function ownGamesBox(play) {
   const open = (g, colour, label) => { const lost = colour === 'w' ? '0-1' : '1-0'; play.importGame(g.chess, colour, label, g.result === '1/2-1/2' ? 'd' : g.result === lost ? 'l' : g.result ? 'w' : ''); };
   const box = h('details', {class: 'own-box'}, h('summary', {text: t('ownGameTitle')}), h('p', {class: 'fine', text: t('ownGameLead')}),
     area, h('div', {class: 'hw-share'}, side, h('button', {type: 'button', class: 'ctl strong', onclick: () => { const g = parseGame(area.value); if (!g) { msg.textContent = t('ownGameBad'); return; } open(g, side.value, t('ownGameLabel')); }}, ic('chart'), t('ownGameReview'))));
-  if (X.IN_APP) { box.append(msg); return box; }
+  if (storeBundle || X.IN_APP) { box.append(msg); return box; }
   const nick = h('input', {type: 'text', maxlength: 30, dir: 'ltr', autocomplete: 'off', placeholder: 'lichess', 'aria-label': t('ownGameNick')});
   try { nick.value = sessionStorage.getItem('simba-lichess') || ''; } catch {}
   const list = h('ul', {class: 'own-games'});

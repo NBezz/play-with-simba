@@ -1,6 +1,8 @@
-// Public counterpart of the offline notice in the store app.
+// Generate one public notice for the selected edition. Never put the website notice in the store app.
 import {writeFileSync} from 'node:fs';
-import {privacyText as T} from '../src/privacy.js';
+import {privacyText, mobilePrivacyText} from '../src/privacy.js';
+import {nativeBuild, outputURL} from './build-target.mjs';
+const T = nativeBuild ? mobilePrivacyText : privacyText;
 const sec = (lang, [h, d, ps]) => `<section id="${lang}" lang="${lang}"${lang === 'he' ? ' dir="rtl"' : ''}>
 <h2>${h}</h2><p class="d">${d}</p>
 ${ps.map(p => `<p>${p}</p>`).join('\n')}
@@ -16,5 +18,6 @@ nav a{color:#ffb3d1;margin-inline-end:1rem}h1{font-size:1.5rem}h2{margin-top:2.4
 ${Object.entries(T).map(([l, t]) => sec(l, t)).join('\n')}
 </main></body></html>
 `;
-writeFileSync(new URL('../dist/play-with-simba/privacy.html', import.meta.url), html);
-console.log('privacy: dist/play-with-simba/privacy.html');
+const output = new URL('play-with-simba/privacy.html', outputURL);
+writeFileSync(output, html);
+console.log('privacy:', output.pathname);

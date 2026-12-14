@@ -168,3 +168,11 @@ html[data-app=android] #simba-app[data-level=stars] #board-host .fx-layer {
 html[data-app=android] #simba-app[data-level=stars] .sk-sky{contain:paint;background:none}
 html[data-app=android] #simba-app[data-level=stars] .sk-knight{transition:none}
 html[data-app=android] #simba-app[data-level=stars] #board-host .square[data-sk-hint]{outline-style:solid}
+
+/* Preserve the board, both rows of controls and the safe-area insets. */
+@media (orientation: portrait) and (max-width: 520px) {
+  html[data-app=android] #simba-app[data-level=stars] .mode-tabs { padding-block: .3rem .2rem; }
+  html[data-app=android] #simba-app[data-level=stars] .play-area { padding-top: .2rem; row-gap: .3rem; }
+  html[data-app=android] #simba-app[data-level=stars] .sk-links { margin-top: .3rem; }
+  html[data-app=android] #simba-app[data-level=stars] .sk-strip { margin-top: .16rem; }
+}
