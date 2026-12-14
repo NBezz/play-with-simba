@@ -41,7 +41,14 @@ const themeParts = () => {
 export default {
   // the real-device check (test/real_devices.py) reaches the local preview from iPhones as bs-local.com
   preview: {allowedHosts: ['bs-local.com']},
-  plugins: [dailyBands(), themeParts()],
+  plugins: [dailyBands(), themeParts(), {
+    name: 'simba-output',
+    apply: 'build',
+    configResolved(config) {
+      if (resolve(config.root, config.build.outDir) !== resolve(outputDir))
+        throw new Error('Wrong Simba output directory for this edition. Use npm run build or npm run build:mobile.');
+    }
+  }],
   publicDir: false,
   // Browser builds have neither the extra game nor the app's artwork in the module graph.
   define: {__SIMBA_NATIVE__: JSON.stringify(nativeBuild)},

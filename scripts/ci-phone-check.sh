@@ -21,7 +21,7 @@ if [ "$kind" = ios ]; then
   # Simulator app's own data container, never in the signed bundle or in stored defaults.
   ios_run=$(python3 -c 'import secrets; print(secrets.token_hex(8))') || exit 1
   ios_ack="$ios_data/tmp/smoke-ack-$ios_run.txt"
-  [ -d "$ios_data/tmp" ] && printf 'pending\n' > "$ios_ack" || exit 1
+  mkdir -p "$ios_data/tmp" && printf 'pending\n' > "$ios_ack" || exit 1
   trap 'rm -f "$ios_ack" "$ios_ack.new"' EXIT
   sleep 15   # the home screen may still be starting after the boot is reported
   launched=0
@@ -162,12 +162,18 @@ def check():
         if time.monotonic() >= beat:
             print(f'heartbeat: {len(log)} lines, {len(samples)}/8 captured')
             beat = time.monotonic() + 30
+        if any(line.startswith('FAIL ') for line in log):
+            raise RuntimeError(next(x for x in log if x.startswith('FAIL ')))
         if 'IOS-RUN ' + run in log:
             seen = [s for s in log if s.startswith(('SHOT ', 'HELD '))]
             if seen != events[:len(seen)] or len(seen) not in (2*len(samples)-1, 2*len(samples), 2*len(samples)+1):
                 raise RuntimeError(f'out-of-order or released screenshot after {len(samples)} ACKs: {seen}')
             done = next((s for s in log if s.startswith('DONE ')), None)
             if done:
+                passes = [s for s in log if s.startswith('PASS ')]
+                if (len(passes) < 37 or done != f'DONE {len(passes)}/{len(passes)}' or
+                        any(passes.count(f'PASS screenshot {s} taken while held') != 1 for s in steps)):
+                    raise RuntimeError('missing iPhone check or capture confirmation: ' + done)
                 if seen != events or len(samples) != 8 or not re.fullmatch(r'DONE ([1-9]\d*)/\1', done):
                     raise RuntimeError(f'{done} with {len(samples)}/8 captures and {len(seen)}/16 SHOT/HELD events')
                 return
@@ -302,6 +308,17 @@ for n in names:
     except ValueError as e: errs.append(str(e)); continue
     if (w, h) != (W, H): errs.append(f'{n}: {w}x{h}, the screen is {W}x{H}')
     png(os.path.join(out, n + '.png'), w, h, px)
+    # A fully static image can still be a corrupt frame. The welcome panel always
+    # crosses the centre of this portrait screenshot. Detect missing texture strips.
+    if n == '1-home':
+        longest = streak = 0
+        for y in range(int(.3*h), int(.72*h), 3):
+            row = px[y*w*4:(y+1)*w*4]
+            streak = streak + 3 if all(row[::4*8].count(row[0]) == len(row[::4*8]) and
+                                      row[i::4*8].count(row[i]) == len(row[i::4*8]) for i in (1, 2)) else 0
+            longest = max(longest, streak)
+        print(f'welcome: largest single-colour band {longest/h:.1%}')
+        if longest > .075*h: errs.append('home: missing rendering in the centre of the screen')
     s = S[n] = sample(w, h, px); q = collections.Counter((r >> 4, g >> 4, b >> 4) for r, g, b in s)
     top = q.most_common(1)[0][1] / len(s)
     print(f'{n}.png {w}x{h}: {len(q)} colours, the commonest covers {top:.0%}')

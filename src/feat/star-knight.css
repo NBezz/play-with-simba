@@ -145,4 +145,4 @@ html[data-app=android] #simba-app[data-level=stars] #board-host .fx-layer {
 }
 html[data-app=android] #simba-app[data-level=stars] .sk-sky{contain:paint;background:none}
 html[data-app=android] #simba-app[data-level=stars] .sk-knight{transition:none}
-html[data-app=android] #simba-app[data-level=stars] .square[data-sk-hint]{outline-style:solid}
+html[data-app=android] #simba-app[data-level=stars] #board-host .square[data-sk-hint]{outline-style:solid}

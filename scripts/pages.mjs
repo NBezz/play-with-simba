@@ -5,6 +5,9 @@ import {T, pick, LANGS, prefix} from '../src/content.js';
 import {simbaSVG} from '../src/mascot.js';
 import {ART as CITY_ART, DEFS as CITY_DEFS} from '../src/city-art.js';
 
+// Stop before writing even the page sources if the public command inherits a mobile target.
+if (process.env.npm_lifecycle_event === 'build' && process.env.SIMBA_BUILD_TARGET === 'native')
+  throw new Error('Mobile target on the public build. Use npm run build:mobile.');
 const DOMAIN = 'https://tsamerethashivyon.com';
 const SLUG = 'play-with-simba';
 const esc = s => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');

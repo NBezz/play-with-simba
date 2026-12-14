@@ -141,6 +141,12 @@
     var menuReady = function () { return document.querySelectorAll('.mini-dialog [data-mini] .start-icon svg').length === 6; };
     check('six illustrated mini games', await until(menuReady, 5000));
     await shot('arcade', menuReady);
+    var cards = document.querySelectorAll('.mini-dialog [data-mini]');
+    var hit = Array.prototype.every.call(cards, function (card) {
+      var box = card.getBoundingClientRect(), x = box.left + box.width / 2, y = box.top + box.height / 2;
+      return box.width >= 44 && box.height >= 44 && card.contains(document.elementFromPoint(x, y));
+    });
+    check('six tappable mini games on the test phone', hit && cards.length === 6);
     var btn = q('.mini-dialog [data-mini=stars]'); if (btn) btn.click();
     var sky = function () { return mode() === 'arcade' && X() && X().route && q('.sk-sky .sk-knight') && q('.square[data-sk-move]'); };
     if (await until(sky, 15000)) {
