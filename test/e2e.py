@@ -25,6 +25,10 @@ async def main():
         # ---------- puzzle 1: spoilers, wrong move, right move ----------
         pg = await b.new_page(viewport={'width': 390, 'height': 844}, device_scale_factor=2, has_touch=True)
         watch(pg)
+        # test/fixtures/ru-schedule.html announces the Hanukkah tournament on Friday 11 December 2026, 10:00 (Israel):
+        # this page lives on that morning, before it starts. Only the date is fixed; timers and animations keep running.
+        # (The page after Hanukkah below has its own date, 14 December.)
+        await pg.clock.set_fixed_time('2026-12-11T08:00:00+02:00')
         await pg.goto(BASE + '/ru-play-with-simba#position-1'); await pg.wait_for_timeout(400)
         html = await pg.evaluate('document.body.innerHTML')
         check('No answer in the DOM before solving (Nxb5 / 35.)', 'Nxb5' not in html and '35.' not in html and '35…' not in html)

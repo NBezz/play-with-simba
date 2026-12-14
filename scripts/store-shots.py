@@ -5,6 +5,7 @@
 import asyncio, os, sys, subprocess, time
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'test'))
 from browser import launch
+from browser_preflight import require_gui
 from playwright.async_api import async_playwright
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__))); WWW = os.path.join(ROOT, 'mobile', 'www'); OUT = os.path.join(ROOT, 'store-shots')
 PORT = 4177; BASE = f'http://localhost:{PORT}'
@@ -14,6 +15,8 @@ NATIVE = """window.Capacitor = {isNativePlatform: () => true, getPlatform: () =>
 try { localStorage.setItem('simba-welcome', '1'); } catch (e) {}"""
 async def shot(pg, path): await pg.wait_for_timeout(900); await pg.screenshot(path=path)
 async def main():
+    # the macOS preflight first: on a Mac without a usable GUI session nothing is started, not even the test server
+    require_gui()
     srv = subprocess.Popen([sys.executable, '-m', 'http.server', str(PORT), '--bind', '127.0.0.1'], cwd=WWW, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL); time.sleep(1)
     try:
         async with async_playwright() as p:
