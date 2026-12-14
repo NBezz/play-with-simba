@@ -118,3 +118,43 @@ html[data-world] #simba-app[data-mode=city] .world-room{display:none}
 }
 @keyframes td-smile{0%{transform:scaleY(.54)}68%{transform:scaleY(1.14)}}
 @keyframes td-glow{50%{transform:translateY(-5px);fill:#fff}}
+
+/* Keep the whole playing surface and its primary controls together. The
+   atlas header already carries the club name when we remove the wide rim.
+   The city keeps its 858 x 812 viewBox, including the harbour and hit map. */
+@media (orientation:portrait) and (max-width:899px){
+  html[data-app] #simba-app:is([data-level=stars],[data-mode=city]){
+    --room189:calc(100svh - env(safe-area-inset-top,0px) - env(safe-area-inset-bottom,0px))
+  }
+  html[data-app] #simba-app[data-level=stars] #board-host{
+    margin-inline:auto;max-width:clamp(248px,calc(var(--room189) - clamp(378px,58vw,448px)),100%)
+  }
+  html[data-app] #simba-app[data-mode=city] .city-stage{
+    max-width:clamp(260px,calc((var(--room189) - clamp(340px,53vw,422px)) * 858 / 812),100%)
+  }
+  html[data-app] #simba-app .panel-head .voice-toggle{
+    justify-content:center;color:#fff;background:#161032ed;box-shadow:inset 0 0 0 1px #ccb9ff52;border-radius:12px
+  }
+}
+@media (orientation:portrait) and (max-height:720px) and (max-width:600px){
+  html[data-app] #simba-app:is([data-level=stars],[data-mode=city]) .mode-tabs{padding-block:.15rem;row-gap:.18rem}
+  html[data-app] #simba-app:is([data-level=stars],[data-mode=city]) .play-area{padding-top:0;row-gap:.22rem}
+  html[data-app] #simba-app:is([data-level=stars],[data-mode=city]) .board-controls{margin-top:.3rem}
+  html[data-app] #simba-app[data-level=stars] #board-host{
+    padding:.4rem;max-width:clamp(248px,calc(var(--room189) - 320px),100%)
+  }
+  html[data-app] #simba-app[data-level=stars] #board-host .frame-label{display:none}
+  #simba-app[data-level=stars] .sk-heading .panel-title{font-size:1rem}
+  #simba-app[data-level=stars] .sk-strip{padding-block:2px 4px}
+  #simba-app[data-level=stars] .sk-atlas .sk-emblem{width:1.7rem}
+  #simba-app[data-level=stars] .sk-stage{font-size:.79rem}
+  html[data-app] #simba-app[data-mode=city] .city-stage{
+    max-width:clamp(260px,calc((var(--room189) - 322px) * 858 / 812),100%)
+  }
+  #simba-app[data-mode=city] #panel-head .question{font-size:.96rem;line-height:1.12;margin-block:.08rem}
+  #simba-app[data-mode=city] #panel-head .kicker{font-size:.77rem;line-height:1.2}
+  #simba-app[data-mode=city] .city-kit:not(.town) .city-tool{
+    min-height:46px;line-height:1.06;padding-block:.1rem;grid-template-columns:32px minmax(0,auto)
+  }
+  #simba-app[data-mode=city] .city-kit:not(.town) .city-tool svg{width:32px;height:36px}
+}

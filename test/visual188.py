@@ -134,6 +134,19 @@ async def walk(browser, base, out, locale, size):
         issues = await page.evaluate(LAYOUT, dict(selector=selector, board=board, dir=direction))
         errors.extend(name+': '+issue for issue in issues)
 
+    async def board_and_tools(surface, toolbar):
+        # Check before tapping. Playwright will scroll an off-screen button
+        # into view for us, potentially concealing the first ranks of the board.
+        await page.evaluate('() => document.fonts.ready.then(() => true)')
+        grid = await page.locator(surface).bounding_box()
+        actions = await page.locator(toolbar).bounding_box()
+        topbar = await page.locator('.topbar').bounding_box()
+        top = max(0, topbar['y'] + topbar['height'])
+        end = actions['y'] + actions['height']
+        print(tag, surface, 'board top', round(grid['y']), 'controls bottom', round(end), flush=True)
+        require(grid['y'] >= top - 1 and grid['y'] + grid['height'] <= actions['y'] + 1 and end <= height - 8,
+                f'{surface} and {toolbar} must be visible together: {grid}, {actions}, {topbar}')
+
     async def cards(root, attr):
         buttons = page.locator(f'{root} button[{attr}]')
         names = await buttons.evaluate_all('(buttons, attr) => buttons.map(b => b.getAttribute(attr)).sort()', attr)
@@ -164,7 +177,7 @@ async def walk(browser, base, out, locale, size):
         await page.locator('.first-run [data-first=minis]').wait_for()
         meta = await page.evaluate('''() => [document.documentElement.lang, getComputedStyle(document.body).direction,
                                               document.documentElement.dataset.app, String(window.__simba.version)]''')
-        require(meta == [lang, direction, 'android', '188'], f'wrong edition {meta}')
+        require(meta == [lang, direction, 'android', '189'], f'wrong edition {meta}')
         header = await page.locator('.topbar').bounding_box()
         require(0 < header['height'] < 70, f'header too tall {header}')
         require(await page.locator('.langs > [lang] > span:visible').count() == 4, 'duplicate language names')
@@ -240,7 +253,9 @@ async def walk(browser, base, out, locale, size):
         await page.goto(index+'#arcade-stars')
         await page.locator('.sk-sky .sk-knight').wait_for()
         require(await page.evaluate("JSON.parse(localStorage.getItem('simba-arcade')).echo.best") == 1, 'Echo progress lost on reload')
+        await board_and_tools('#board-host .board', '.sk-actions')
         await page.locator('.sk-hint').tap()
+        await board_and_tools('#board-host .board', '.sk-actions')
         await page.locator('#board-host .square[data-sk-hint]').wait_for()
         require(await page.locator('.sk-star svg').first.is_visible(), 'missing star art')
         await shot('08-stars', '.sk-heading h2,.sk-actions button,.sk-links button', True)
@@ -253,6 +268,8 @@ async def walk(browser, base, out, locale, size):
         await page.locator('.city-svg').first.wait_for()
         await page.wait_for_function("() => !document.documentElement.dataset.vt && !!window.__simba?.controller?.level")
         await shot('10-city', '#panel-head h2,.city-svg')
+        await board_and_tools('.city-stage', '.city-kit')
+        await page.locator('.city-kit .city-tool').first.tap(trial=True)
     except Exception as exc:
         errors.append(str(exc))
         if page and not page.is_closed():
@@ -279,7 +296,7 @@ async def run(args):
     from playwright.async_api import async_playwright
     if args.output:
         args.output.mkdir(parents=True, exist_ok=True)
-    out = Path(tempfile.mkdtemp(prefix='simba188-', dir=args.output)).resolve()
+    out = Path(tempfile.mkdtemp(prefix='simba189-', dir=args.output)).resolve()
     print('Screenshots', out, flush=True)
     pairs = list(product(LOCALES, SIZES) if args.all else zip(LOCALES, SIZES))
     with local_server() as base:
