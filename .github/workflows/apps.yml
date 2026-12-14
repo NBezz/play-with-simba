@@ -56,7 +56,6 @@ jobs:
           ls "$ANDROID_AVD_HOME"; emulator -list-avds
           ls -l /dev/kvm || true
           # Use GLES directly on the headless runner. This does not change graphics on phones.
-          emulator -version
           cat /sys/fs/cgroup/memory.events 2>/dev/null || true
           nohup emulator -avd simba -no-window -no-audio -no-boot-anim -no-snapshot -accel on -gpu swiftshader -feature -Vulkan -memory 3072 > /tmp/emulator.log 2>&1 &
           emu_pid=$!
