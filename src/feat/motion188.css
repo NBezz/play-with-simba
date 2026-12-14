@@ -41,3 +41,31 @@ html[data-lite] .piece-layer .flight-fx { display: none }
   .piece-layer .flight-fx { display: none }
   .piece-layer .pc.dragging, .piece-layer .pc .pc-svg { transition: none }
 }
+
+/* Gold highlights share a single composited, non-interactive layer at touchdown. */
+.piece-layer .flight-glints { z-index: 6 }
+.piece-layer .flight-glints::before, .piece-layer .flight-glints::after {
+  position: absolute;
+  content: "";
+  top: 39%;
+  left: 12%;
+  width: 15%;
+  height: 22%;
+  background: linear-gradient(#fff9cc, #fff, #ffd050);
+  clip-path: polygon(50% 0, 62% 35%, 100% 50%, 62% 63%, 50% 100%, 38% 63%, 0 50%, 38% 35%);
+}
+.piece-layer .flight-glints::after { top: 32%; left: 77%; transform: scale(.78) }
+html[data-pieces=enamel] .pc::before {
+  left: 12%;
+  right: 12%;
+  bottom: 2%;
+  height: 16%;
+  background: radial-gradient(ellipse at 50% 50%, #170923ac, #270d3e5e 49%, transparent 71%);
+}
+html[data-pieces=enamel] .pc[data-code$=p]::before { left: 18%; right: 18% }
+html[data-pieces=enamel] .pc.dragging::before { opacity: .2 }
+.style-menu .swatch-art[data-set=enamel] {
+  background: radial-gradient(ellipse at 40% 0, #8960a8, #532b6d 60%, #291543);
+  box-shadow: inset 0 0 0 1px #ffc26788;
+}
+.style-menu .swatch-art[data-set=enamel] svg { width: 28px; height: 28px }

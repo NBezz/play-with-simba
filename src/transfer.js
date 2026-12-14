@@ -3,6 +3,7 @@
 // sound settings stay as they are. Nothing in it names the pupil. Merging never loses anything: the better
 // result of the two devices wins, position by position.
 
+import {mergeCharts} from './feat/galaxy189-store.js';
 export const SYNC_KEYS = ['simba-hw', 'simba-openings', 'simba-themes', 'simba-respect', 'simba-rating', 'simba-mates', 'simba-daily', 'simba-badges', 'simba-own', 'simba-repeat', 'simba-learn', 'simba-wins', 'simba-rep', 'simba-learn-log', 'simba-city', 'simba-city-earn', 'simba-arcade'];
 const MAX_CODE = 60000;
 // the most a link may unpack to: far above any real progress, far below what would freeze a phone
@@ -129,6 +130,10 @@ export function merge(a = {}, b = {}) {
       [key, Math.max(...records.map(row => count(row[key])))]));
   }
   if (arcade.stars) {
+    if (typeof __SIMBA_NATIVE__ === 'undefined' || __SIMBA_NATIVE__) {
+      const charts = mergeCharts(a['simba-arcade']?.stars?.charts, b['simba-arcade']?.stars?.charts);
+      if (charts.length) arcade.stars.charts = charts;
+    }
     const daily = [a, b].map(v => v['simba-arcade']?.stars?.day).filter(date =>
       typeof date === 'string' && /^\d{4}-\d\d-\d\d$/.test(date) && Number.isFinite(Date.parse(date)) &&
       new Date(date).toISOString().slice(0, 10) === date);

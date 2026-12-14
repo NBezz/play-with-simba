@@ -62,7 +62,10 @@ export default {
     outDir: outputDir, emptyOutDir: true, assetsDir: 'play-with-simba', target: 'es2020', modulePreload: {polyfill: false},
     rollupOptions: {
       input: Object.fromEntries(pages.map(p => [p, resolve(import.meta.dirname, p + '.html')])),
-      output: {entryFileNames: 'play-with-simba/[name].js', chunkFileNames: c => 'play-with-simba/' + c.name.replace(/^_+/, '') + '.js' /* no leading underscore: some hosts skip such files */, assetFileNames: 'play-with-simba/[name][extname]'}
+      output: {
+        // The lazy arcade and progress transfer share this parser. Keep it out of the localized page entry.
+        ...(nativeBuild ? {manualChunks(id) { if (id.endsWith('/feat/galaxy189-store.js')) return 'galaxy-store'; }} : {}),
+        entryFileNames: 'play-with-simba/[name].js', chunkFileNames: c => 'play-with-simba/' + c.name.replace(/^_+/, '') + '.js' /* no leading underscore: some hosts skip such files */, assetFileNames: 'play-with-simba/[name][extname]'}
     }
   },
   worker: {format: 'es', rollupOptions: {output: {entryFileNames: 'play-with-simba/[name].js'}}}

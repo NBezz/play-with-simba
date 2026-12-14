@@ -129,7 +129,9 @@ class DailyController {
     board.set({chess: this.chess, orientation: me, interactive: false, mover: me, last: null});
     const dayName = new Intl.DateTimeFormat(lang, {day: 'numeric', month: 'long', timeZone: 'Asia/Jerusalem'}).format(new Date());
     head.replaceChildren(
-      h('p', {class: 'kicker', text: this.inSeries() ? t('trainFrom', {theme: pick(X.THEME_DATA.info[this.theme].name, lang), n: Math.min(3, this.series.n + 1)}) : this.mixed ? t(this.repeat ? 'repeatMixKicker' : 'mixKicker') : this.repeat && this.theme && X.THEME_DATA ? t('repeatKicker', {name: pick(X.THEME_DATA.info[this.theme].name, lang)}) : this.theme && X.THEME_DATA ? t('themeKicker', {name: pick(X.THEME_DATA.info[this.theme].name, lang)}) : this.practice ? t('dailyPracticeKicker') : t('dailyKicker', {d: dayName})}),
+      h('p', {class: 'kicker', text: this.inSeries() ? t('trainFrom', {theme: pick(X.THEME_DATA.info[this.theme].name, lang), n: Math.min(3, this.series.n + 1)}) : this.mixed ? t(this.repeat ? 'repeatMixKicker' : 'mixKicker') : this.repeat && this.theme && X.THEME_DATA ? (typeof __SIMBA_NATIVE__ !== 'undefined' && __SIMBA_NATIVE__
+        ? t('repeatKicker', {d:pick(X.THEME_DATA.info[this.theme].name, lang)})
+        : t('repeatKicker', {name: pick(X.THEME_DATA.info[this.theme].name, lang)})) : this.theme && X.THEME_DATA ? t('themeKicker', {name: pick(X.THEME_DATA.info[this.theme].name, lang)}) : this.practice ? t('dailyPracticeKicker') : t('dailyKicker', {d: dayName})}),
       h('h2', {class: 'question', text: t(me === 'w' ? 'dailyWhite' : 'dailyBlack')}),
       h('p', {class: 'meta'}, t('dailyRating', {r: p[3]}), ' · ', h('a', {href: 'https://lichess.org/training/' + p[0], target: '_blank', rel: 'noopener', text: t('lichessCredit')})));
     this.feedback = h('div', {class: 'feedback', role: 'status'},
@@ -139,9 +141,10 @@ class DailyController {
     const wide = matchMedia('(min-width: 900px)').matches;
     panel.replaceChildren(wide ? this.feedback : '', this.streakCard(), hwEntry(), learnEntry(), repEntry(), this.mixEntry(), this.themeGrid(), this.mateEntry(), winEntry());
     $('#board-controls').replaceChildren(...[this.actions, wide ? null : this.feedback].filter(Boolean));
+    if (typeof __SIMBA_NATIVE__ !== 'undefined' && __SIMBA_NATIVE__ && X.replayButton) panel.querySelector('.learn-entry')?.append(X.replayButton(X));
     const doneToday = !this.practice && !replay && this.rec.state;
     this.renderActions(doneToday);
-    if (doneToday) { this.showLine(true); this.feedback.replaceChildren(h('p', {class: 'right', text: t('dailyDone')})); return; }
+    if (doneToday) { this.showLine(true); this.feedback.replaceChildren(h('p', {class: 'right', text: t('dailyDone')})); if (typeof __SIMBA_NATIVE__ !== 'undefined' && __SIMBA_NATIVE__ && X.replayButton) this.feedback.append(X.replayButton(X,this.chess,1)); return; }
     await pause(700);
     if (X.controller !== this || token !== this.token) return;
     const m = this.chess.move(uciMove(this.line[0]));
@@ -242,6 +245,7 @@ class DailyController {
     this.feedback.replaceChildren(
       h('p', {class: how === 'solved' ? 'right' : 'hint-text', text: how === 'solved' ? t('dailySolved') : t('dailyRevealed')}),
       rc ? h('p', {class: 'fine', text: t('ratingChange', {r: rc.after, d: (rc.change >= 0 ? '+' : '') + rc.change})}) : '');
+    if (typeof __SIMBA_NATIVE__ !== 'undefined' && __SIMBA_NATIVE__ && X.replayButton) this.feedback.append(X.replayButton(X,this.chess,1));
     if (this.mixed && X.THEME_DATA?.info[this.theme]) this.feedback.append(h('p', {class: 'mix-was'}, h('strong', {text: t('mixWas', {name: pick(X.THEME_DATA.info[this.theme].name, lang)})}), ' ', pick(X.THEME_DATA.info[this.theme].what, lang)));
     if (again) this.feedback.append(h('p', {class: 'fine repeat-note', text: again === 'later' ? t('repeatLater') : again === 'learned' ? t('repeatLearned') : t('repeatGood', {d: again})}));
     const card = panel.querySelector('.streak-card');

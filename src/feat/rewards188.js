@@ -1,6 +1,6 @@
 // Mobile daily collection. The same distinct dates that earned city residents
 // are already backed up and merged between devices. No second wallet or timer.
-const titles = [
+export const titles = [
   ['Pawn', 'Пешка', 'רגלי', 'Pion'],
   ['Knight', 'Конь', 'פרש', 'Cavalier'],
   ['Bishop', 'Слон', 'רץ', 'Fou'],

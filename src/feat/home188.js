@@ -1,6 +1,17 @@
 // The four primary destinations are reachable without scrolling past the club archive.
 // Keep the original buttons, listeners and focus order together.
 import grandmaster from '../art/simba-gm.webp?url';
+import coach from '../art/simba-coach.webp?url';
+import detective from '../art/simba-detective.webp?url';
+import trophy from '../art/simba-trophy.webp?url';
+import think from '../art/simba-think.webp?url';
+import pawn from '../art/pieces/wp.webp?url';
+import knight from '../art/pieces/wn.webp?url';
+import bishop from '../art/pieces/wb.webp?url';
+import rook from '../art/pieces/wr.webp?url';
+import queen from '../art/pieces/wq.webp?url';
+import king from '../art/pieces/wk.webp?url';
+import {makeStudio} from './studio189.js';
 
 const pictures = {
   learn: '<path d="M5 16Q21 9 36 20Q51 9 67 16V57Q51 52 36 63Q21 52 5 57Z" fill="#25709f"/><path d="M7 10Q21 6 36 15Q51 6 65 10V51Q50 47 36 57Q22 47 7 51Z" fill="#fff6d9"/><path d="M36 15V57" fill="none"/><path d="M13 20L27 22M13 28L24 30M13 36L29 39" stroke="#99775c" stroke-width="3"/><path d="M45 43H58L54 33Q61 24 52 22Q43 22 49 33Z" fill="#ff9f45"/><path d="M20 11V29L24 25L28 31V13Z" fill="#ed5482" stroke-width="2"/>',
@@ -13,7 +24,9 @@ export function dressHome({h, lang, today, setMode, buttons, rewardButton}) {
   const title = home.querySelector('#title'), club = home.querySelector('.kicker');
   const cover = h('div', {class:'sunset188'});
   title.before(cover);
-  const portrait = h('img', {class:'champ188', src:grandmaster, alt:'', fetchpriority:'high', draggable:'false', width:240, height:240});
+  const {portrait, chest} = makeStudio({h, lang, today, setMode,
+    poses:{grandmaster, coach, detective, royal:grandmaster, trophy, think},
+    figures:[pawn, knight, bishop, rook, queen, king]});
   cover.append(title, portrait, h('i', {class:'glint188', 'aria-hidden':'true'}), club);
   const quick = home.querySelector('.first-run');
   for (const kind of ['play', 'minis', 'daily', 'learn', 'hw', 'puzzle', 'games']) {
@@ -28,5 +41,5 @@ export function dressHome({h, lang, today, setMode, buttons, rewardButton}) {
     }
   }
   const rewards = rewardButton({h, lang, today, setMode});
-  (quick || buttons).before(rewards);
+  (quick || buttons).before(h('div', {class:'st189-row'}, rewards, chest));
 }

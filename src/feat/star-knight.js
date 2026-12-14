@@ -1,6 +1,8 @@
 // Star Knight uses the room's board, keyboard navigation, locale and offline progress.
 // The knight is the only piece on this board. No artificial kings or legal chess game.
 import {routeFor, jumps, solve} from './star-routes.js';
+import {constellation, planet, showAtlas, skyText} from './galaxy189.js';
+import {mergeCharts} from './galaxy189-store.js';
 
 const storageKey = 'simba-arcade';
 function read() {
@@ -103,7 +105,7 @@ const stepIcon = '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy
   '<path class="sk-dot" d="m12 6 1.8 4.2L18 12l-4.2 1.8L12 18l-1.8-4.2L6 12l4.2-1.8Z" fill="#fff6b9"/></svg>';
 
 function skyMap(h, t, sky, total) {
-  const art = h('div', {class:'sk-emblem', 'aria-hidden':'true'});
+  const art = h('span', {class:'sk-emblem', 'aria-hidden':'true'});
   art.innerHTML = sprite('<circle cx="50" cy="50" r="46" fill="#0c103c" fill-opacity=".46" stroke="currentColor" stroke-width="2"/>' +
     '<g stroke="#1a1a46" stroke-width="4" fill="none" stroke-linecap="round" stroke-linejoin="round">' + sky.art + '</g>');
   const steps = Array.from({length:total}, () => {
@@ -130,12 +132,7 @@ function nightSky(seed) {
       <path stroke="#cfedff" opacity=".45" stroke-width="3" d="${dust[0].join('')}"/>
       <path stroke="currentColor" opacity=".76" stroke-width="5" d="${dust[1].join('')}"/>
     </g>
-    <g transform="translate(719 22) rotate(-24)" stroke="currentColor">
-      <circle r="134" fill="currentColor" opacity=".085"/>
-      <path d="M-131 23A133 133 0 0 0 114 69" stroke-width="5" opacity=".25"/>
-      <ellipse rx="227" ry="31" cy="26" opacity=".25" stroke-width="5"/>
-      <ellipse rx="249" ry="42" cy="26" opacity=".22" stroke-width="2"/>
-    </g>
+    <g transform="translate(687 71) scale(8.7)" opacity=".25">${planet}</g>
     <path fill="currentColor" opacity=".7" d="M124 32l2 10 9 2-9 2-2 9-2-9-9-2 9-2Z
       M382 289l2 8 8 2-8 2-2 8-2-8-8-2 8-2ZM78 524l3 12 11 2-11 3-3 12-3-12-11-3 11-2Z
       M621 707l2 10 10 3-10 2-2 10-2-10-10-2 10-3Z"/>
@@ -167,9 +164,6 @@ function drawPath(board, trail, stars, hint, won, flatSprites, landing) {
     const points = [pts.at(-1), corner, [u,v]].join(' ');
     guide = '<g fill="none" stroke-linejoin="round"><polyline points="' + points + '" stroke="#1d133a" stroke-width="1.4"/>' +
       '<polyline points="' + points + '" stroke="#ffe989" stroke-width=".8"/></g>';
-  } else if (won) {
-    guide = '<g transform="translate('+x+' '+y+')" stroke="#ffe092" stroke-width=".65" stroke-linecap="round">' +
-      '<path d="M0-4V-7M0 4V7M-4 0H-7M4 0H7M3 3 5 5M-3-3-5-5M3-3 5-5M-3 3-5 5"/></g>';
   }
   // Replacing the trace cancels the old effect, even on back-to-back taps.
   // This layer never holds the controls or changes the knight's position.
@@ -179,6 +173,9 @@ function drawPath(board, trail, stars, hint, won, flatSprites, landing) {
       ${landing === 'star' ? '<path stroke-width=".65" stroke-linecap="round" d="M-5.4 0h-1.4M5.4 0h1.4M0-5.4v-1.4M0 5.4v1.4M-4-4l-1-1M4 4l1 1M4-4l1-1M-4 4l-1 1"/>' : ''}
     </g>
   </g>` : '';
+  if (won) return '<svg viewBox="0 0 80 80"><g class="sk-last">' + route + dots + pulse +
+    '</g><g class="sk-reveal"><g transform="translate(61 11.35) scale(.78)">' + planet +
+    '</g>' + constellation(pts, trail, stars) + '</g></svg>';
   return '<svg viewBox="0 0 80 80">' + route + dots + guide + pulse + '</svg>';
 }
 
@@ -200,13 +197,17 @@ export class StarKnight {
     boardHost.addEventListener('click', this.tap);
     const saved = read().stars;
     this.best = count(saved?.best);
-    this.lastDay = typeof saved?.day === 'string' ? saved.day : '';
+    this.charts = mergeCharts(saved?.charts);
+    this.lastDay = typeof saved?.day === 'string' && /^\d{4}-\d\d-\d\d$/.test(saved.day) &&
+      Number.isFinite(Date.parse(saved.day)) && new Date(saved.day).toISOString().slice(0,10) === saved.day ? saved.day : '';
     this.open(this.best + 1);
   }
   hash() { return '#arcade-stars'; }
   destroy() {
     const {app, board, boardHost} = this.X;
     boardHost.removeEventListener('click', this.tap);
+    this.flight?.cancel();
+    this.atlasDialog?.remove();
     this.sky.remove();
     for (const [sq, el] of board.cells) {
       el.setAttribute('aria-label', this.labels.get(sq));
@@ -215,6 +216,9 @@ export class StarKnight {
     delete app.dataset.level; delete app.dataset.arcade; delete app.dataset.skSky;
   }
   open(level, day = '') {
+    this.flight?.cancel();
+    this.atlasDialog?.remove();
+    this.atlasDialog = null;
     this.day = day;
     this.level = level;
     this.route = routeFor(day ? 'sky-' + day : 'simba', level);
@@ -225,6 +229,7 @@ export class StarKnight {
     const chapter = Math.floor((level - 1) / 3);
     this.constellation = day ? comet : skies[chapter % skies.length];
     app.dataset.skSky = this.constellation.id;
+    this.sky.dataset.name = t(this.constellation.label);
     this.chart = skyMap(h, t, this.constellation, day ? 1 : 3);
     const token = (pos, cls, drawing) => {
       const node = h('div', {class:'sk-token sk-' + cls});
@@ -243,11 +248,16 @@ export class StarKnight {
     this.left = h('b', {dir:'ltr'});
     this.note = h('div', {class:'sk-note', role:'status', 'aria-live':'polite', 'aria-atomic':'true'});
     this.fill = h('span', {class:'sk-fill'});
-    this.strip = h('div', {class:'sk-strip'}, this.chart.art, this.chart.name,
+    this.atlas = h('button', {type:'button', class:'sk-atlas', 'aria-haspopup':'dialog',
+      'aria-label':skyText(this.X.lang, 'title'), onclick:()=>showAtlas(this, [...skies,comet])},
+      this.chart.art, h('span',{text:skyText(this.X.lang, 'atlas')}));
+    this.strip = h('div', {class:'sk-strip'}, this.atlas, this.chart.name,
       h('div', {class:'sk-metrics', 'aria-live':'polite', 'aria-atomic':'true'},
         h('span', {}, t('skStars'), this.collected), h('span', {}, t('skJumps'), this.left)),
       h('span', {class:'sk-rail', 'aria-hidden':'true'}, this.fill));
-    head.replaceChildren(h('div', {class:'sk-heading'}, h('h2', {class:'panel-title', text:t('skTitle')}), this.status), this.strip);
+    this.school = h('bdi',{dir:'ltr',class:'sk-school'}, h('span',{'aria-hidden':'true',text:'✦'}), 'TSAMERET-DUNA');
+    const banner = h('div', {class:'sk-banner'}, h('h2', {class:'panel-title', text:t('skTitle')}), this.school);
+    head.replaceChildren(h('div', {class:'sk-heading'}, banner, this.status), this.strip);
     const btn = (cls, label, fn) => h('button', {type:'button', class:'sk-button sk-' + cls, text:t(label),
       onclick:event => {
         fn();
@@ -318,6 +328,9 @@ export class StarKnight {
     this.lastDay = this.day > last ? this.day : last;
     store.stars = {best:this.best,n:Math.max(count(prev.n), this.route.budget), runs:count(prev.runs) + 1};
     if (this.lastDay) store.stars.day = this.lastDay;
+    this.charts = mergeCharts(mergeCharts(this.charts, prev.charts),
+      [(this.day || this.level) + ':' + this.trail.join('')]);
+    store.stars.charts = this.charts;
     try { localStorage.setItem(storageKey, JSON.stringify(store)); } catch {}
     this.reward = fresh ? (this.usedHint ? 2 : 5) : 0;
     if (this.reward) this.X.respect.add(this.reward);
@@ -331,6 +344,7 @@ export class StarKnight {
     const cleared = this.day ? Number(this.lastDay === this.day || this.done) :
       Math.max(0, Math.min(steps.length, this.best - base));
     this.strip.dataset.state = this.sky.dataset.state;
+    this.school.dataset.state = this.sky.dataset.state;
     this.strip.dataset.complete = String(cleared === steps.length);
     chain.setAttribute('aria-label', this.day ? t(cleared ? 'skTodayDone' : 'skDaily') :
       t('skJourney', {n:cleared, total:steps.length}));
@@ -353,6 +367,23 @@ export class StarKnight {
     this.remaining = stars.filter(sq => !this.trail.includes(sq));
     this.moves = !this.done && left ? jumps(current, blocked) : [];
     position(this.knight, board, current, this.flatSprites);
+    // The hit target always lands immediately, including Android's untransformed
+    // token. Only the illustration flies. A new tap replaces the previous hop.
+    this.flight?.cancel();
+    this.flight = null;
+    const picture = this.knight.firstElementChild;
+    if (landing && picture?.animate && document.documentElement.dataset.lite === undefined &&
+        globalThis.matchMedia?.('(prefers-reduced-motion: no-preference)').matches) {
+      const [x,y] = board.xy(this.trail.at(-2)), [u,v] = board.xy(current);
+      const frames = Array.from({length:9}, (_, i) => {
+        const a = i/8, remaining = 1-a*a*(3-2*a), arc = 4*a*(1-a);
+        const dx = (x-u)*remaining, dy = (y-v)*remaining;
+        const lift = Math.min(.63*arc, .04 + (v+dy)*.78);
+        const tilt = Math.sign(u-x)*Math.sin(a*Math.PI*2)*9;
+        return {transform:'translate('+dx*100+'%,'+(dy-lift)*100+'%) rotate('+tilt+'deg) scale('+(1+.1*arc)+')'};
+      });
+      this.flight = picture.animate(frames,{duration:235,easing:'linear'});
+    }
     for (const sq of stars) this.tokens.get(sq).hidden = !this.remaining.includes(sq);
     this.sky.dataset.state = this.done ? 'won' : left ? 'go' : 'out';
     this.track.innerHTML = drawPath(board, this.trail, stars, hint, this.done, this.flatSprites, landing);

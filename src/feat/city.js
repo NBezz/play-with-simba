@@ -2,7 +2,8 @@
 // and every building serves the squares its chess piece would attack: the café like a king, the tram like a rook, the
 // library like a bishop, the skate park like a knight, the stadium like a queen. Each level asks to place a few
 // buildings so that every house is happy. It imports nothing from the page: what is shared comes in through X.
-import {ART, DEFS, S, D, ZOOM, KINDS, boardSquares, boardFrame, waterfront, promenade, useSprites, houseTop, spriteUrls, holiday} from '../city-art.js';
+import {ART, DEFS, S, D, ZOOM, KINDS, boardSquares, boardFrame, promenade, useSprites, houseTop, spriteUrls, holiday} from '../city-art.js';
+import {districts, harbor, clubSign, portBadge, connections, illuminate} from './port189.js';
 import {SPRITES} from '../city-sprites.js';
 import {TILES} from '../city-tiles.js';
 useSprites(SPRITES, TILES);
@@ -75,7 +76,10 @@ const BASE = ['cafe', 'tram', 'library', 'skate'];
 const houseLevel = (i, got) => { const n = BASE.filter(k => got.has(k)).length; return n >= 3 && i >= 56 ? 4 : n >= 3 ? 3 : n === 2 ? 2 : 1; };
 // a level opens when the one before it has been done (the first one is always open)
 const isOpen = k => k === 0 || !!cityStore.get().stars[LEVELS[k - 1].id];
-const night = () => document.documentElement.dataset.theme === 'night';
+const night = () => {
+  if (mobileEdition && document.documentElement.dataset.light) return document.documentElement.dataset.light === 'night';
+  return document.documentElement.dataset.theme === 'night';
+};
 // a small picture of a building for the buttons
 const mini = (kind, lvl) => `<svg viewBox="${kind === 'house' ? '-62 -150 124 152' : '-58 -92 116 106'}" aria-hidden="true">${ART[kind](false, lvl)}</svg>`;
 const pic = ch => { const s = h('span', {class: 'city-ch-pic'}); s.innerHTML = mini(ch === 'mix' || ch === 'pro' ? 'house' : ch, ch === 'mix' ? 3 : ch === 'pro' ? 4 : undefined); return s; };
@@ -249,6 +253,7 @@ class CityController {
   showRoutes() {
     const layer = this.svg.querySelector('.city-aim');
     const i = this.focusCell;
+    if (mobileEdition) this.svg.classList.toggle('port189-review', i != null);
     const selected = this.routes.filter(r => r.from === i || r.to === i);
     const lines = [];
     for (const {from, to, kind} of selected) {
@@ -390,6 +395,12 @@ class CityController {
     }
     const was = this.wasHappy || new Set(), now = new Set(lv.houses.filter(hs => sv.happy.get(hs)));
     this.wasHappy = now;
+    if (mobileEdition) {
+      const links = connections(sv, this.fresh, this.done, cx, cy, reduced());
+      marks = links.markup + marks;
+      this.lightDelay = links.delays;
+      this.svg.classList.toggle('port189-review', false);
+    }
     // buildings, back rank first so that the nearer ones stand in front
     let world = '', labels = ''; this.walkers = 0;
     for (let rank = 7; rank >= 0; rank--) for (let f = 0; f < 8; f++) {
@@ -401,6 +412,9 @@ class CityController {
       const sil = silhouette(kind, th.lvl, v, things.has(i + 8));
       if (sil.rise > 0) this.roofs.set(i, sil);
       let art = kind === 'house' ? ART.house(dark, th.lvl, {night: dark, happy: th.happy, v}) : ART[kind](dark);
+      if (mobileEdition && kind === 'house' && th.lvl < 4 && !was.has(i) && this.lightDelay.has(i)) {
+        art = illuminate(art, ART.house(dark, th.lvl, {night: dark, happy: false, v}), this.lightDelay.get(i));
+      }
       // Badges stay attached to their square, above all sprites. A status icon must
       // never cover the centre of another playable square, even on crowded levels.
       if (kind === 'house' && th.lvl < 4) {
@@ -425,7 +439,7 @@ class CityController {
     const scene = this.town ? 9 : Number(this.level.id.slice(1)) + (this.day ? 7 : 0);
     this.svg.classList.toggle('won', this.done);
     this.svg.innerHTML = (document.getElementById('cPave') ? '' : DEFS) +
-      `<g>${mobileEdition ? waterfront(scene, dark, lite()) : ''}${promenade(SX, SY, dark)}${holiday(SX, SY, dark, +document.documentElement.dataset.hanukkahNight || 0)}${boardFrame(SX, SY, dark)}${boardSquares(SX, SY, dark)}${marks}${wave}${world}${labels}${note}<g class="city-aim" pointer-events="none"></g></g>` + (this.done && !this.confettiShown ? this.confetti() : '');
+      `<g>${mobileEdition ? harbor(scene, dark, lite(), districts(LEVELS, CHAPTERS, cityStore.get().stars)) : ''}${promenade(SX, SY, dark)}${mobileEdition ? clubSign : ''}${holiday(SX, SY, dark, +document.documentElement.dataset.hanukkahNight || 0)}${boardFrame(SX, SY, dark)}${boardSquares(SX, SY, dark)}${marks}${wave}${world}${labels}${note}<g class="city-aim" pointer-events="none"></g></g>` + (this.done && !this.confettiShown ? this.confetti() : '');
     if (this.done) this.confettiShown = true;
     if (this.aim != null) this.paintAim();
     this.paintKit();
@@ -531,6 +545,7 @@ class CityController {
     const st = cityStore.get().stars;
     const town = h('button', {type: 'button', class: 'city-town-btn' + (this.town ? ' current' : ''), onclick: () => this.startTown()}, h('span', {class: 'city-ch-pic'}), h('span', {}, h('strong', {text: t('cityTown')}), h('small', {text: t('cityTownLead')})));
     town.firstChild.innerHTML = mini('house', 4);
+    if (mobileEdition) town.children[1].append(portBadge(h, lang, districts(LEVELS, CHAPTERS, st)));
     const dd = cityStore.get().day, built = dd.date === today(), run = built || dd.date === addDays(today(), -1) ? dd.run || 0 : 0;
     const dayBtn = h('button', {type: 'button', class: 'city-town-btn city-day-btn' + (this.day ? ' current' : '') + (built ? ' done' : ''), onclick: () => this.start('day')}, h('span', {class: 'city-ch-pic'}),
       h('span', {}, h('strong', {text: t('cityDay')}), h('small', {text: built ? '★'.repeat(dd.stars || 1) + '☆'.repeat(3 - (dd.stars || 1)) + ' ' + t('cityDayBuilt') : t('cityDayLead')}), run > 1 ? h('small', {class: 'city-day-run', text: t('cityDayRun', {n: run})}) : ''));

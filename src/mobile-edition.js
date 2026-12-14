@@ -13,3 +13,8 @@ import './feat/home188.css';
 import './feat/motion188.css';
 import './feat/echo188.css';
 import './feat/rewards188.css';
+export {enamel189} from './feat/enamel189.js';
+export {world189} from './feat/worlds189.js';
+import './feat/port189.css';
+import './feat/studio189.css';
+import './feat/worlds189.css';

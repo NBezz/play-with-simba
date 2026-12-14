@@ -6,14 +6,20 @@ const pose = (x, y, scale = 1, tilt = 0, squash = 1) =>
 function path(board, {el, from, to}, vault) {
   const [x, y] = board.xy(from), [u, v] = board.xy(to);
   const dx = u - x, dy = v - y, side = Math.sign(dx);
-  const hop = vault || el.dataset.code[1] === 'n';
-  const height = vault ? .8 : hop ? .68 : .115;
+  const type = el.dataset.code[1];
+  const hop = vault || type === 'n';
+  const heavy = type === 'k' || type === 'q' || type === 'r';
+  const height = vault ? .8 : hop ? .72 : heavy ? .072 : .12;
   const duration = el.dragFrom ? 138 : vault ? 300 :
     hop ? 330 : Math.min(380, 211 + Math.hypot(dx, dy) * 29);
   const piece = [], shadow = [], tail = [];
   if (el.dragFrom) piece.push({transform:el.dragFrom, offset:0, easing:'ease-out'});
   else for (let i = 0; i <= 10; i++) {
-    const t = i / 10, p = t * t * (3 - 2 * t);
+    const t = i / 10;
+    // A jumper carries forward momentum through take-off and landing.
+    // Sliding pieces ease in and out, with a lower lift for the heavier men.
+    const smooth = t * t * (3 - 2 * t);
+    const p = hop ? .62 * t + .38 * smooth : smooth;
     const a = x + dx * p, b = y + dy * p;
     const arc = 4 * t * (1 - t), offset = .78 * t;
     // Compress the arc at the far rim so a leaping rook never vanishes off-screen.
@@ -22,13 +28,17 @@ function path(board, {el, from, to}, vault) {
     piece.push({offset, transform:pose(a, b - rise, 1 + (hop ? .18 : .055) * arc, lean)});
     shadow.push({offset, transform:pose(a, b, 1 - .52 * rise), opacity:.83 - rise * .58});
     // A short dash just behind the rising piece. Tangent follows the jump.
-    const angle = Math.atan2(dy * 6 * t * (1 - t) - height * (4 - 8 * t), dx * 6 * t * (1 - t));
+    const velocity = hop ? .62 + .38 * 6 * t * (1 - t) : 6 * t * (1 - t);
+    const angle = Math.atan2(dy * velocity - height * (4 - 8 * t), dx * velocity);
     tail.push({offset, transform:pose(a, b - rise + .14) + ` rotate(${angle}rad)`, opacity:.95 * arc});
   }
   // The base meets the square before the piece settles into its final pose.
-  const squash = hop ? .90 : .945;
-  piece.push({offset:.82, transform:pose(u, v + (1 - squash) * .32, 1, 0, squash)},
-    {offset:.93, transform:pose(u, v - .008, 1, 0, 1.02)}, {transform:board.tf(to)});
+  const squash = el.dragFrom ? .965 : hop ? .914 : heavy ? .971 : .95;
+  const rebound = (1 - squash) * (hop ? .44 : .19);
+  piece.push({offset:.835, transform:pose(u, v + (1 - squash) * .4, 1, 0, squash)},
+    {offset:.91, transform:pose(u, v - rebound, 1, 0, 1 + rebound * .45)},
+    {offset:.97, transform:pose(u, v + rebound * .08, 1, 0, 1 - rebound * .2)},
+    {transform:board.tf(to)});
   if (shadow.length) shadow.push({offset:1, transform:pose(u, v), opacity:0});
   if (tail.length) tail.push({...tail[tail.length - 1], offset:1, opacity:0});
   return {piece, shadow, tail, duration, hop};
@@ -122,6 +132,17 @@ export function phoneMove(board, next, moves, promotions, taken, added, animate,
       fx('tail', colour, tail, duration, delay + (hop ? 42 : 32));
     }
     if (!taken.has(to)) ring(to, colour, delay + hit - 24, !!fresh);
+    // Only enamel's gold trim catches light at impact. One short-lived layer
+    // holds both glints and shares cleanup with the ring and airborne shadow.
+    if ((hop || fresh || taken.has(to)) && document.documentElement.dataset.pieces === 'enamel') {
+      const [x, y] = board.xy(to);
+      fx('glints', 'gold', [
+        {transform:pose(x,y+.34,.32),opacity:0},
+        {transform:pose(x,y+.255,1),opacity:.98,offset:.27},
+        {transform:pose(x,y+.11,1.28),opacity:.72,offset:.64},
+        {transform:pose(x,y+.065,1.35),opacity:0}
+      ],190,delay+hit);
+    }
     if (fresh) {
       const [x, y] = board.xy(to);
       // Cross-fade by the time the pawn lands. The new piece is already

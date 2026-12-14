@@ -154,6 +154,19 @@
     offlinePage();
     var cat = q('.sunset188 img.champ188');
     check('home portrait is loaded locally', cat && await until(function () { return cat.naturalWidth > 0 && cat.getBoundingClientRect().width > 60; }, 3500));
+    var chest = q('.st189-open');
+    if (chest) chest.click();
+    check('Simba wardrobe and trophies', q('.st189-dialog[open]') && document.querySelectorAll('.st189-outfits [data-look]').length === 4 && document.querySelectorAll('.st189-shelf [data-figure]').length === 6);
+    var exitChest = q('.st189-close');
+    if (exitChest) exitChest.click();
+    var styleMenu = q('#style-toggle');
+    if (styleMenu) styleMenu.click();
+    var castle = q('.td-world [data-td=castle]'), auto = q('.td-world [data-td=auto]');
+    if (castle) castle.click();
+    check('Castle lighting and twelve enamel pieces', q('.world-rail svg') && document.documentElement.dataset.world === 'castle' && q('.pieces-enamel') && document.querySelectorAll('symbol .ps-enamel').length === 12);
+    if (auto) auto.click();
+    if (styleMenu) styleMenu.click();
+    check('Automatic world and club signature', document.documentElement.dataset.world === 'coast' && q('#board-host .td-name') && q('#board-host .td-name').textContent.trim().length > 4 && !q('.tool-pop'));
     var album = q('.rw188-home');
     if (album) album.click();
     check('daily collection: three sets of six pins', !!q('.rw188-gallery[open]') && document.querySelectorAll('.rw188-gallery .rw188-pin').length === 6 && /[/]18/.test(q('.rw188-gallery header bdi').textContent));
@@ -172,6 +185,12 @@
     var dok = await until(daily, 45000);
     check('the puzzle of the day', dok, dok ? '' : 'mode=' + mode() + ' hash=' + location.hash + ' head=' + ((q('#panel-head') || {}).textContent || '').slice(0, 60) + ' errors=' + errors.slice(0, 2).join(' | '));
     await shot('daily', daily);
+    var demo = q('#panel .learn-entry .td-launch'), beforeDemo = dok && X().chess.fen();
+    if (demo) demo.click();
+    check('Fork lesson marks the king and queen', !!q('.td-film[open] .td-rays') && document.querySelectorAll('.td-rays g').length === 2 && document.querySelectorAll('.td-film .sq').length === 64);
+    var leaveLesson = q('.td-close');
+    if (leaveLesson) leaveLesson.click();
+    check('Watching a combination leaves the live puzzle untouched', leaveLesson && dok && X().chess.fen() === beforeDemo && !q('.td-film'));
     // a lesson: the knight's lesson card open, its controller the page's own and its short demonstration over
     go('#learn-knight');
     var lesson = function () { var c = X(); return mode() === 'learn' && c && c.L && c.L.id === 'knight' && !c.busy && q('#panel .learn-card') && q('#board-host .square'); };
@@ -183,6 +202,7 @@
       var c = X(); c.level.answer.forEach(function (a) { c.pick(a[1]); c.press(a[0]); });
       var won = function () { return mode() === 'city' && X() === c && c.done && !q('.mission-banner'); };
       check('City on the Board: a level is won', await until(function () { return c.done; }, 5000));
+      check('City waterfront has seven districts and 28 lots', !!q('.city-svg .port189-sea') && document.querySelectorAll('.city-svg [data-port-lot]').length === 28);
       await shot('city', won);
     } else check('City on the Board: a level is won', false, 'the city did not open');
     // Open the actual menu and play with the main board buttons, including a failed landing.
@@ -216,6 +236,11 @@
       check('Star Knight: resume a level', !k.day && k.trail.length === 2 && k.trail[1] === path[1]);
       for (var step = 2; step < path.length; step++) { await wait(280); tap(path[step]); }
       check('Star Knight: solve by tapping, save progress', k.done && JSON.parse(localStorage.getItem('simba-arcade')).stars.best === k.level);
+      var atlas = q('.sk-atlas');
+      if (atlas) atlas.click();
+      check('Star Knight: saved route and five skies', q('.sk-collection[open] .sk-preview[data-earned=true] svg') && document.querySelectorAll('.sk-choices button').length === 5 && JSON.parse(localStorage.getItem('simba-arcade')).stars.charts.length > 0);
+      var leaveAtlas = q('.sk-collection .sk-close');
+      if (leaveAtlas) leaveAtlas.click();
       q('.sk-next').click();
       check('Star Knight: fresh route', !k.done && k.trail.length === 1 && k.route.path !== path);
       q('.sk-all').click();

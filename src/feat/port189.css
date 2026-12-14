@@ -1,0 +1,52 @@
+.city-stage .port189-ripples { opacity: .62 }
+.city-stage .port189-lines { opacity: .88 }
+.city-stage .city-svg.port189-review .port189-lines { opacity: .16 }
+.city-menu .city-town-btn > span:nth-child(2) { min-width: 0; overflow-wrap: anywhere }
+.city-menu .port189-badge {
+  display: block;
+  margin-block-start: .6rem;
+  border-top: 1px solid #fff3;
+  padding-block-start: .52rem;
+}
+.city-menu .port189-badge strong { font-size: .92rem; color: #ffe2a1 }
+.city-menu .port189-badge bdi { white-space: nowrap }
+.city-menu .port189-blocks { display: flex; gap: 2%; margin: .3rem 0 .15rem; max-width: 21rem }
+.port189-blocks > span {
+  flex: 1;
+  display: flex;
+  gap: 1px;
+  align-items: end;
+  border-bottom: 2px solid #a38fb2;
+}
+.port189-blocks > .complete { border-color: #ffb851 }
+.port189-blocks i { flex: 1; height: .72rem; background: #b9aedb52; border-radius: 1px 1px 0 0 }
+.port189-blocks i:nth-child(2n) { height: 1.04rem }
+.port189-blocks i:nth-child(3n) { height: .5rem }
+.port189-blocks .lit { background: linear-gradient(#fff2ac, #f78d46) }
+.port189-sea[data-port-park] ~ .port189-park { display: inline }
+/* Keep every effect finite. A static frame always contains a fully lit result. */
+@media (prefers-reduced-motion: no-preference) {
+  html:not([data-lite]) .port189-sea[data-port-ride] ~ .port189-park .port189-tram {
+    animation: tram189 2.6s cubic-bezier(.28,.24,.32,1) both;
+  }
+  html:not([data-lite]) .port189-ray { transform-origin: 70px 19px; animation: sweep189 4.4s ease-in-out }
+  html:not([data-lite]) .port189-sail { animation: drift189 4.2s ease-in-out }
+  html:not([data-lite]) .port189-ripples { animation: waves189 2s ease-in-out 2 }
+  html:not([data-lite]) .port189-arrive path[pathLength] {
+    stroke-dasharray: 1 1;
+    animation: link189 var(--travel) ease-out both;
+  }
+  html:not([data-lite]) .port189-unlit { animation-name: lights189; animation-duration: .16s; animation-fill-mode: both }
+}
+@keyframes tram189 { from { transform: translateX(-119px) } to { transform: translateX(0) } }
+@keyframes sweep189 {
+  33% { transform: scaleX(.22) skewY(9deg); opacity: .35 }
+  65% { transform: scaleX(1.25) skewY(-5deg) }
+}
+@keyframes drift189 {
+  32% { transform: translate(16px,-2px) rotate(3deg) }
+  67% { transform: translate(29px,1px) rotate(-2deg) }
+}
+@keyframes waves189 { 50% { opacity: .95; transform: translateX(6px) } }
+@keyframes link189 { from { stroke-dashoffset: 1 } to { stroke-dashoffset: 0 } }
+@keyframes lights189 { from { opacity: 1 } to { opacity: 0 } }

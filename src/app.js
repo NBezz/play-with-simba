@@ -51,7 +51,7 @@ const COVERS = [cover1, cover2, cover3];
 import thShock from './art/thumb-shock.webp?url';
 // a small portrait of Simba for each level: from sleepy novice to grandmaster
 const THUMB = {novice: thNovice, club: thClub, expert: thExpert, master: thMaster, gm: thGm};
-import {arcadeArt, mobileEdition, dressHome, rewardButton} from './mobile-edition.js';
+import {arcadeArt, mobileEdition, dressHome, rewardButton, enamel189, world189} from './mobile-edition.js';
 import {Board, miniBoard, pieceLabel} from './board.js';
 import {watchGameLinks} from './app-links.js';
 import {rawCopy, restore as restoreProgress, safeText, snapshot, merge as mergeProgress, apply as applyProgress, summary as progressSummary, encode as encodeProgress, decode as decodeProgress, pack as packLink, unpack as unpackLink} from './transfer.js';
@@ -72,7 +72,7 @@ import bdWeek from './art/badge-week.webp?url';
 import {T, pick, prefix, PUZZLES, PLAYERS, STORIES, VOICE, DONATE, LANGS, OPENINGS, ARCHIVE_NAMES, PIECE_NAMES} from './content.js';
 
 const lang = LANGS.includes(document.documentElement.lang) ? document.documentElement.lang : 'en';
-const MOBILE_APP_VERSION = '188';
+const MOBILE_APP_VERSION = '189';
 const APP_VERSION = mobileEdition ? MOBILE_APP_VERSION : '186';
 // the last few script errors are kept in memory for the "report a problem" text (nothing is sent anywhere)
 const lastErrors = [];
@@ -1466,8 +1466,8 @@ const viewBtn = $('#view-toggle'), soundBtn = $('#sound-toggle'), themeBtn = $('
 // ---------- piece sets and board skins ----------
 // v181: the club's drawn set is the first choice again; the 3D set of v180 stays in the menu. A player whom v180 moved
 // to the 3D set (mark v: 2) goes back to the club set once; a set chosen after that is kept
-const look = (() => { try { const a = {pieces: 'club', board: 'club', scene: 'lights', ...JSON.parse(localStorage.getItem('simba-look') || '{}')}; if (a.v !== 3 && a.pieces === 'real') a.pieces = 'club'; a.v = 3; return a; } catch { return {pieces: 'club', board: 'club', scene: 'lights', v: 3}; } })();
-const applyLook = () => { setRealPieces(look.pieces === 'real'); document.documentElement.dataset.pieces = look.pieces; document.documentElement.dataset.board = look.board; document.documentElement.dataset.scene = look.scene; try { localStorage.setItem('simba-look', JSON.stringify(look)); } catch {} };
+const look = (() => { try { const a = {pieces: __SIMBA_NATIVE__ ? 'enamel' : 'club', board: 'club', scene: 'lights', ...JSON.parse(localStorage.getItem('simba-look') || '{}')}; if (a.v !== 3 && a.pieces === 'real') a.pieces = 'club'; a.v = 3; return a; } catch { return {pieces: __SIMBA_NATIVE__ ? 'enamel' : 'club', board: 'club', scene: 'lights', v: 3}; } })();
+const applyLook = () => { setRealPieces(look.pieces === 'real'); if (mobileEdition) enamel189.apply(look.pieces); document.documentElement.dataset.pieces = look.pieces; document.documentElement.dataset.board = look.board; document.documentElement.dataset.scene = look.scene; try { localStorage.setItem('simba-look', JSON.stringify(look)); } catch {} };
 applyLook();
 function closePop() { $('.tool-pop')?.remove(); styleBtn?.setAttribute('aria-expanded', 'false'); document.removeEventListener('pointerdown', popOutside, true); document.removeEventListener('keydown', popKey); }
 function popOutside(e) { if (!e.target.closest('.tool-pop, #style-toggle, #respect')) closePop(); }
@@ -1475,6 +1475,7 @@ function popKey(e) { if (e.key === 'Escape') closePop(); }
 function openPop(anchor, content, label) {
   closePop();
   const pop = h('div', {class: 'tool-pop', role: 'dialog', 'aria-label': label}, content);
+  if (mobileEdition && anchor === styleBtn) content.querySelector('.comfort').before(world189.settings());
   document.body.append(pop);
   const r = anchor.getBoundingClientRect(), w = pop.offsetWidth;
   pop.style.top = (r.bottom + scrollY + 8) + 'px';
@@ -1485,8 +1486,13 @@ function openPop(anchor, content, label) {
 function styleMenu() {
   const swatch = (kind, value, label) => {
     const b = h('button', {type: 'button', class: 'swatch ' + kind + ' ' + kind + '-' + value, 'aria-pressed': String(look[kind] === value), onclick: () => { look[kind] = value; applyLook(); for (const x of b.parentElement.children) x.setAttribute('aria-pressed', String(x === b)); }},
-      kind === 'pieces' ? (() => { const i = h('span', {class: 'swatch-art', 'data-set': value}); const C = {club: ['#fbf1e6', '#4a2a6e', '#4a2c86', '#12061f'], classic: ['#f6ecd4', '#5a4021', '#4a3226', '#050302'], neon: ['#0f2c3a', '#3df0ff', '#3a0f2c', '#ff4fa3']}[value]; i.innerHTML = value === 'real' ? '' : value === 'geo' ? geoMini('n', '#ffe9d2', '#a8492f') + geoMini('q', '#17807e', '#021a20') : stdMini('n', C[0], C[1]) + stdMini('q', C[2], C[3]); return i; })() : kind === 'scene' ? h('span', {class: 'swatch-art', 'data-scene': value}) : h('span', {class: 'swatch-art', 'data-skin': value}, h('i'), h('i'), h('i'), h('i')),
+      kind === 'pieces' ? (() => { const i = h('span', {class: 'swatch-art', 'data-set': value}); const C = {club: ['#fbf1e6', '#4a2a6e', '#4a2c86', '#12061f'], classic: ['#f6ecd4', '#5a4021', '#4a3226', '#050302'], neon: ['#0f2c3a', '#3df0ff', '#3a0f2c', '#ff4fa3']}[value]; i.innerHTML = mobileEdition && value === 'enamel' ? enamel189.preview() : value === 'real' ? '' : value === 'geo' ? geoMini('n', '#ffe9d2', '#a8492f') + geoMini('q', '#17807e', '#021a20') : stdMini('n', C[0], C[1]) + stdMini('q', C[2], C[3]); return i; })() : kind === 'scene' ? h('span', {class: 'swatch-art', 'data-scene': value}) : h('span', {class: 'swatch-art', 'data-skin': value}, h('i'), h('i'), h('i'), h('i')),
       h('span', {text: label}));
+    if (mobileEdition && kind === 'pieces' && value === 'club') {
+      const pair = document.createDocumentFragment();
+      pair.append(swatch('pieces', 'enamel', enamel189.label(lang)), b);
+      return pair;
+    }
     return b;
   };
   return h('div', {class: 'style-menu'},
@@ -1703,7 +1709,10 @@ if (IN_APP) {
   }, true);
 }
 // a light tap of the phone with the sounds of the game (only in the app, and only while the sound is on)
-if (IN_APP) {
+if (mobileEdition) {
+  const play = sound.play.bind(sound);
+  sound.play = kind => { const r = play(kind); world189.accentScore(kind); return r; };
+} else if (IN_APP) {
   const feel = {move: 'LIGHT', capture: 'MEDIUM', check: 'HEAVY', win: 'success', wrong: 'error'}, play = sound.play.bind(sound);
   sound.play = kind => { const r = play(kind); try { const H = window.Capacitor?.Plugins?.Haptics, f = feel[kind]; if (H && f && sound.on !== false) (f === f.toUpperCase() ? H.impact({style: f}) : H.notification({type: f.toUpperCase()})).catch(() => {}); } catch {} return r; };
 }
@@ -1807,7 +1816,11 @@ if (!IN_APP && 'serviceWorker' in navigator && (!navigator.webdriver || (() => {
 // <X> what the parts loaded on demand share with the page (written by the split tool; mutable ones go through accessors)
 const X = {mobileEdition, arcadeArt, $, sharePage, shareText, IN_APP, boardHost, confetti, addDays, alertsFor, announce, app, APP_VERSION, atNoon, badges, banner, board, bot, Cancelled, canSign, CAP, catLeap, catPop, cellsFen, Chess, cityEarn, clampEval, clearResult, clock, COACH, coachDraft, coachKey, coachReportPanel, get controller() { return controller; }, set controller(v) { controller = v; }, copyText, COVERS, diploma, EMPTY_CELLS, encodeSet, explainBadText, explainText, fenCells, figurine, findDaily, flyCapture, forcesMate, fullFen, gameId, h, head, hideHud, HOMEWORK, homeworkById, homeworkSheet, HUMAN_MAX, HUMAN_MIN, humanElo, hush, HW_KEEP, hwEntry, hwStore, hwTitle, ic, isMate, iso, jerSmallUrl, jerUrl, keysIn2, lang, LANG_I, learnEntry, learnLog, learnStore, legalFen, LESSONS, levelElo, lineMoves, linkSet, loadArchive, loadDailyAround, loadEco, loadQr, loadStockfish, loadTheme, loadThemes, logStore, longDate, makeWorker, MARK, MATES, matesIn1, mateStart, mateStore, MILESTONES, miniBoard, moveWords, openingInfo, openReview, openReviewT, ownPositions, ownStore, packLink, panel, pause, pick, pickDaily, pieceLabel, pieceSVG, PLAYERS, playNow, playWin, pname, POSE, prefix, printBoard, printOut, PUZZLES, puzzleState, rating, renderHud, repAll, repCheckLine, repClean, repeatEntry, repeatSet, repeatStore, repEntry, REPERTOIRE, repFind, repStore, respect, get reviewWorker() { return reviewWorker; }, set reviewWorker(v) { reviewWorker = v; }, sanOf, sanText, savePuzzles, seenOpenings, setMode, severity, sheetToSan, showNextSteps, showOpening, showResult, simbaLineMove, simbaNap, simbaPeek, site, solvedCount, sound, speak, STAGE_KEY, stockfishReviewer, get stopFilm() { return stopFilm; }, set stopFilm(v) { stopFilm = v; }, stopReview, streak, surname, syncPanel, t, taskOf, TASKS, get THEME_DATA() { return THEME_DATA; }, set THEME_DATA(v) { THEME_DATA = v; }, themeDone, themeRepeat, themeStat, THUMB, today, trainThemes, trustOf, tweakFor, uciMove, unpackLink, verifySheet, voice, waLink, winEntry, winKey, winStore};
 // </X>
-if (mobileEdition) X.rewardButton = rewardButton;
+if (mobileEdition) {
+  X.rewardButton = rewardButton;
+  X.replayButton = world189.replayButton;
+  world189.mount(X);
+}
 // when the first screen has settled, fetch the parts most people open next, so that the first press does not wait
 // (not on a metered connection that asked to save data)
 if (!navigator.connection?.saveData) setTimeout(() => { for (const p of ['play', 'daily', 'puzzle']) part(p).catch(() => {}); }, 2500);

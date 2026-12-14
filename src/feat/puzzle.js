@@ -144,6 +144,7 @@ class PuzzleController {
         how === 'revealed' ? t('revealed', {player, san: '⁨' + moveNo + '⁩'}) : sanText(moveNo)),
       h('p', {class: 'idea', text: pick(this.p.idea, lang)}),
       h('p', {}, h('a', {class: 'text-link', href: link}, t('fullAnalysis'), ic('external'))));
+    if (typeof __SIMBA_NATIVE__ !== 'undefined' && __SIMBA_NATIVE__ && X.replayButton) this.feedback.append(X.replayButton(X,this.chess));
     announce((head || '') + ' ' + moveNo + '. ' + pick(this.p.idea, lang));
     if (how === 'solved') { this.chimeTimer = setTimeout(() => sound.play('right'), 250); this.leapTimer = setTimeout(catLeap, 350); }
     if (how === 'solved') voice.say(this.p.voice === 'knightJump' ? 'knightJump' : 'solvedPromo', {force: true});

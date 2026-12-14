@@ -286,6 +286,9 @@ class PlayController {
     if (token !== this.token || X.controller !== this) return;
     announce(moveWords(move));
     this.remark(move, true);
+    if (typeof __SIMBA_NATIVE__ !== 'undefined' && __SIMBA_NATIVE__ && !this.chess.isGameOver() &&
+        !document.documentElement.dataset.lite && !(move.captured === 'q' || move.captured === 'r') &&
+        (move.promotion || move.san.includes('+') || move.san.startsWith('O-O'))) catPop(move.promotion ? 'trophy' : 'hello');
     this.clockResume();
     if (this.checkOver()) return;
     this.botTurn();
