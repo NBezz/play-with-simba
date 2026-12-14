@@ -79,6 +79,49 @@ if [ "$kind" = ios ]; then
   done
   rm -rf "$out/t"   # only the matched screenshots are kept
 else
+  # The emulator draws late: after a SHOT, 2 s for drawing, then a raw capture every second (up to 20 s, and only
+  # while the page still holds the screen) until the middle of the frame (without the system bars) differs from the
+  # launch screen and every earlier screenshot and has settled (almost the same as the capture a second before;
+  # small looping animations are tolerated). Otherwise the step fails.
+  frame_ok() {  # frame_ok <candidate> <the capture before it or -> <earlier frames...>; prints why not, exit 0 = ok
+    python3 - "$@" <<'PY'
+import struct, sys
+def mid(path, step=4):
+    d = open(path, 'rb').read(); w, h = struct.unpack('<II', d[:8]); px = d[len(d) - w * h * 4:]; out = []
+    for y in range(int(h * .08), int(h * .92), step):
+        r = px[y * w * 4:(y + 1) * w * 4]; out += zip(r[0::4 * step], r[1::4 * step], r[2::4 * step])
+    return out
+def changed(a, b): return 1.0 if len(a) != len(b) else sum(1 for p, q in zip(a, b) if abs(p[0] - q[0]) + abs(p[1] - q[1]) + abs(p[2] - q[2]) > 30) / len(a)
+cand, before, earlier = sys.argv[1], sys.argv[2], sys.argv[3:]
+c = mid(cand)
+for e in earlier:
+    d = changed(c, mid(e))
+    if d < .005: print(f'still the same as {e.rsplit("/", 1)[-1]} ({d:.2%} changed)'); sys.exit(1)
+if before == '-': print('first capture, waiting for it to settle'); sys.exit(1)
+d = changed(c, mid(before))
+if d > .02: print(f'still changing ({d:.1%} since the last capture)'); sys.exit(1)
+print(f'drawn and settled ({d:.2%} since the last capture)')
+PY
+  }
+  capture() {  # capture <n> <name>: the settled screenshot of step n while the page holds it
+    local n=$1 name=$2 prev=- k why="" t0 earlier=("$raw/launch.raw")
+    for f in "$raw"/[0-9]*-*.raw; do [ -e "$f" ] && earlier+=("$f"); done
+    sleep 2; t0=$SECONDS
+    for k in $(seq 1 21); do
+      if read_log | grep -q "SIMBA-SMOKE HELD $n "; then bad="$bad $n-$name released before it was drawn and settled ($why);"; return; fi
+      timeout 30 adb exec-out screencap > "$raw/try-$k.raw" || { why='screencap failed'; sleep 1; continue; }
+      if why=$(frame_ok "$raw/try-$k.raw" "$prev" "${earlier[@]}"); then
+        mv "$raw/try-$k.raw" "$raw/$n-$name.raw"; rm -f "$raw"/try-*.raw
+        if read_log | grep -q "SIMBA-SMOKE HELD $n "; then bad="$bad $n-$name released while it was taken;"; fi
+        echo "screenshot $n $name taken after $((SECONDS - t0 + 2)) s: $why"; return
+      fi
+      [ "$prev" = - ] || rm -f "$prev"; prev="$raw/try-$k.raw"
+      [ $((SECONDS - t0)) -ge 20 ] && break
+      sleep 1
+    done
+    [ "$prev" = - ] || mv "$prev" "$raw/$n-$name.raw"; rm -f "$raw"/try-*.raw   # kept only to show what was there
+    bad="$bad $n-$name not drawn and settled within 20 s ($why);"; echo "::error::screenshot $n $name: not drawn and settled within 20 s ($why)"
+  }
   # Android: poll the page's lines often; a new SHOT is taken at once, while the page still holds it (no HELD yet)
   deadline=$((SECONDS + 600)); taken=0; bad=''; beat=$SECONDS
   while [ $SECONDS -lt $deadline ]; do
@@ -90,9 +133,7 @@ else
         [ "$n" = $((taken + 1)) ] || bad="$bad screenshots $((taken + 1))..$((n - 1)) never seen;"
         if printf '%s\n' "$lines" | grep -q "SIMBA-SMOKE HELD $n "; then bad="$bad $n-$name released before it was taken;"
         else
-          timeout 30 adb exec-out screencap > "$raw/$n-$name.raw" || bad="$bad $n-$name screencap failed;"
-          read_log | grep -q "SIMBA-SMOKE HELD $n " && bad="$bad $n-$name released while it was taken;"
-          echo "screenshot $n $name taken"
+          capture "$n" "$name"
         fi
         taken=$n; answer "$n"
       fi
