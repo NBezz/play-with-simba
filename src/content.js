@@ -294,7 +294,9 @@ export const T = {
   miniShort: ['Arcade', 'Игры', 'מיני', 'Jeux'],
   // Node unit tests and the standalone arcade use the full set. Vite defines the edition at build time.
   ...((typeof __SIMBA_NATIVE__ === 'undefined' || __SIMBA_NATIVE__) ? {
-    arcLead: ['Two puzzles at your own pace and four quick drills.', 'Две головоломки без таймера и четыре игры на скорость.', 'שתי חידות בקצב שלכם וארבעה משחקי מהירות.', 'Deux défis à ton rythme et quatre jeux de rapidité.'],
+    arcLead: ['Three puzzles at your pace and four quick drills.', 'Три игры без таймера и четыре на скорость.', 'שלושה אתגרים בקצב שלכם וארבעה משחקי מהירות.', 'Trois défis à ton rythme et quatre jeux de rapidité.'],
+    echoTitle: ['Echo Moves', 'Эхо ходов', 'הד המסעים', 'Écho des coups'],
+    echoSub: ['Watch the moves. Repeat from memory!', 'Запомни и повтори путь фигуры', 'צפו במסעים וחזרו עליהם מהזיכרון', 'Mémorise le trajet et rejoue-le !'],
     skTitle: ['Star Knight', 'Звёздный конь', 'פרש הכוכבים', 'Le cavalier des étoiles'],
     skSub: ['Collect all the stars in the fewest jumps', 'Собери все звёзды за минимум прыжков', 'אספו את כל הכוכבים במינימום קפיצות', 'Attrape toutes les étoiles en un minimum de sauts'],
     skLevel: ['Level {n}', 'Уровень {n}', 'שלב {n}', 'Niveau {n}'],
@@ -316,7 +318,7 @@ export const T = {
     skResume: ['Continue', 'Продолжить', 'להמשיך', 'Continuer'],
     skWinNote: ['Shortest path in {n} jumps', 'Кратчайший путь пройден за {n} {unit}.', 'הדרך הקצרה ביותר ב־{n} קפיצות', 'Chemin optimal en {n} sauts'],
     skTodayDone: ['Daily sky solved', 'Небо дня пройдено', 'שמי היום הושלמו', 'Ciel du jour réussi'],
-    miniAppSub: ['Star Knight, City and four quick games', 'Звёздный конь, город и четыре быстрые игры', 'פרש הכוכבים, העיר וארבעה משחקים קצרים', 'Le cavalier des étoiles, la ville et quatre jeux rapides'],
+    miniAppSub: ['Seven games for memory, speed and tactics', 'Семь игр на память, скорость и тактику', 'שבעה משחקי זיכרון, מהירות וטקטיקה', 'Sept jeux de mémoire, de vitesse et de tactique'],
     miniFirst: ['Try a mini-game', 'Сыграть в мини-игру', 'ננסה מיני־משחק', 'Essayer un mini-jeu'],
     miniInvite: ['Jump like a knight. Catch the stars!', 'Прыгай конём и собирай звёзды!', 'קפצו עם הפרש ואספו כוכבים!', 'Saute avec le cavalier et attrape les étoiles !'],
     skKitten: ['Kitten', 'Котёнок', 'חתלתול', 'Chaton'],

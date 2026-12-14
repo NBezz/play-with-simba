@@ -172,6 +172,9 @@ class DailyController {
       done && !this.practice ? h('button', {type: 'button', class: 'ctl', onclick: () => this.load(this.p, {replay: true})}, ic('retry'), t('dailyAgain')) : null,
       this.practice ? h('button', {type: 'button', class: 'ctl', onclick: () => { this.practice = false; this.theme = null; this.series = null; this.mixed = false; this.repeat = false; this.init(); }}, ic('retry'), t('dailyBack')) : null,
       done ? h('button', {type: 'button', class: 'ctl strong', onclick: () => this.more()}, t('dailyMore'), ic('next')) : null].filter(Boolean));
+    if (typeof __SIMBA_NATIVE__ !== 'undefined' && __SIMBA_NATIVE__ && !this.practice && X.rewardButton)
+      this.actions.append(X.rewardButton(X, {day:this.day, feedback:this.feedback,
+        earned:this.finished && !this.replay && this.rec.state === 'solved'}));
   }
   hint() {
     if (this.finished) return;

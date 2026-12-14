@@ -54,6 +54,7 @@ export default {
   define: {__SIMBA_NATIVE__: JSON.stringify(nativeBuild)},
   resolve: {alias: nativeBuild ? [] : [
     {find: /^\.\/mobile-edition\.js$/, replacement: resolve(import.meta.dirname, 'src/web-edition.js')},
+    {find: /^\.\/echo188\.js$/, replacement: resolve(import.meta.dirname, 'src/web-arcade.js')},
     {find: /^\.\/star-knight\.js$/, replacement: resolve(import.meta.dirname, 'src/web-arcade.js')}
   ]},
   build: {

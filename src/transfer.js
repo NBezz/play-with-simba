@@ -122,7 +122,8 @@ export function merge(a = {}, b = {}) {
   const last = [ca.last, cb.last].find(x => typeof x === 'string' && /^L\d{1,3}$/.test(x)) || '';
   d['simba-city'] = {stars: cs, last, town, day};
   const arcade = {};
-  for (const game of ['eye', 'mate', 'coord', 'color', 'stars']) {
+  for (const game of (typeof __SIMBA_NATIVE__ === 'undefined' || __SIMBA_NATIVE__)
+    ? ['eye', 'mate', 'coord', 'color', 'stars', 'echo'] : ['eye', 'mate', 'coord', 'color', 'stars']) {
     const records = [a['simba-arcade']?.[game], b['simba-arcade']?.[game]].filter(obj);
     if (records.length) arcade[game] = Object.fromEntries(['best', 'n', 'runs'].map(key =>
       [key, Math.max(...records.map(row => count(row[key])))]));

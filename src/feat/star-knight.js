@@ -11,9 +11,48 @@ function read() {
   return {};
 }
 const count = v => Number.isSafeInteger(v) && v >= 0 && v <= 2147483647 ? v : 0;
-const star = '<path fill="#e97c05" stroke="#512450" stroke-width="3" d="M50 6 64 34 96 39 73 61 78 94 50 79 22 94 27 61 4 39 36 34Z"/><path fill="#ffdd46" stroke="#fff2aa" stroke-width="3" d="M50 7 63 34 92 38 70 58 75 87 50 73 25 87 30 58 8 38 37 34Z"/><path fill="#fffbc4" d="M50 8 50 49 11 39 37 35Z"/><path fill="#ffaf13" d="M90 39 50 49 73 85 69 58Z M26 85 50 49 30 58Z"/><path fill="#fff" d="m41 35 3 7 7 2-7 2-3 8-2-8-7-2 7-2Z"/>';
-const rock = '<path fill="#514570" stroke="#211834" stroke-width="5" d="m14 25 23-15 33 3 19 21 1 30-17 19-32 9-27-15-6-25Z"/><path fill="#aa94c2" d="m13 34 23-23 33 3 17 18-9 26-25 18-28-11L9 52Z"/><path fill="#d9bcd8" d="M15 29 37 11 68 14 45 25 34 42 11 45Z"/><path fill="#796390" d="m62 20 12 10-5 16-15-3-5-13ZM25 50l14-3 7 9-6 11-15-4Z"/><circle cx="68" cy="62" r="6" fill="#69577b"/>';
-const horse = '<g stroke="#0e1941" stroke-linejoin="round" stroke-width="4"><path fill="#3de5d9" d="M40 17Q65 7 79 35L71 33Q85 44 86 59L78 53 83 78 52 74Z"/><path fill="#f4fcff" d="M23 80Q25 65 42 54L39 46 29 55Q22 60 16 54L11 47 32 24 31 8Q42 10 47 18L58 12 56 24Q71 32 68 54L72 78Z"/><path fill="#ffce5a" d="M23 74H72L81 85Q83 92 75 92H18Q11 92 14 85Z"/></g><path fill="#93cbf2" d="M39 71Q61 54 53 29Q65 35 65 52L69 71Z"/><path fill="none" stroke="#fff" stroke-width="4" d="M26 80H69"/><circle cx="37" cy="32" r="4" fill="#161937"/><circle cx="38" cy="31" r="1.3" fill="#fff"/><circle cx="20" cy="45" r="2.2" fill="#161937"/><path d="M23 54q8-3 8-7" fill="none" stroke="#161937" stroke-width="2"/>';
+// Broad, high-contrast facets survive a 32 px square. These are separate
+// silhouettes, with no SVG IDs to collide when several copies share a board.
+const star = `
+  <path d="M44 9Q50 0 56 9L68 31 92 35Q101 38 95 49L78 66 81 88Q81 100 71 95L50 84 29 95Q19 100 19 88L22 66 5 49Q-1 38 8 35L32 31Z" fill="#f48524" stroke="#441e53" stroke-width="4"/>
+  <path d="M46 8Q50 2 54 8L66 32 92 36Q98 37 93 43L73 61 77 85Q78 91 72 88L50 76 28 88Q22 91 23 85L27 61 7 43Q2 37 8 36L34 32Z" fill="#ffce34" stroke="#fff5af" stroke-width="4" stroke-linejoin="round"/>
+  <path fill="#fff5a1" d="M50 8V50L9 39 35 34Z"/>
+  <path fill="#fff078" d="M26 86 50 50 50 74ZM50 50 90 40 66 34Z"/>
+  <path fill="#ff9e18" d="M9 40 50 50 29 60ZM50 50 72 60 75 86ZM50 50 66 34 51 9Z"/>
+  <path fill="#fff" d="M37 24Q39 36 50 38 39 40 37 53 35 40 23 38 35 36 37 24Z"/>
+  <circle fill="#fff" cx="59" cy="61" r="3"/>`;
+const rock = `
+  <path fill="#433368" stroke="#181334" stroke-width="5" stroke-linejoin="round" d="M9 43 23 19 47 8 71 13 91 37 93 65 73 86 44 93 17 78 6 60Z"/>
+  <path fill="#9285bb" d="M9 43 23 19 47 8 71 13 89 36 78 63 52 81 24 69 6 60Z"/>
+  <path fill="#c2b7e1" d="M9 43 23 19 47 8 71 13 72 24 46 25 32 45 15 54Z"/>
+  <path fill="#ffe0cf" d="M9 43 23 19 47 8 71 13 46 15 27 24Z"/>
+  <path fill="#675596" d="M90 36 91 63 73 84 52 81 78 63ZM6 60 24 69 44 91 17 78Z"/>
+  <g transform="rotate(22 57 41)">
+    <ellipse cx="58" cy="44" rx="15" ry="12" fill="#dcc5e2"/>
+    <ellipse cx="57" cy="40" rx="15" ry="12" fill="#49356d"/>
+    <path fill="#695386" d="M44 45Q55 32 70 42 61 59 44 45Z"/>
+  </g>
+  <circle cx="30" cy="57" r="8" fill="#d4c3e5"/><circle cx="29" cy="54" r="8" fill="#574576"/>
+  <path fill="#604982" d="M58 65 66 58 72 64 66 71 59 72Z"/>`;
+const horse = `
+  <ellipse cx="50" cy="89" rx="41" ry="8" fill="#101439" opacity=".65"/>
+  <g stroke="#0e1841" stroke-width="4" stroke-linejoin="round">
+    <path fill="#26dfd0" d="M39 21Q61 5 84 29L74 30Q90 39 94 55L81 51Q91 62 88 79L58 73Z"/>
+    <path fill="#f7ffff" d="M23 77Q24 65 41 52L38 44 26 55Q19 59 13 52L8 46Q7 43 12 38L29 20 29 7Q42 8 47 17L58 10 57 23Q67 29 69 46L75 77Z"/>
+    <path fill="#e98335" d="M24 74H73L82 85Q85 92 77 92H19Q11 92 14 85Z"/>
+  </g>
+  <path fill="#038eb1" d="M61 19Q74 26 76 41L85 46 76 45 82 66 73 61 69 40Z"/>
+  <path fill="#b6fff2" d="M49 20Q63 12 77 26L65 22 62 27Z"/>
+  <path fill="#77b4e5" d="M35 71Q61 56 53 29 65 36 65 53L72 72Z"/>
+  <path fill="#c0fdff" d="M32 70Q53 52 49 33L53 29Q61 56 35 71Z"/>
+  <path fill="#ff9177" d="M32 11 40 18 33 20Z"/>
+  <path fill="#243564" d="M31 29 42 26Q39 37 33 34Z"/>
+  <circle cx="36" cy="30" r="1.5" fill="white"/><circle cx="18" cy="43" r="2.4" fill="#17274a"/>
+  <path d="M19 53Q23 53 26 49" fill="none" stroke="#17274a" stroke-width="2.5" stroke-linecap="round"/>
+  <path fill="#ffcc42" d="M25 74H72L80 85H17Z"/>
+  <path fill="#fff7ad" d="M25 74H57L45 85H17Z"/>
+  <path fill="#04bcbe" stroke="#132952" stroke-width="3" d="M50 73 59 81 50 90 41 81Z"/>
+  <path fill="#dcfffc" d="M50 75V81H44Z"/>`;
 const sprite = d => '<svg aria-hidden="true" viewBox="0 0 100 100">' + d + '</svg>';
 
 // One sky for every three consecutive campaign levels. Each badge is drawn
@@ -77,6 +116,32 @@ function skyMap(h, t, sky, total) {
   return {art, name, chain, steps};
 }
 
+// One static layer per sky, behind every route. Star dust stays clear of
+// the edge coordinates and has no hit targets, random redraws or timers.
+function nightSky(seed) {
+  const dust = [[], []];
+  for (let n = 0; n < 78; n++) {
+    const x = 26 + (n * 193 + seed * 53) % 757;
+    const y = 12 + (n * n * 37 + seed * 43 + n * 37) % 756;
+    dust[n % 4 === 0 ? 1 : 0].push('M' + x + ' ' + y + 'h1');
+  }
+  return `<svg focusable="false" viewBox="0 0 800 800" fill="none">
+    <g stroke-linecap="round">
+      <path stroke="#cfedff" opacity=".45" stroke-width="3" d="${dust[0].join('')}"/>
+      <path stroke="currentColor" opacity=".76" stroke-width="5" d="${dust[1].join('')}"/>
+    </g>
+    <g transform="translate(719 22) rotate(-24)" stroke="currentColor">
+      <circle r="134" fill="currentColor" opacity=".085"/>
+      <path d="M-131 23A133 133 0 0 0 114 69" stroke-width="5" opacity=".25"/>
+      <ellipse rx="227" ry="31" cy="26" opacity=".25" stroke-width="5"/>
+      <ellipse rx="249" ry="42" cy="26" opacity=".22" stroke-width="2"/>
+    </g>
+    <path fill="currentColor" opacity=".7" d="M124 32l2 10 9 2-9 2-2 9-2-9-9-2 9-2Z
+      M382 289l2 8 8 2-8 2-2 8-2-8-8-2 8-2ZM78 524l3 12 11 2-11 3-3 12-3-12-11-3 11-2Z
+      M621 707l2 10 10 3-10 2-2 10-2-10-10-2 10-3Z"/>
+  </svg>`;
+}
+
 const coords = (board, sq) => board.xy(sq).map(v => 10*v + 5);
 function position(node, board, sq, flatSprites) {
   if (!flatSprites) { node.style.transform = board.tf(sq); return; }
@@ -84,7 +149,7 @@ function position(node, board, sq, flatSprites) {
   node.style.left = col * 12.5 + '%';
   node.style.top = row * 12.5 + '%';
 }
-function drawPath(board, trail, stars, hint, won, flatSprites) {
+function drawPath(board, trail, stars, hint, won, flatSprites, landing) {
   const pts = trail.map(sq => coords(board, sq));
   const route = '<polyline fill="none" stroke="currentColor" stroke-linejoin="round" stroke-width=".55"' +
     (won || flatSprites ? '' : ' stroke-dasharray="1.2 .75"') + ' points="' + pts.join(' ') + '"/>';
@@ -106,7 +171,15 @@ function drawPath(board, trail, stars, hint, won, flatSprites) {
     guide = '<g transform="translate('+x+' '+y+')" stroke="#ffe092" stroke-width=".65" stroke-linecap="round">' +
       '<path d="M0-4V-7M0 4V7M-4 0H-7M4 0H7M3 3 5 5M-3-3-5-5M3-3 5-5M-3 3-5 5"/></g>';
   }
-  return '<svg viewBox="0 0 80 80">' + route + dots + guide + '</svg>';
+  // Replacing the trace cancels the old effect, even on back-to-back taps.
+  // This layer never holds the controls or changes the knight's position.
+  const pulse = landing ? `<g transform="translate(${x} ${y})">
+    <g class="sk-arrival" fill="none" stroke="${landing === 'star' ? '#ffe275' : 'currentColor'}">
+      <circle r="4.2" stroke-width=".45"/>
+      ${landing === 'star' ? '<path stroke-width=".65" stroke-linecap="round" d="M-5.4 0h-1.4M5.4 0h1.4M0-5.4v-1.4M0 5.4v1.4M-4-4l-1-1M4 4l1 1M4-4l1-1M-4 4l-1 1"/>' : ''}
+    </g>
+  </g>` : '';
+  return '<svg viewBox="0 0 80 80">' + route + dots + guide + pulse + '</svg>';
 }
 
 export class StarKnight {
@@ -160,8 +233,11 @@ export class StarKnight {
       this.tokens.set(pos, node);
     };
     this.route.stars.forEach(sq => token(sq, 'star', star));
-    this.route.blocked.forEach(sq => token(sq, 'rock', rock));
-    this.sky.replaceChildren(this.track, ...this.tokens.values(), this.knight);
+    this.route.blocked.forEach((sq, i) => token(sq, 'rock',
+      '<g transform="rotate(' + [0, -32, 54, 12][i % 4] + ' 50 50)">' + rock + '</g>'));
+    const sky = h('div', {class:'sk-firmament'});
+    sky.innerHTML = nightSky(day ? 4 : chapter % skies.length);
+    this.sky.replaceChildren(sky, this.track, ...this.tokens.values(), this.knight);
     this.status = h('strong', {class:'sk-stage'});
     this.collected = h('b', {dir:'ltr'});
     this.left = h('b', {dir:'ltr'});
@@ -214,7 +290,7 @@ export class StarKnight {
     this.done = pickup && this.remaining.length === 1;
     if (this.done) this.win();
     sound.play(this.done ? 'win' : pickup ? 'right' : 'tap');
-    this.draw();
+    this.draw('', pickup ? 'star' : 'step');
   }
   undo() {
     if (this.done || this.trail.length < 2) return;
@@ -271,7 +347,7 @@ export class StarKnight {
     if (this.reward) this.note.append(h('span', {class:'sk-award'},
       h('bdi', {dir:'ltr', text:'+' + this.reward}), ' ', t('respect')));
   }
-  draw(hint = '') {
+  draw(hint = '', landing = '') {
     const {t, board} = this.X, {stars, blocked, budget} = this.route;
     const current = this.trail.at(-1), left = budget + 1 - this.trail.length;
     this.remaining = stars.filter(sq => !this.trail.includes(sq));
@@ -279,7 +355,7 @@ export class StarKnight {
     position(this.knight, board, current, this.flatSprites);
     for (const sq of stars) this.tokens.get(sq).hidden = !this.remaining.includes(sq);
     this.sky.dataset.state = this.done ? 'won' : left ? 'go' : 'out';
-    this.track.innerHTML = drawPath(board, this.trail, stars, hint, this.done, this.flatSprites);
+    this.track.innerHTML = drawPath(board, this.trail, stars, hint, this.done, this.flatSprites, landing);
     this.progress();
     for (const [sq,el] of board.cells) {
       const can = this.moves.includes(sq);

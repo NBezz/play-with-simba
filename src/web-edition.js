@@ -2,4 +2,5 @@
 import {pieceSVG} from './pieces.js';
 const icons = {city:'wr', eye:'wq', mate:'bk', coord:'wn', color:'bb'};
 export const mobileEdition = false;
+export const rewardButton = null, dressHome = null;
 export const arcadeArt = id => pieceSVG(icons[id], 'mini');

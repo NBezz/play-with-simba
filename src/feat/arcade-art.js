@@ -1,4 +1,4 @@
-// Six small illustrations for the menu. No font, network or shared SVG sprite.
+// Seven small illustrations for the menu. No font, network or shared SVG sprite.
 // The dialog may be open over the arcade hub, so every paint server needs a fresh id.
 let serial = 0;
 const ink = '#211337';
@@ -175,7 +175,21 @@ function wings(g) {
   }
 }
 
-const scenes = {stars: sky, city: town, eye, mate, coord, color};
+// A rook, its two afterimages, and an echo expanding from each side.
+function echo({gold, mint, ice}) {
+  const rook = 'M24 11H36V22H45V11H56V22H65V11H77V33L68 40L72 65L80 73V79H21V72L29 65L33 40L24 33Z';
+  return [
+    path('M-6 25Q-31 44 -6 64M-20 14Q-56 43 -20 75M108 25Q133 44 108 64M122 14Q158 43 122 75', 'none', 5, '#96fff3'),
+    path('M6 32Q-6 44 6 57M96 32Q108 44 96 57', 'none', 6, '#fffab7'),
+    '<g transform="translate(-10 5)" opacity=".52">'+path(rook,'#6b7cff',3)+'</g>',
+    '<g transform="translate(9 -4)" opacity=".66">'+path(rook,mint,3)+'</g>',
+    path(rook,ice,3.5),path('M33 40H68L70 56L39 63Z',mint),
+    line('M33 40H68M29 65H72',ink,3),path('M24 72H77V78H24Z',gold),
+    path('M50 39L55 47L64 49L57 55L58 65L50 60L42 65L43 55L36 49L45 47Z',gold,2.6),
+    glint(76,13,9),glint(14,61,5),dot(99,14,3,'#fff5b0'),dot(90,74,2,'#fff')
+  ].join('');
+}
+const scenes = {echo, stars: sky, city: town, eye, mate, coord, color};
 const palette = {
   gold: ['#fff4a1', '#ffd24e', '#ff9131'],
   ice: ['#ffffff', '#fff5e8', '#a4cafb'],

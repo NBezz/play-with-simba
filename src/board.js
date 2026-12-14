@@ -3,9 +3,10 @@
 import {T, pick, PIECE_NAMES, RU_COLOUR, FR_COLOUR, HE_COLOUR, COLOUR_NAMES} from './content.js';
 import {installPieces, pieceSVG} from './pieces.js';
 import {sound} from './sound.js';
+import {phoneMove} from './feat/motion188.js';
 
 const FILES = 'abcdefgh';
-const reduced = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
+const reduced = () => (typeof __SIMBA_NATIVE__ !== 'undefined' && __SIMBA_NATIVE__ && (document.hidden || !!document.documentElement.dataset.lite)) || matchMedia('(prefers-reduced-motion: reduce)').matches;
 const inArcadeRun = root => !!root?.closest?.('[data-arcade="run"]');
 
 export function pieceLabel(piece, lang) {
@@ -173,6 +174,7 @@ export class Board {
   }
 
   set({chess, orientation = this.orientation, interactive, mover, last} = {}) {
+    if (typeof __SIMBA_NATIVE__ !== 'undefined' && __SIMBA_NATIVE__ && ((chess && chess !== this.chess) || orientation !== this.orientation || reduced())) this.stopFlight?.();
     if (this.cue && ((chess && chess !== this.chess) || orientation !== this.orientation)) this.clearCue();
     // A promotion belongs to one live position. A lesson change, undo or timeout cancels it.
     if (!this.promo.hidden && (interactive === false || (chess && chess !== this.chess) ||
@@ -328,6 +330,8 @@ export class Board {
       if (best) { promotions.push({from: best[0], to: sq, el: best[1], code}); old.delete(best[0]); now.delete(sq); }
     }
     const capturedAt = new Map([...old].map(([sq, el]) => [sq, el]));
+    // Position matching stays identical. App motion owns only the resulting transitions.
+    if (typeof __SIMBA_NATIVE__ !== 'undefined' && __SIMBA_NATIVE__ && !this.silent) return phoneMove(this, next, moves, promotions, capturedAt, now, animate, sound);
     // castling is staged: the king steps aside first, then the rook vaults over him
     const kingMove = moves.length === 2 ? moves.find(m => m.el.dataset.code[1] === 'k' && Math.abs(FILES.indexOf(m.from[0]) - FILES.indexOf(m.to[0])) === 2) : null;
     const rookWait = kingMove ? (kingMove.el.dragFrom ? 90 : this.duration(kingMove.from, kingMove.to) * .6) : 0;
@@ -759,6 +763,10 @@ export class Board {
       if (ev.pointerId !== e.pointerId) return;
       if (!dragging && Math.hypot(ev.clientX - start.x, ev.clientY - start.y) < 6) return;
       if (!dragging) {
+        if (typeof __SIMBA_NATIVE__ !== 'undefined' && __SIMBA_NATIVE__) {
+          this.stopFlight?.();
+          el.getAnimations().forEach(a => a.cancel());
+        }
         dragging = true;
         if (this.selected !== sq) this.select(sq);
         el.classList.add('dragging');
@@ -798,6 +806,7 @@ export class Board {
         el.dragFrom = el.style.transform;
         if (options.some(m => m.promotion) && !this.autoQueen) {
           el.style.transform = this.tf(sq);
+          if (typeof __SIMBA_NATIVE__ !== 'undefined' && __SIMBA_NATIVE__) delete el.dragFrom;
           return this.askPromotion(sq, target);
         }
         this.selected = null; this.targets = [];
@@ -806,6 +815,7 @@ export class Board {
       // not a legal square: return home
       const from = el.style.transform;
       el.style.transform = this.tf(sq);
+      if (typeof __SIMBA_NATIVE__ !== 'undefined' && __SIMBA_NATIVE__ && reduced()) return;
       this.run(el, [{transform: from}, {transform: this.tf(sq)}], {duration: 220});
     };
     window.addEventListener('pointermove', move, {passive: false});

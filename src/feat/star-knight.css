@@ -16,44 +16,51 @@
   --sk-dawn:#a55045; --sk-glint:#ffcf83; --sk-orbit:#a6fff7;
 }
 #simba-app[data-sk-sky=comet]{
-  --sk-edge:#3156a2; --sk-night:#132452; --sk-haze:#77539e;
-  --sk-dawn:#97623b; --sk-glint:#ffe18d; --sk-orbit:#ffedab;
+  --sk-edge:#394fba; --sk-night:#131949; --sk-haze:#7648a9;
+  --sk-dawn:#ae4b65; --sk-glint:#ffe18d; --sk-orbit:#8cfff3;
 }
 #simba-app[data-level=stars] #board-host .board{
-  background:radial-gradient(ellipse at 96% 12%,var(--sk-dawn),transparent 58%),linear-gradient(135deg,var(--sk-edge),var(--sk-night) 54%,var(--sk-haze));
-  box-shadow:0 0 0 2px #a6f7ff50,0 5px 18px #03092575;
+  background:
+    radial-gradient(ellipse 42% 54% at 90% 2%,var(--sk-dawn),transparent 80%),
+    radial-gradient(ellipse 56% 41% at 4% 96%,var(--sk-haze),transparent 90%),
+    linear-gradient(132deg,var(--sk-edge),var(--sk-night) 40%,#171842 63%,var(--sk-edge));
+  box-shadow:0 0 0 1px #b2dcffa1,0 0 0 3px #080e38,0 6px 16px #03092575;
 }
 #simba-app[data-level=stars] #board-host .square{
-  background:linear-gradient(145deg,#5eace941,#508cd242)!important;
-  border:0;border-radius:0;box-shadow:inset 0 0 0 .5px #dcefff25;color:white;outline-offset:-3px;cursor:default;
+  background:linear-gradient(152deg,#8acbff57,#6296ef38)!important;
+  border:0;border-radius:0;box-shadow:inset 0 1px 0 #edfdff30,inset 0 -1px 0 #0c093435;color:white;outline-offset:-3px;cursor:default;
 }
-#simba-app[data-level=stars] #board-host .square.dark{background:linear-gradient(145deg,#08173886,#060c2c78)!important}
+#simba-app[data-level=stars] #board-host .square.dark{background:linear-gradient(150deg,#070e3470,#0509229e)!important}
 #simba-app[data-level=stars] #board-host .square::before{display:none}
 #simba-app[data-level=stars] #board-host .square:focus-visible{outline:3px solid #fff}
-#simba-app[data-level=stars] #board-host .square .coord{opacity:.72;color:#effcff;font-weight:600;text-shadow:none}
+#simba-app[data-level=stars] #board-host .square .coord{opacity:.96;color:#fff;font-weight:700;text-shadow:0 1px 2px #02062b}
 #simba-app[data-level=stars] #board-host .sq-name{display:none}
-#simba-app[data-level=stars] #board-host .square[data-sk-move]{cursor:pointer;box-shadow:inset 0 0 0 1px #c8eaff73}
+#simba-app[data-level=stars] #board-host .square[data-sk-move]{cursor:pointer;box-shadow:inset 0 0 0 1px #bcfff58a,inset 0 0 10px #5ffde32e}
 #simba-app[data-level=stars] #board-host .square[data-sk-move]::after{
-  content:'';position:absolute;inset:8%;box-sizing:border-box;border:2px solid var(--sk-orbit);border-radius:50%;
-  background:#aefff519;box-shadow:0 0 0 1px #0e1a53a1;pointer-events:none;
+  content:'';position:absolute;inset:7%;box-sizing:border-box;border:2px solid var(--sk-orbit);border-radius:50%;
+  background:radial-gradient(circle,#2a479144 40%,#78ffe732);
+  box-shadow:0 0 0 1px #0e1a53a1,inset 0 0 0 1px #10234e73;pointer-events:none;
 }
-#simba-app[data-level=stars] #board-host .square[data-sk-hint]::after{border-color:white;border-width:3px;background:#72fdef5e}
+#simba-app[data-level=stars] #board-host .square[data-sk-hint]::after{border-color:#fff;border-width:3px;background:#febe4354}
 #simba-app[data-level=stars] #board-host .square[data-sk-hint]{outline:3px dashed #fff39d}
-.sk-sky,.sk-trace{position:absolute;inset:0;pointer-events:none}
-.sk-sky{
-  z-index:2;overflow:hidden;
-  background-image:radial-gradient(1px 1px at 33% 65%,#c1fbff8c 80%,transparent),radial-gradient(1px 1px at 76% 22%,#fce79088 70%,transparent),radial-gradient(1.5px 1.5px at 12% 13%,#fff7 60%,transparent);
-  background-size:19% 24%,33% 23%,27% 39%;
-}
+.sk-sky,.sk-trace,.sk-firmament{position:absolute;inset:0;pointer-events:none}
+.sk-sky{z-index:2;overflow:hidden}
+.sk-firmament{color:var(--sk-glint)}
+.sk-firmament svg{display:block;width:100%;height:100%}
+html[data-lite] .sk-firmament{display:none}
+.sk-arrival{opacity:0}
 .sk-trace{color:var(--sk-orbit)}
 .sk-sky[data-state=won] .sk-trace{color:#ffdc6f}
-.sk-sky[data-state=won]{box-shadow:inset 0 0 0 3px #ffe387}
+.sk-sky[data-state=won]{box-shadow:inset 0 0 0 3px #ffe387,inset 0 0 24px #ffa22255}
 .sk-trace svg,.sk-token svg{display:block;width:100%;height:100%}
 .sk-token{position:absolute;left:0;top:0;height:12.5%;width:12.5%;display:grid;place-items:center}
 .sk-sky [hidden],.sk-actions [hidden],.sk-links [hidden]{display:none!important}
-.sk-token.sk-star svg{width:74%;height:74%}
-.sk-token.sk-rock svg{width:70%;height:70%}
-.sk-knight svg{width:97%;height:97%}
+.sk-star{background:radial-gradient(circle,#ffbd3370 5%,#ffbe311f 45%,transparent 69%)}
+.sk-token.sk-star svg{width:72%;height:72%}
+.sk-token.sk-rock svg{width:75%;height:75%}
+.sk-knight{background:radial-gradient(circle,#6effebcb 10%,#2beaef52 51%,transparent 72%)}
+.sk-knight svg{width:98%;height:98%}
+.sk-rail .sk-fill{box-shadow:0 0 5px #ffc75969}
 .sk-heading,.sk-actions,.sk-links{display:flex;gap:.5rem;align-items:center;flex-wrap:wrap}
 .sk-heading{justify-content:space-between}
 #simba-app[data-level=stars] .sk-heading .panel-title{margin:0;line-height:1.16;letter-spacing:.01em;font-size:clamp(1.15rem,4.4vw,1.6rem)}
@@ -149,10 +156,17 @@
 }
 @media (prefers-reduced-motion:no-preference){
  html:not([data-lite]) .sk-knight{transition:transform .18s cubic-bezier(.22,.7,.12,1)}
- html:not([data-lite]):not([data-app]) .sk-star svg{animation:sk-appear .24s ease-out backwards}
- html:not([data-lite]):not([data-app]) .sk-sky[data-state=won] .sk-knight svg{animation:sk-win .36s ease-in-out}
- html:not([data-lite]):not([data-app]) .sk-strip[data-state=won] .sk-emblem{animation:sk-badge .32s ease-out}
+ html:not([data-lite]) .sk-arrival{transform-box:fill-box;transform-origin:center;animation:sk-landing .34s ease-out}
+ html:not([data-lite]) .sk-star svg{animation:sk-appear .22s ease-out backwards}
+ html:not([data-lite]) .sk-sky[data-state=won] .sk-knight svg{animation:sk-win .36s ease-in-out}
+ html:not([data-lite]) .sk-strip[data-state=won] .sk-emblem{animation:sk-badge .32s ease-out}
+ html:not([data-lite]) .sk-fill{transition:width .18s ease-out}
  html:not([data-lite])[data-app] .sk-knight{transition-duration:.12s}
+}
+@keyframes sk-landing{
+  0%{transform:scale(.72);opacity:.6}
+  24%{opacity:1}
+  100%{transform:scale(1.4);opacity:0}
 }
 @keyframes sk-appear{from{transform:scale(.58) rotate(-16deg);opacity:.55}}
 @keyframes sk-win{50%{transform:translateY(-14%) rotate(8deg)}}

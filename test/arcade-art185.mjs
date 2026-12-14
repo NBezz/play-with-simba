@@ -6,7 +6,7 @@ import {arcadeArt} from '../src/feat/arcade-art.js';
 import {T, LANGS} from '../src/content.js';
 
 const games = {
-  stars: ['skTitle', 'skSub'], city: ['cityTitle', 'cityStart'],
+  echo: ['echoTitle', 'echoSub'], stars: ['skTitle', 'skSub'], city: ['cityTitle', 'cityStart'],
   eye: ['arcEye', 'arcEyeSub'], mate: ['arcMate', 'arcMateSub'],
   coord: ['arcCoord', 'arcCoordSub'], color: ['arcColor', 'arcColorSub']
 };
@@ -55,7 +55,7 @@ for (const [g, strings] of Object.entries(games)) {
     lowestContrast = Math.min(lowestContrast, ratio);
   }
 }
-assert.equal(foregrounds.size, 6);
+assert.equal(foregrounds.size, 7);
 assert.ok(bytes < 20 * 1024, 'Keep menu illustrations under 20 KiB');
 for (const g of ['unknown', 'constructor', '__proto__', '<script>']) assert.equal(arcadeArt(g), '');
 const compact = styles('.mini-dialog .arc-card small:not(.arc-best)');
@@ -66,5 +66,5 @@ css.walkDecls(d => {
   if (/animation/.test(d.prop)) assert.doesNotMatch(d.value, /infinite/);
   if (d.prop === 'filter') assert.equal(d.value, 'none');
 });
-console.log('6 arcade illustrations, %d bytes, %d independent paint IDs, minimum base contrast %s:1',
+console.log('7 arcade illustrations, %d bytes, %d independent paint IDs, minimum base contrast %s:1',
   bytes, idSet.size, lowestContrast.toFixed(2));

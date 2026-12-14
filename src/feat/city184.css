@@ -118,3 +118,104 @@ html[data-lite] .city-stage .city-svg *, html[data-lite] .city-kit .city-tool {
   html[data-app=android] #simba-app[data-mode=city] .city-kit:not(.town) { margin-block: .15rem 0; row-gap: .35rem; }
   html[data-app=android] #simba-app[data-mode=city] .city-kit:not(.town) + .puzzle-actions { margin-top: .15rem; }
 }
+
+/* The harbour takes the top 80 of the scene's 812 units. All glass,
+   lights and wakes are decorative. Keep the SVG's projection and its
+   original pointer surface, including the roofs along the top rank. */
+.city-stage {
+  position: relative;
+  isolation: isolate;
+  box-shadow: 0 0 0 1px #523d7670, 0 3px 0 #423260, 0 7px 16px #130f332f;
+}
+html[data-theme=night] .city-stage {
+  box-shadow: 0 0 0 1px #cebcff99, 0 3px 0 #241538, 0 7px 16px #09092363;
+}
+.city-stage::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  pointer-events: none;
+  box-shadow: inset 0 1px 0 #fff8, inset 0 -1px 0 #31244780;
+  background: linear-gradient(180deg, #fff2, transparent 5.4%, #fbeaba1f 5.6%, transparent 9.8%);
+}
+html[data-theme=night] .city-stage::after {
+  background:
+    radial-gradient(ellipse 20% 6% at 66% 0, #ea99fc44, transparent),
+    radial-gradient(ellipse 17% 5% at 22% 0, #539efa4a, transparent),
+    linear-gradient(180deg, transparent 5.2%, #9eacff29 5.6%, transparent 9.8%);
+}
+.city-stage .city-waterfront > circle {
+  stroke: #fff9d54f;
+  stroke-width: 21;
+  paint-order: stroke;
+}
+.city-stage .city-waterfront > g > path:last-child { fill: #ff4b67; stroke: #ffab76; stroke-width: 1.6 }
+.city-stage .city-waterfront ~ circle[r="5"] {
+  stroke: #fff5d566;
+  stroke-width: 16;
+  paint-order: stroke;
+}
+html[data-theme=night] .city-stage .city-waterfront ~ circle[r="5"] {
+  fill: #fffaca;
+  stroke: #ffcd605c;
+  stroke-width: 22;
+}
+.city-stage .city-waterfront > path[stroke="#f6fcff"] {
+  opacity: .72;
+  stroke: #adfff8;
+}
+.city-stage .city-svg .city-heart path {
+  fill: #ec2857;
+  stroke-width: 6;
+  paint-order: stroke;
+  stroke-linejoin: round;
+}
+.city-stage .city-need rect { fill: #fffbea; stroke-width: 4 }
+.city-stage .city-need > path:first-of-type { fill: #fffbea }
+.city-stage [data-city-label] > circle:first-child {
+  stroke: #ffe7b0; stroke-width: 2;
+}
+.city-stage .city-aim > rect:last-child { stroke-width: 6 }
+.city-stage .city-aim > rect[opacity=".35"] { opacity: .44 }
+.city-stage .city-aim .ghost { opacity: .77 }
+.city-stage [data-city-route] > path + path { stroke-width: 6.75 }
+.city-stage .city-svg .selected-base { stroke: #36245b }
+html[data-theme=night] .city-stage .city-svg .selected-base { stroke: #fff4ac }
+.city-stage .city-svg .near { fill: #ff9842; stroke: #ffbc71; stroke-width: 5 }
+.city-stage .city-svg .wave { stroke-width: 6.5 }
+.city-stage .city-svg :is(.steam,.beam,.skater,.spin,.bubble,.heart) { animation-iteration-count: 1 }
+
+/* These are one-shot, local accents. Only the boat's inner paths move:
+   the parent group's translation still places it in the correct harbour. */
+@media (prefers-reduced-motion: no-preference) {
+  html:not([data-lite]) .city-stage .city-waterfront > g > path {
+    animation: citySail188 2.3s ease-in-out;
+  }
+  html:not([data-lite]) .city-stage .city-waterfront > circle + path + path {
+    animation: cityRipple188 1.8s ease-in-out;
+  }
+  html:not([data-lite]) .city-stage [data-city-route] > path + path {
+    animation: cityRoute188 .68s ease-out;
+  }
+  html:not([data-lite]) .city-stage .city-svg.won .city-heart {
+    animation: cityLove188 .54s cubic-bezier(.26,.67,.36,1) both;
+  }
+}
+@keyframes citySail188 {
+  28% { transform: translate(-5px, -2.5px) }
+  58% { transform: translate(-8px, 1px) }
+}
+@keyframes cityRipple188 {
+  24% { transform: translateX(5px); opacity: .46 }
+  68% { transform: translateX(-4px); opacity: 1 }
+}
+@keyframes cityRoute188 {
+  from { stroke-dashoffset: 30 }
+  to { stroke-dashoffset: 0 }
+}
+@keyframes cityLove188 {
+  0% { transform: scale(.8) }
+  48% { transform: scale(1.28) translateY(-4px) }
+  100% { transform: none }
+}

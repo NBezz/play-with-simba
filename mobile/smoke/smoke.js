@@ -152,6 +152,14 @@
     if (document.fonts && document.fonts.ready) await document.fonts.ready;
     await shot('home', function () { var hero = q('#simba-app .hero'); return mode() === 'home' && hero && hero.offsetHeight > 0 && (q('.start-buttons:not([hidden])') || q('.first-run')); });
     offlinePage();
+    var cat = q('.sunset188 img.champ188');
+    check('home portrait is loaded locally', cat && await until(function () { return cat.naturalWidth > 0 && cat.getBoundingClientRect().width > 60; }, 3500));
+    var album = q('.rw188-home');
+    if (album) album.click();
+    check('daily collection: three sets of six pins', !!q('.rw188-gallery[open]') && document.querySelectorAll('.rw188-gallery .rw188-pin').length === 6 && /[/]18/.test(q('.rw188-gallery header bdi').textContent));
+    var leave = q('.rw188-gallery .rw188-close');
+    if (leave) leave.click();
+    check('daily collection closes without leaving home', !!leave && mode() === 'home' && !q('.rw188-gallery[open]'));
     var P = window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.Preferences;
     if (P) { try { await P.set({key: 'smoke', value: 'ok'}); var r = await P.get({key: 'smoke'}); check('the app keeps its own copy of the progress', r && r.value === 'ok', JSON.stringify(r)); } catch (e) { check('the app keeps its own copy of the progress', false, String(e)); } }
     else check('the app keeps its own copy of the progress', false, 'no Preferences plugin');
@@ -179,15 +187,16 @@
     } else check('City on the Board: a level is won', false, 'the city did not open');
     // Open the actual menu and play with the main board buttons, including a failed landing.
     q('[data-mode-tab=arcade]').click();
-    var menuReady = function () { return document.querySelectorAll('.mini-dialog [data-mini] .start-icon svg').length === 6; };
-    check('six illustrated mini games', await until(menuReady, 5000));
+    var menuReady = function () { return document.querySelectorAll('.mini-dialog [data-mini] .start-icon svg').length === 7; };
+    check('seven illustrated mini games', await until(menuReady, 5000));
     await shot('arcade', menuReady);
     var cards = document.querySelectorAll('.mini-dialog [data-mini]');
     var hit = Array.prototype.every.call(cards, function (card) {
+      card.scrollIntoView({block:'nearest', behavior:'instant'});
       var box = card.getBoundingClientRect(), x = box.left + box.width / 2, y = box.top + box.height / 2;
       return box.width >= 44 && box.height >= 44 && card.contains(document.elementFromPoint(x, y));
     });
-    check('six tappable mini games on the test phone', hit && cards.length === 6);
+    check('seven tappable mini games on the test phone', hit && cards.length === 7);
     var btn = q('.mini-dialog [data-mini=stars]'); if (btn) btn.click();
     var sky = function () { return mode() === 'arcade' && X() && X().route && q('.sk-sky .sk-knight') && q('.square[data-sk-move]'); };
     if (await until(sky, 15000)) {
@@ -212,6 +221,24 @@
       q('.sk-all').click();
       check('Star Knight: return to hub', await until(function () { return !q('.sk-sky') && q('.arc-hub [data-arc=coord]'); }, 3000));
     } else check('Star Knight opens', false, 'mode=' + mode() + ' hash=' + location.hash);
+    var echoButton = q('.arc-hub [data-arc=echo]');
+    if (echoButton) echoButton.click();
+    var watching = await until(function () { return X() && X().sub === 'echo' && q('.echo-surface') && X().phase === 'watch'; }, 4500);
+    check('Echo Moves: introduction', watching);
+    if (watching) {
+      var echo = X(), route = echo.route.path;
+      var turn = await until(function () { return echo.phase === 'play'; }, 14000);
+      check('Echo Moves: demonstration finishes', turn && route.length >= 3 && echo.index === 0);
+      if (turn) {
+        for (var i = 1; i < route.length; i++) { tap(route[i]); await wait(190); }
+        var progress = JSON.parse(localStorage.getItem('simba-arcade') || '{}');
+        check('Echo Moves: replay with taps and keep both records', echo.phase === 'won' && progress.echo && progress.echo.best >= echo.level && progress.stars && progress.stars.best > 0);
+        var advance = q('button.echo-next'); if (advance) advance.click();
+        check('Echo Moves: new pattern', echo.phase === 'watch' && echo.route.path !== route);
+      }
+      var leaveEcho = q('button.echo-all'); if (leaveEcho) leaveEcho.click();
+      check('Echo Moves: leaving cancels the demonstration', await until(function () { return !q('.echo-surface') && q('.arc-hub [data-arc=stars]') && !q('[data-echo]'); }, 3500));
+    }
     // the board's styles reached the squares (whether the phone really paints them, the screenshots show)
     var dark = q('#board-host .square.dark'), cs = dark ? getComputedStyle(dark) : null;
     check('the board squares have their colours', cs && (cs.backgroundImage !== 'none' || !/rgba\(0, 0, 0, 0\)|rgb\(0, 0, 0\)/.test(cs.backgroundColor)), cs ? cs.backgroundImage.slice(0, 60) : 'no dark square');

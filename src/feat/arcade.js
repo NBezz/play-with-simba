@@ -1,6 +1,7 @@
 // Timed drills share one board. City uses a separate controller.
 import {squareDeck, positionDeck, mateDeck, isLight, hangingTargets, drillGoal} from './arcade-drills.js';
 import {StarKnight} from './star-knight.js';
+import {EchoMoves} from './echo188.js';
 export default X => {
 const {$, Chess, app, board, boardHost, confetti, h, head, ic, lang, loadTheme, panel, arcadeArt, respect, setMode, sound, t, uciMove} = X;
 const missions = (typeof __SIMBA_NATIVE__ === 'undefined' || __SIMBA_NATIVE__) && X.mobileEdition !== false;
@@ -121,6 +122,8 @@ class ArcadeController {
       h('button', {type: 'button', class: 'arc-card g-city', 'data-arc': 'city', onclick: () => setMode('city')},
         pc('city'), h('span', {}, h('strong', {text: t('cityTitle')}), h('small', {text: t('cityStart')}))),
       this.card('eye'), this.card('mate'), this.card('coord'), this.card('color')));
+    if (typeof __SIMBA_NATIVE__ !== 'undefined' && __SIMBA_NATIVE__) panel.querySelector('.arc-hub').prepend(h('button', {type: 'button', class: 'arc-card g-echo', 'data-arc': 'echo', onclick: () => setMode('arcade', {puzzle: 'echo'})},
+        pc('echo'), h('span', {}, h('strong', {text: t('echoTitle')}), h('small', {text: t('echoSub')}))));
   }
   headFor(g, title, meta) {
     head.replaceChildren(h('p', {class: 'kicker', text: t('arcKicker', {name: t(GAMES[g].name)})}), h('h2', {class: 'panel-title question arc-ask', 'aria-live': 'polite'}, title), meta || '');
@@ -380,5 +383,6 @@ class ArcadeController {
     if (record && !reduced()) confetti(box);
   }
 }
+if (missions) return {ArcadeController, StarKnight, EchoMoves, $arcade: true};
 return {ArcadeController, StarKnight, $arcade: true};
 };

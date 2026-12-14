@@ -1,0 +1,181 @@
+/* The top and bottom glass are under transparent Android status/navigation bars.
+   Older WebViews with native insets see the same colour in windowBackground. */
+html[data-app=android]::before,html[data-app=android]::after{
+  content:"";position:fixed;inset-inline:0;pointer-events:none;z-index:101;background:#100824
+}
+html[data-app=android]::before{top:0;height:env(safe-area-inset-top,0px)}
+html[data-app=android]::after{bottom:0;height:env(safe-area-inset-bottom,0px)}
+html[data-app] .topbar{background:#100824;border-block-end:1px solid #c3bcff24}
+html[data-app] .langs{gap:2px}
+html[data-app] .langs :is(a,span){min-height:40px;min-width:36px;display:grid;place-items:center;line-height:1}
+html[data-app] .mode-tabs{gap:4px}
+#simba-app .mode-tabs button[data-mode-tab]{
+  border-radius:11px;clip-path:none;border:1px solid #9380bb66;
+  box-shadow:inset 0 1px #ffffff16,inset 0 -2px #1009274d
+}
+#simba-app .mode-tabs button[aria-current=page]{
+  color:#251232;background:linear-gradient(140deg,#ffe088,#ff925a 62%,#ff7481);
+  border-color:#ffd7a9
+}
+#simba-app .play-area :is(.hud,.board-controls > .ctl){
+  border-radius:13px;clip-path:none
+}
+#simba-app .play-area .board-controls > .ctl{min-height:44px}
+#simba-app[data-mode=home] .hero{
+  display:grid;overflow:visible;isolation:auto;
+  padding:0 0 1rem;margin-block-start:.65rem;align-items:start
+}
+html[data-app] #simba-app[data-mode=home] .hero::before,
+html[data-app] #simba-app[data-mode=home] .hero::after,
+html[data-app] #simba-app[data-mode=home] .hero .hero-stars{content:none;display:none}
+#simba-app .hero-text{display:flex;flex-direction:column;container-type:inline-size}
+#simba-app .hero-text > .lede{display:none}
+#simba-app .sunset188{
+  position:relative;isolation:isolate;display:grid;align-items:center;
+  min-block-size:clamp(146px,49cqw,254px);overflow:hidden;
+  background:#32225d;
+  border:1px solid #f3a9c980;border-radius:23px;
+  box-shadow:inset 0 1px #ffe6b266,0 5px 0 #0a062533;
+  padding:12px 0 30px
+}
+.sunset188::before{
+  content:"";position:absolute;inset:0;z-index:-1;
+  background:linear-gradient(90deg,#1b114dbd,#220c451a 64%),
+    linear-gradient(0deg,#140c35af,transparent 32%),
+    url('../art/ashdod-sunset-small.webp') 50% 53%/cover no-repeat
+}
+.sunset188:dir(rtl)::before{transform:scaleX(-1)}
+#simba-app .sunset188 #title{
+  position:relative;z-index:1;color:white;min-width:0;width:56%;margin:0;
+  padding:0;padding-inline-start:5cqw;justify-items:start;
+  transform:none;letter-spacing:normal
+}
+#simba-app .sunset188 .t-a{
+  font-size:clamp(1.42rem,7.7cqw,2.8rem);letter-spacing:.015em;
+  text-shadow:0 2px #922957,0 4px #321747,0 6px 12px #1c103fcc;
+  line-height:1.12;overflow-wrap:anywhere
+}
+#simba-app .sunset188 .t-b{
+  font-size:clamp(2.2rem,13cqw,5.3rem);margin:.04em 0 0;
+  background-image:linear-gradient(180deg,#fff8bd 14%,#ffdd70 46%,#ff8950 77%,#fd5c77);
+  filter:drop-shadow(0 2px 0 #88274c) drop-shadow(0 3px 0 #2c143a);
+  padding-inline:.025em .19em;line-height:1.2
+}
+#simba-app:lang(ru) .sunset188 .t-b{font-size:clamp(2rem,11cqw,4.55rem)}
+#simba-app:lang(he) .sunset188 .t-b{font-size:clamp(2.5rem,15cqw,5.6rem)}
+#simba-app .sunset188 .kicker{
+  position:absolute;inset:auto 0 0;z-index:2;
+  margin:0;display:block;clip-path:none;transform:none;background:#180f38df;
+  text-align:center;letter-spacing:.065em;color:#fff0cc;
+  font:700 clamp(.68rem,3cqw,.86rem)/1.32 var(--display);
+  padding:.34em .55em;text-shadow:none;overflow-wrap:anywhere
+}
+.champ188{
+  display:block;position:absolute;inline-size:46%;block-size:94%;inset-inline-end:0;
+  inset-block-end:6px;object-fit:contain;object-position:bottom center;pointer-events:none;
+  filter:drop-shadow(-3px 5px 0 #2a12357a)
+}
+.glint188{
+  display:block;width:5.5%;aspect-ratio:1;position:absolute;top:12%;inset-inline-start:50%;
+  background:#fff9b4;clip-path:polygon(50% 0,62% 36%,100% 50%,62% 62%,50% 100%,38% 62%,0 50%,38% 36%)
+}
+#simba-app .hero-text .rw188-home{
+  margin-block:10px 0;align-self:stretch;min-height:45px;
+  background:linear-gradient(96deg,#342567,#221a4c 65%,#342152);
+  color:#fff7e3;border-color:#bb94ed99;gap:.6rem;border-radius:15px
+}
+#simba-app .rw188-home bdi{margin-inline-start:auto}
+#simba-app .rw188-home::after{content:'';width:.5em;height:.5em;border-top:2px solid #ffd18b;border-inline-end:2px solid #ffd18b;transform:rotate(45deg)}
+#simba-app .rw188-home:dir(rtl)::after{transform:rotate(-45deg)}
+#simba-app .hero .first-run{border:0;background:none;box-shadow:none;padding:0 1px;margin:1.05rem 0 0}
+#simba-app .hero .first-run h2{
+  font:800 clamp(1.07rem,5.1cqw,1.35rem)/1.18 ui-rounded,system-ui,sans-serif;
+  text-wrap:balance;margin:0 0 .8rem;text-align:center
+}
+#simba-app .first-run .text-link{display:block;margin:4px auto 0;font-weight:650;min-height:44px;text-underline-offset:.23em}
+#simba-app .hero .start-buttons{margin-block-start:13px}
+#simba-app .hero :is(.first-run-row,.start-buttons){gap:11px}
+#simba-app .hero .start-buttons .start{grid-column:auto}
+#simba-app .hero .start-buttons .start.hw{grid-column:1/-1}
+#simba-app[data-mode=home] .hero-text .start{
+  --plinth:#9386d9;--copy:#fcf9ff;
+  --light:#473873;--deep:#2e2159;--shadow:#1b0f37;
+  display:flex;align-items:center;gap:.7rem;min-width:0;
+  isolation:isolate;clip-path:none;border-radius:19px;
+  padding:.62rem .76rem;min-height:78px;
+  color:var(--copy);background:radial-gradient(ellipse 38% 120% at 12% 0%,#fff2,transparent),linear-gradient(130deg,var(--light),var(--deep));
+  border:1px solid var(--plinth);box-shadow:inset 0 2px #fff3,inset 0 -4px #14104424,0 3px var(--shadow);
+  animation:none;-webkit-tap-highlight-color:transparent;touch-action:manipulation
+}
+#simba-app[data-mode=home] .hero-text .start::after{display:none;animation:none}
+#simba-app[data-mode=home] .hero-text .start:active{transform:translateY(2px) scale(.986);box-shadow:inset 0 3px #1d113833,0 1px var(--shadow)}
+#simba-app[data-mode=home] .hero-text .start.play{
+  --light:#ffda79;--deep:#ff805e;--copy:#291333;--plinth:#ffe3a9;--shadow:#a13a50
+}
+#simba-app[data-mode=home] .hero-text .start.learn{
+  --light:#a6ffdb;--deep:#55dbe7;--copy:#112840;--plinth:#d8fff8;--shadow:#19788e
+}
+#simba-app[data-mode=home] .hero-text .start.minis{
+  --light:#6846b1;--deep:#392478;--copy:#fffafb;--plinth:#c9a2fc;--shadow:#2c1660
+}
+#simba-app[data-mode=home] .hero-text .start.daily{
+  --light:#324687;--deep:#243062;--copy:#fffafb;--plinth:#7baffc;--shadow:#19244c
+}
+#simba-app[data-mode=home] .hero-text .start :is(strong,small){color:inherit;opacity:1;overflow-wrap:anywhere;text-shadow:none;text-transform:none;letter-spacing:normal}
+#simba-app[data-mode=home] .hero-text .start strong{font:800 clamp(1.02rem,4.45cqw,1.26rem)/1.17 ui-rounded,system-ui,sans-serif}
+#simba-app[data-mode=home] .hero-text .start small{font:500 clamp(.85rem,3.66cqw,.95rem)/1.26 ui-rounded,system-ui,sans-serif}
+#simba-app[data-mode=home] .hero-text .start > span:last-child{min-width:0}
+#simba-app[data-mode=home] .hero-text .start .start-icon{
+  width:clamp(46px,15cqw,65px);height:auto;flex:none;margin:0;aspect-ratio:1;box-shadow:none;background:none
+}
+#simba-app[data-mode=home] .hero-text .start .start-icon svg{
+  width:100%;height:100%;filter:drop-shadow(0 2px 0 #1311304d);transform:none
+}
+@media(max-width:899px){
+  #simba-app[data-mode=home] .hero{grid-template-columns:minmax(0,1fr);gap:0}
+  #simba-app[data-mode=home] .hero-side{display:none}
+}
+@media(max-width:365px){
+  html[data-app] .topbar{padding-inline:6px;gap:3px}
+  html[data-app] .langs :is(a,span){min-width:30px;padding-inline:.36rem}
+  #simba-app[data-mode=home] .hero-text .start{gap:.44rem;padding:.48rem .64rem}
+}
+@media(min-width:600px) and (max-width:899px){
+  #simba-app[data-mode=home] .hero-text{max-width:720px;width:100%;margin-inline:auto}
+}
+@media(min-width:900px){
+  #simba-app[data-mode=home] .hero-side{align-self:center}
+  #simba-app[data-mode=home] .hero-side .hero-cat{display:none}
+}
+@media(prefers-reduced-motion:no-preference){
+  html:not([data-lite]) #simba-app[data-mode=home] .glint188{animation:twinkle188 .85s .36s ease-in-out 2}
+}
+@keyframes twinkle188{50%{transform:rotate(90deg) scale(.46);opacity:.6}}
+
+/* One panoramic game, six smaller scenes. All titles stay visible at compact heights. */
+.sync-dialog.mini-dialog{border-color:#8d80bb;background:radial-gradient(ellipse 95% 150px at 50% 0%,#423a7e,transparent),#15112d}
+.sync-dialog.mini-dialog>.fine{display:none}
+.sync-dialog.mini-dialog>h2{font-size:clamp(1.35rem,6.4vw,1.8rem);margin-block-end:.35rem}
+:is(.panel,.mini-dialog) .arc-hub .arc-card.g-echo{
+  grid-column:1/-1;flex-direction:row;align-items:center;
+  min-height:76px;text-align:start;gap:0;padding:6px 8px;
+  background:radial-gradient(ellipse 59% 190% at 5% 10%,#3077af,transparent),linear-gradient(106deg,#292664,#643393 110%);
+  border-color:#9bebe7;box-shadow:inset 0 1px #b2fff770,inset 0 -4px #1f0d465c
+}
+.arc-hub button.arc-card.g-echo .start-icon{width:35%;max-width:170px;flex:none;height:64px;background:none;box-shadow:none}
+.arc-hub button.arc-card.g-echo .start-icon+span{align-items:flex-start;flex:1}
+.arc-hub button.arc-card.g-echo strong{color:#fff4b3;font-size:clamp(1.13rem,5vw,1.45rem)}
+.arc-hub button.arc-card.g-echo .arc-best{margin:0}
+.arc-hub button.arc-card.g-echo:dir(rtl){background:linear-gradient(260deg,#245587,#5a2f91)}
+.arc-hub button.arc-card{box-shadow:inset 0 1px #ffffff38,inset 0 -4px #100a2244}
+.arc-hub button.arc-card:active{transform:scale(.973);border-color:#fff}
+@media(max-height:819px) and (max-width:639px){
+  .mini-dialog .arc-hub{--arc-scene:clamp(42px,7.3vh,59px)}
+  .mini-dialog .arc-card{padding-bottom:7px}
+  .mini-dialog .arc-card small:not(.arc-best){font-size:.82rem}
+}
+@media(max-height:630px){
+  .mini-dialog .arc-hub{gap:6px;--arc-scene:42px}
+  .mini-dialog .arc-hub button.arc-card{min-height:74px}
+  .mini-dialog .arc-hub button.arc-card.g-echo .start-icon{height:49px}
+}

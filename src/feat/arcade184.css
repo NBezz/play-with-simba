@@ -1,4 +1,4 @@
-/* v185. Both the modal and #arcade use six illustrated buttons. The modal
+/* v185. Both the modal and #arcade use seven illustrated buttons. The modal
    scrolls the middle row only, keeping the exit available even at large type. */
 .sync-dialog.mini-dialog,
 #simba-app[data-mode=arcade] {
@@ -122,6 +122,7 @@
   transition: border-color .1s ease;
   animation: none;
 }
+.arc-hub .arc-card.g-echo { --arc-hue: #a69aff; --arc-shade: #32245e; --arc-sky: #433d9f; --arc-flare: #46a9be }
 .arc-hub .arc-card.g-stars { --arc-hue: #70f3e0; --arc-shade: #29266e; --arc-sky: #243587; --arc-flare: #0ca5c9 }
 .arc-hub .arc-card.g-city { --arc-hue: #72e9bf; --arc-shade: #134953; --arc-sky: #0b827c; --arc-flare: #49d7ae }
 .arc-hub .arc-card.g-eye { --arc-hue: #ffbd74; --arc-shade: #74314b; --arc-sky: #ba4a48; --arc-flare: #ffa452 }

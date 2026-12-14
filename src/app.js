@@ -51,7 +51,7 @@ const COVERS = [cover1, cover2, cover3];
 import thShock from './art/thumb-shock.webp?url';
 // a small portrait of Simba for each level: from sleepy novice to grandmaster
 const THUMB = {novice: thNovice, club: thClub, expert: thExpert, master: thMaster, gm: thGm};
-import {arcadeArt, mobileEdition} from './mobile-edition.js';
+import {arcadeArt, mobileEdition, dressHome, rewardButton} from './mobile-edition.js';
 import {Board, miniBoard, pieceLabel} from './board.js';
 import {watchGameLinks} from './app-links.js';
 import {rawCopy, restore as restoreProgress, safeText, snapshot, merge as mergeProgress, apply as applyProgress, summary as progressSummary, encode as encodeProgress, decode as decodeProgress, pack as packLink, unpack as unpackLink} from './transfer.js';
@@ -72,7 +72,7 @@ import bdWeek from './art/badge-week.webp?url';
 import {T, pick, prefix, PUZZLES, PLAYERS, STORIES, VOICE, DONATE, LANGS, OPENINGS, ARCHIVE_NAMES, PIECE_NAMES} from './content.js';
 
 const lang = LANGS.includes(document.documentElement.lang) ? document.documentElement.lang : 'en';
-const MOBILE_APP_VERSION = '187';
+const MOBILE_APP_VERSION = '188';
 const APP_VERSION = mobileEdition ? MOBILE_APP_VERSION : '186';
 // the last few script errors are kept in memory for the "report a problem" text (nothing is sent anywhere)
 const lastErrors = [];
@@ -315,6 +315,7 @@ function setMode(mode, opts = {}) {
 }
 let modeReady = false;
 function setModeNow(mode, {push = true, puzzle, game} = {}) {
+  if (mobileEdition) board.stopFlight?.();
   delete app.dataset.level;
   flatIfLite(true);
   simbaNap(false);
@@ -341,7 +342,7 @@ function setModeNow(mode, {push = true, puzzle, game} = {}) {
   if (mode === 'learn') controller = new F.LearnController(puzzle);
   if (mode === 'rep') controller = new F.RepController(puzzle);
   if (mode === 'city') controller = new F.CityController(puzzle);
-  if (mode === 'arcade') controller = mobileEdition && puzzle === 'stars' ? new F.StarKnight(X) : new F.ArcadeController(puzzle);
+  if (mode === 'arcade') controller = mobileEdition && puzzle === 'echo' ? new F.EchoMoves(X) : mobileEdition && puzzle === 'stars' ? new F.StarKnight(X) : new F.ArcadeController(puzzle);
   const hash = mode === 'hw' || mode === 'learn' || mode === 'rep' || mode === 'city' || mode === 'arcade' ? controller.hash() : mode === 'coach' ? '#coach' : mode === 'play' ? '#play' : mode === 'daily' ? '#daily' : mode === 'mate' ? '#mate-' + (puzzle || 'q') : mode === 'games' ? (game ? '#game-' + game.id + (game.ply ? '-' + game.ply : '') : '#games') : '#position-' + ((puzzle ?? 0) + 1);
   if (push && location.hash !== hash) history.pushState(null, '', hash);
   if (push && IN_APP) {
@@ -356,6 +357,7 @@ function fromHash() {
   if (m && PUZZLES[+m[1] - 1]) return setMode('puzzle', {push: false, puzzle: +m[1] - 1});
   if (location.hash === '#play') return setMode('play', {push: false});
   if (location.hash === '#daily') return setMode('daily', {push: false});
+  if (mobileEdition && location.hash === '#arcade-echo') return setMode('arcade', {push: false, puzzle: 'echo'});
   const ar = /^#arcade(?:-(eye|mate|coord|color|stars))?$/.exec(location.hash);
   if (ar && (mobileEdition || ar[1] !== 'stars')) return setMode('arcade', {push: false, puzzle: ar[1] || null});
   const cy = /^#city(?:-(L\d+|town|day))?$/.exec(location.hash);
@@ -439,6 +441,7 @@ function figurine(san, colour) {
 }
 // ---------- a taken piece flies from its square into the taker's tray ----------
 function flyCapture(move, byPlayer) {
+  if (mobileEdition && (document.hidden || document.documentElement.dataset.lite)) return;
   if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
   const sq = move.flags.includes('e') ? move.to[0] + move.from[1] : move.to;
   const from = $(`#board-host .square[data-square="${sq}"]`)?.getBoundingClientRect();
@@ -1423,6 +1426,7 @@ function openMiniGames() {
     card('city', t('cityTitle'), t('cityStart'), stars ? '★ ' + stars : '', () => setMode('city')),
     ...[['eye', 'arcEye'], ['mate', 'arcMate'], ['coord', 'arcCoord'], ['color', 'arcColor']].map(([g, k]) => card(g, t(k), t(k + 'Sub'), rec(g), () => setMode('arcade', {puzzle: g})))),
     h('div', {class: 'hw-share'}, h('button', {type: 'button', class: 'ctl', onclick: close}, t('reportClose'))));
+  if (mobileEdition) dlg.querySelector('.arc-hub').prepend(card('echo', t('echoTitle'), t('echoSub'), best.echo?.best > 0 ? t('skLevel', {n: +best.echo.best + 1}) : '', () => setMode('arcade', {puzzle:'echo'})));
   dlg.addEventListener('click', e => { if (e.target === dlg) close(); });
   dlg.addEventListener('cancel', () => dlg.remove());
   document.body.append(dlg); try { dlg.showModal(); } catch { dlg.setAttribute('open', ''); }
@@ -1656,6 +1660,7 @@ if (app.dataset.mode === 'home') setTimeout(backupRemind, 1500);
     }
     buttons.hidden = true; buttons.before(card);
   }
+  if (mobileEdition && buttons) dressHome({h, lang, today, setMode, buttons, arcadeArt, rewardButton});
 }
 // ---------- the store app ----------
 // Links: the game's own pages open inside the app; anything else (the club's site, the press, Lichess, WhatsApp)
@@ -1738,7 +1743,7 @@ if (IN_APP) {
     }, () => reject(new DOMException('Share cancelled', 'AbortError')));
   });
   // the bar with the clock and battery follows the day and night look
-  const bars = () => { const day = document.documentElement.dataset.theme === 'beach'; P.SystemBars?.setStyle?.({style: day ? 'LIGHT' : 'DARK'}).catch?.(() => {}); };
+  const bars = () => { const day = mobileEdition ? document.documentElement.dataset.app !== 'android' && document.documentElement.dataset.theme === 'beach' : document.documentElement.dataset.theme === 'beach'; P.SystemBars?.setStyle?.({style: day ? 'LIGHT' : 'DARK'}).catch?.(() => {}); };
   bars(); new MutationObserver(bars).observe(document.documentElement, {attributes: true, attributeFilter: ['data-theme']});
   watchGameLinks(P.App, SITE, fromHash);
   // the launch picture stays until the game has drawn its first screen
@@ -1802,6 +1807,7 @@ if (!IN_APP && 'serviceWorker' in navigator && (!navigator.webdriver || (() => {
 // <X> what the parts loaded on demand share with the page (written by the split tool; mutable ones go through accessors)
 const X = {mobileEdition, arcadeArt, $, sharePage, shareText, IN_APP, boardHost, confetti, addDays, alertsFor, announce, app, APP_VERSION, atNoon, badges, banner, board, bot, Cancelled, canSign, CAP, catLeap, catPop, cellsFen, Chess, cityEarn, clampEval, clearResult, clock, COACH, coachDraft, coachKey, coachReportPanel, get controller() { return controller; }, set controller(v) { controller = v; }, copyText, COVERS, diploma, EMPTY_CELLS, encodeSet, explainBadText, explainText, fenCells, figurine, findDaily, flyCapture, forcesMate, fullFen, gameId, h, head, hideHud, HOMEWORK, homeworkById, homeworkSheet, HUMAN_MAX, HUMAN_MIN, humanElo, hush, HW_KEEP, hwEntry, hwStore, hwTitle, ic, isMate, iso, jerSmallUrl, jerUrl, keysIn2, lang, LANG_I, learnEntry, learnLog, learnStore, legalFen, LESSONS, levelElo, lineMoves, linkSet, loadArchive, loadDailyAround, loadEco, loadQr, loadStockfish, loadTheme, loadThemes, logStore, longDate, makeWorker, MARK, MATES, matesIn1, mateStart, mateStore, MILESTONES, miniBoard, moveWords, openingInfo, openReview, openReviewT, ownPositions, ownStore, packLink, panel, pause, pick, pickDaily, pieceLabel, pieceSVG, PLAYERS, playNow, playWin, pname, POSE, prefix, printBoard, printOut, PUZZLES, puzzleState, rating, renderHud, repAll, repCheckLine, repClean, repeatEntry, repeatSet, repeatStore, repEntry, REPERTOIRE, repFind, repStore, respect, get reviewWorker() { return reviewWorker; }, set reviewWorker(v) { reviewWorker = v; }, sanOf, sanText, savePuzzles, seenOpenings, setMode, severity, sheetToSan, showNextSteps, showOpening, showResult, simbaLineMove, simbaNap, simbaPeek, site, solvedCount, sound, speak, STAGE_KEY, stockfishReviewer, get stopFilm() { return stopFilm; }, set stopFilm(v) { stopFilm = v; }, stopReview, streak, surname, syncPanel, t, taskOf, TASKS, get THEME_DATA() { return THEME_DATA; }, set THEME_DATA(v) { THEME_DATA = v; }, themeDone, themeRepeat, themeStat, THUMB, today, trainThemes, trustOf, tweakFor, uciMove, unpackLink, verifySheet, voice, waLink, winEntry, winKey, winStore};
 // </X>
+if (mobileEdition) X.rewardButton = rewardButton;
 // when the first screen has settled, fetch the parts most people open next, so that the first press does not wait
 // (not on a metered connection that asked to save data)
 if (!navigator.connection?.saveData) setTimeout(() => { for (const p of ['play', 'daily', 'puzzle']) part(p).catch(() => {}); }, 2500);
