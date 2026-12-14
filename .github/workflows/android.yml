@@ -54,10 +54,14 @@ jobs:
       - name: bundletool (the runner's, else Google's release checked against its digest)
         run: |
           if command -v bundletool >/dev/null; then bundletool version; exit 0; fi
-          v=1.18.1; f="$RUNNER_TEMP/bundletool-all-$v.jar"
-          want=$(gh api "repos/google/bundletool/releases/tags/$v" --jq ".assets[] | select(.name == \"bundletool-all-$v.jar\") | .digest" | sed 's/^sha256://')
+          # Google's latest bundletool release; GitHub's own sha256 digest of the file must be present and match
+          rel=$(gh api repos/google/bundletool/releases/latest)
+          v=$(jq -r .tag_name <<<"$rel"); f="$RUNNER_TEMP/bundletool-all-$v.jar"
+          want=$(jq -r --arg n "bundletool-all-$v.jar" '.assets[] | select(.name == $n) | .digest // empty' <<<"$rel" | sed 's/^sha256://')
+          [ -n "$want" ] || { echo "::error::bundletool $v has no published digest"; exit 1; }
           curl -fsSL -o "$f" "https://github.com/google/bundletool/releases/download/$v/bundletool-all-$v.jar"
           echo "$want  $f" | sha256sum -c -
+          java -jar "$f" version
           echo "BUNDLETOOL_JAR=$f" >> "$GITHUB_ENV"
         env:
           GH_TOKEN: ${{ github.token }}
