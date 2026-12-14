@@ -26,13 +26,19 @@ async def walk(b, lang):
     pre = '' if lang == 'en' else lang + '-'
     for name, hash_ in SCREENS:
         await pg.goto('about:blank'); await pg.goto(f'{BASE}/{pre}play-with-simba{hash_}'); await pg.wait_for_timeout(1700)
+        await pg.evaluate("() => document.fonts.ready.then(() => true)")
         o = await pg.evaluate(OUT)
         check(f'{lang}: {name} fits the screen', o['sideways'] <= 1 and not o['bad'], o)
         if lang == 'he': await pg.screenshot(path=f"shots/rtl-{name.replace(' ', '-').replace(':', '')}.png")
     # a game in progress, and the style menu and a dialog open
     await pg.goto('about:blank'); await pg.goto(f'{BASE}/{pre}play-with-simba#play'); await pg.wait_for_selector('label.choice:has(input[value=novice])')
     await pg.click('label.choice:has(input[value=novice])'); await pg.click('form button[type=submit], form .ctl.strong'); await pg.wait_for_timeout(1500)
-    await pg.tap('#board-host .square[data-square="e2"]'); await pg.tap('#board-host .square[data-square="e4"]'); await pg.wait_for_timeout(2500)
+    await pg.wait_for_function("() => window.__simba?.board.interactive && !document.documentElement.dataset.vt")
+    await pg.tap('#board-host .square[data-square="e2"]')
+    await pg.wait_for_selector('#board-host .square[data-square="e2"][data-selected]')
+    await pg.tap('#board-host .square[data-square="e4"]')
+    await pg.wait_for_function("() => window.__simba.controller.chess.history()[0] === 'e4'")
+    await pg.wait_for_timeout(2500)
     o = await pg.evaluate(OUT); check(f'{lang}: a game in progress fits the screen', o['sideways'] <= 1 and not o['bad'], o)
     if lang == 'he': await pg.screenshot(path='shots/rtl-game.png')
     await pg.click('#style-toggle'); await pg.wait_for_selector('.comfort'); await pg.wait_for_timeout(300)

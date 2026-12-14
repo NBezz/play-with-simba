@@ -31,13 +31,14 @@ async def main():
     try:
         async with async_playwright() as p:
             b = await launch(p)
-            ctx = await b.new_context(viewport={'width': 402, 'height': 874}, has_touch=True, locale='ru-RU')
+            pg = await b.new_page(viewport={'width': 402, 'height': 874}, has_touch=True, locale='ru-RU')
+            ctx = pg.context
             await ctx.add_init_script(NATIVE)
             site_req = []
             ctx.on('request', lambda r: site_req.append(r.url) if 'tsamerethashivyon.com' in r.url else None)
             async def block(route): await route.fulfill(status=404, body='')
             await ctx.route('https://tsamerethashivyon.com/**', block)
-            pg = await ctx.new_page(); errs = []; pg.on('pageerror', lambda e: errs.append(str(e)))
+            errs = []; pg.on('pageerror', lambda e: errs.append(str(e)))
             await pg.goto(BASE + '/index.html'); await pg.wait_for_url(re.compile(r'ru-play-with-simba\.html'), timeout=10000); await pg.wait_for_timeout(1200)
             check('The first page opens the phone\'s language', pg.url.endswith('/ru-play-with-simba.html'), pg.url)
             check('The page knows it is in the app', await pg.evaluate("document.documentElement.dataset.app") == 'ios')
@@ -66,7 +67,11 @@ async def main():
             # a game from the app's own files, with a tap of the phone on the move
             await pg.goto(BASE + '/ru-play-with-simba.html#play'); await pg.wait_for_selector('label.choice:has(input[value=novice])', timeout=10000)
             await pg.click('label.choice:has(input[value=novice])'); await pg.click('text=Начать партию'); await pg.wait_for_timeout(1500)
-            await pg.click('#board-host .square[data-square="e2"]'); await pg.click('#board-host .square[data-square="e4"]')
+            await pg.wait_for_function("() => window.__simba?.board.interactive && !document.documentElement.dataset.vt")
+            await pg.tap('#board-host .square[data-square="e2"]')
+            await pg.wait_for_selector('#board-host .square[data-square="e2"][data-selected]')
+            await pg.tap('#board-host .square[data-square="e4"]')
+            await pg.wait_for_function("() => window.__simba.controller.chess.history()[0] === 'e4'")
             await pg.wait_for_function("() => window.__simba.controller.chess.history().length >= 2", timeout=20000)
             taps = await pg.evaluate("window.__calls.filter(c => c[0] === 'Haptics').length")
             check('A game plays from the app\'s own files, and the phone taps with the move', taps >= 1, taps)

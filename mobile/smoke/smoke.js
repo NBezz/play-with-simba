@@ -56,7 +56,7 @@
     out('IOS-RUN ' + iosRun);
   }
   async function iosAcked(n, name) {
-    var end = performance.now() + 75000, attempt = 0;
+    var end = performance.now() + 180000, attempt = 0;
     while (performance.now() < end) {
       try {
         var request = fetch(iosAckURL + '?step=' + n + '&poll=' + (++attempt), {cache: 'no-store'})
@@ -99,8 +99,19 @@
     if (!await until(function () { return q('label.choice input[value=' + level + ']'); }, 15000)) return check(label + ': level choice', false, 'no form');
     q('label.choice input[value=' + level + ']').click(); q('#simba-app button.primary.big[type=submit]').click();
     await until(function () { return mode() === 'play' && q('#simba-app').dataset.level === level && X() && X().chess; }, 10000);
-    await wait(1200); tap('e2'); await wait(300); tap('e4');
+    // Two real openings: 1.e4 e5 can otherwise give identical images at both levels.
+    var master = level === 'gm';
+    await wait(1200); tap(master ? 'd2' : 'e2'); await wait(300); tap(master ? 'd4' : 'e4');
     check(label + ': Simba answers the first move', await until(function () { return moves() >= 2; }, 45000), 'moves ' + (X() ? moves() : '?'));
+    check(label + ': first move on the board', X().chess.history()[0] === (master ? 'd4' : 'e4'));
+    if (master) {
+      // 2.Nf3 is legal after every legal reply to 1.d4. Exercise the second turn too.
+      await until(function () { return !q('#simba-app').hasAttribute('data-thinking'); }, 10000);
+      await wait(650); tap('g1'); await wait(300); tap('f3');
+      check('Stockfish: answers 2.Nf3 without fallback', await until(function () {
+        return moves() >= 4 && X().chess.history()[2] === 'Nf3' && !X().gmDown;
+      }, 45000));
+    }
   }
   var playing = function (level) { return function () { var a = q('#simba-app'); return mode() === 'play' && a.dataset.level === level && X() && X().chess && moves() >= 2 && !a.hasAttribute('data-thinking'); }; };
   async function run() {

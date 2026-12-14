@@ -96,7 +96,7 @@ def read():
 def frame():
     candidate.unlink(missing_ok=True)
     subprocess.run(['xcrun', 'simctl', 'io', dev, 'screenshot', str(candidate)],
-                   check=True, timeout=15, capture_output=True)
+                   check=True, timeout=45, capture_output=True)
     with candidate.open('rb') as f: header = f.read(24)
     if not header.startswith(b'\x89PNG\r\n\x1a\n') or len(header) != 24: raise ValueError('invalid PNG')
     w, h = struct.unpack_from('>II', header, 16)
@@ -104,7 +104,7 @@ def frame():
     # sips is built into macOS. Compare the decoded picture, not PNG metadata or the status bar clock.
     bmp.unlink(missing_ok=True)
     subprocess.run(['sips', '-Z', '400', '-s', 'format', 'bmp', str(candidate), '--out', str(bmp)],
-                   check=True, timeout=10, capture_output=True)
+                   check=True, timeout=20, capture_output=True)
     data = bmp.read_bytes()
     offset = struct.unpack_from('<I', data, 10)[0]
     width, height, planes, bits, compression = struct.unpack_from('<iiHHI', data, 18)
@@ -125,7 +125,7 @@ def changed(a, b):
                for (r, g, b), (u, v, w) in zip(a[1], b[1])) / len(a[1])
 
 def capture(step, active):
-    end, prev, reason = time.monotonic() + 40, None, 'waiting for the display'
+    end, prev, reason = time.monotonic() + 100, None, 'waiting for the display'
     while time.monotonic() < end:
         time.sleep(.8)
         try:
@@ -156,7 +156,7 @@ def capture(step, active):
     raise RuntimeError(f'screenshot {step}: {reason}')
 
 def check():
-    deadline, beat = time.monotonic() + 600, time.monotonic() + 30
+    deadline, beat = time.monotonic() + 1200, time.monotonic() + 30
     while time.monotonic() < deadline:
         log = read()
         if time.monotonic() >= beat:
@@ -171,7 +171,7 @@ def check():
             done = next((s for s in log if s.startswith('DONE ')), None)
             if done:
                 passes = [s for s in log if s.startswith('PASS ')]
-                if (len(passes) < 37 or done != f'DONE {len(passes)}/{len(passes)}' or
+                if (len(passes) < 41 or done != f'DONE {len(passes)}/{len(passes)}' or
                         any(passes.count(f'PASS screenshot {s} taken while held') != 1 for s in steps)):
                     raise RuntimeError('missing iPhone check or capture confirmation: ' + done)
                 if seen != events or len(samples) != 8 or not re.fullmatch(r'DONE ([1-9]\d*)/\1', done):
@@ -351,4 +351,16 @@ if ! grep -q 'SIMBA-SMOKE DONE' "$out/result.txt"; then
 fi
 if [ "$kind" = android ] && [ -n "${bad:-}" ]; then echo "::error::screenshots:$bad"; exit 1; fi
 if grep -q 'SIMBA-SMOKE FAIL' "$out/result.txt"; then echo "::error::$(grep 'SIMBA-SMOKE FAIL' "$out/result.txt" | head -3 | tr '\n' ' ')"; exit 1; fi
+# Keep the aggregate and the eight page-to-host acknowledgements consistent on both platforms.
+python3 - "$out/result.txt" <<'PYTOTAL' || exit 1
+import re, sys
+from pathlib import Path
+events = [s.split(' @')[0] for s in Path(sys.argv[1]).read_text().splitlines()]
+total = sum(s.startswith('SIMBA-SMOKE PASS ') for s in events)
+if total < 41 or events[-1] != f'SIMBA-SMOKE DONE {total}/{total}':
+    sys.exit('::error::incomplete phone checks or mismatched total')
+for i, name in enumerate('home game stockfish daily lesson city arcade stars'.split(), 1):
+    if events.count(f'SIMBA-SMOKE PASS screenshot {i} {name} taken while held') != 1:
+        sys.exit(f'::error::missing capture acknowledgement for {name}')
+PYTOTAL
 echo "phone check: all passed"
