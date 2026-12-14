@@ -3,18 +3,27 @@
 export const pose = (x, y, scale = 1, tilt = 0, squash = 1) =>
   `translate(${x * 100}%,${y * 100}%) scale(${scale / squash},${scale * squash}) rotate(${tilt}deg)`;
 
-// A rook hugs its rail. A bishop cuts across on one edge. The queen coasts
-// higher with a longer brake. The king's measured step loads the front foot.
-// All travel times exclude purely decorative afterglow.
+// The footprint and restitution describe how each piece carries its weight.
+// Coast blends a smooth glide into constant horizontal speed during a jump.
+// Bias shifts the weight forward (queen, bishop) or delays the push (king).
 const profile = {
-  p: {lift:.16, tilt:4, swell:.07, compress:.054, coast:.22, ms:192, stride:36},
-  n: {lift:.76, tilt:13, swell:.19, compress:.090, coast:.78, ms:330, stride:0},
-  b: {lift:.09, tilt:7, swell:.05, compress:.035, coast:.48, ms:188, stride:30},
-  r: {lift:.027, tilt:1.5, swell:.02, compress:.043, coast:.10, ms:201, stride:30},
-  q: {lift:.19, tilt:3, swell:.08, compress:.023, coast:.35, ms:224, stride:26},
-  k: {lift:.07, tilt:2, swell:.04, compress:.028, coast:.05, ms:235, stride:29},
-  vault: {lift:.83, tilt:8, swell:.15, compress:.068, coast:.76, ms:300, stride:0}
+  p: {lift:.16, tilt:4, swell:.07, compress:.054, foot:.76, bounce:.29, coast:.18, bias:0, ms:192, stride:36},
+  n: {lift:.79, tilt:13, swell:.18, compress:.090, foot:.94, bounce:.46, coast:1, bias:0, ms:330, stride:0},
+  b: {lift:.09, tilt:7, swell:.05, compress:.035, foot:.85, bounce:.24, coast:.38, bias:.032, ms:188, stride:30},
+  r: {lift:.027, tilt:1.5, swell:.02, compress:.043, foot:1.04, bounce:.10, coast:.08, bias:-.026, ms:201, stride:30},
+  q: {lift:.19, tilt:3, swell:.08, compress:.023, foot:.98, bounce:.30, coast:.24, bias:.069, ms:224, stride:26},
+  k: {lift:.07, tilt:2, swell:.04, compress:.028, foot:1.06, bounce:.12, coast:.04, bias:-.058, ms:235, stride:29},
+  vault: {lift:.86, tilt:8, swell:.15, compress:.068, foot:1.04, bounce:.31, coast:.94, bias:0, ms:300, stride:0}
 };
+
+// Ease the projection into the top edge instead of abruptly clipping a jump.
+// At 80% of the available space both branches have the same slope. The
+// castling rook on the far rank always vaults on the inside of the board.
+function projectedLift(height, row, farCastle) {
+  if (farCastle) return -.63 * height;
+  const room = .07 + .86 * row;
+  return height <= .8 * room ? height : room - .04 * room * room / (height - .6 * room);
+}
 
 // Join the two most recent flight samples with a tapered ribbon. Use a
 // continuous angle, even as a leftward vault crosses from -π to +π.
@@ -39,32 +48,48 @@ export function flightPlan(board, {el, from, to}, vault, capture) {
   const g = profile[type] || profile.p;
   const duration = el.dragFrom ? 138 : Math.min(380, g.ms + distance*g.stride);
   const piece = [], shadow = [], tail = [], points = [];
+  const direction = Math.sign(dx) || -.28 * Math.sign(dy);
+  const speed = hop ? 1 : Math.min(1, distance / 5);
+  const peak = g.lift * (.88 + .12 * speed) + (capture ? .038 : 0);
   if (el.dragFrom) piece.push({transform:el.dragFrom, offset:0, easing:'ease-out'});
   else for (let i = 0; i <= 10; i++) {
-    // Set the jumping piece down on its haunches before take-off.
+    // Spend one sample loading the spring before a vault. A double pawn
+    // move is two separate steps with a transfer of weight on the middle tile.
     const t = hop ? Math.max(0, (i - 1)/9) : i/10;
-    const load = hop && i === 1 ? .065 : 0;
-    const ease = t*t*(3-2*t), p = ease + (t-ease)*g.coast;
+    const half = stride && i >= 5 ? 1 : 0;
+    const phase = stride ? 2*t - half : t;
+    const arc = 4*phase*(1-phase), wave = 4*t*(1-t);
+    const ease = phase*phase*(3-2*phase);
+    const step = ease + (phase-ease)*g.coast + g.bias*arc*arc;
+    const p = stride ? (half + step)/2 : step;
     const a = x + dx*p, b = y + dy*p, offset = .078*i;
-    const wave = 4*t*(1-t);
-    // A double pawn move brushes the intermediate square at mid-stride.
-    const phase = stride ? t*2 % 1 : t;
-    const arc = 4*phase*(1-phase);
-    const height = arc*(g.lift + (capture ? .038 : 0));
-    // At the far rank route the castling rook around the king on the inside.
-    // The shadow still marks its actual file, never a second playable square.
-    const rise = vault && y === 0 ? -.61*height : Math.min(height,.095 + b*.72);
-    const lean = Math.sign(dx) * (g.tilt * Math.sin(2*Math.PI*t)*wave - load*70);
-    piece.push({offset,transform:pose(a,b - rise + load*.28,1 + g.swell*arc,lean,1-load)});
-    shadow.push({offset,transform:pose(a,b,1 - .51*height),opacity:.86 - height*.6});
-    points.push([a,b - rise + (hop ? .14 : .25)]);
+    const height = arc*peak;
+    const rise = projectedLift(height, b, vault && y === 0);
+    const load = hop && i === 1 ? .075 : stride && i === 5 ? .034 : 0;
+    // Rock forward on release and brake on the opposite edge. Reduce
+    // apparent size near the rim, but keep the true depth in the shadow.
+    const roll = 2.5 * (1-2*phase) * arc - load*5;
+    const room = Math.min(1, .52 + Math.min(a, 7-a, b));
+    const lean = direction * g.tilt * roll * room;
+    const swell = 1 + g.swell * arc * room;
+    const stretch = 1 - load + arc * (1-phase) * (hop ? .052 : .015);
+    const py = b - rise + (stride ? 0 : load*.28);
+    piece.push({offset,transform:pose(a,py,swell,lean,stretch)});
+    // A high piece loses its dense contact shadow. Broaden the penumbra
+    // in depth, shorten it across the file and keep its centre on the rail.
+    const foot = g.foot * (1 - .12*height + .55*load);
+    shadow.push({offset,transform:pose(a,b,foot,0,1 + .44*height),opacity:.86 - .64*height + load});
+    points.push([a,py + (hop ? .14 : .25)]);
     ribbon(tail,points,offset,wave*(type === 'p' ? .64 : .95));
   }
-  const press = el.dragFrom ? .035 : g.compress + (capture ? .017 : 0);
-  const rebound = press * (hop ? .44 : .19);
-  piece.push({offset:.835,transform:pose(u,v + press*.28,1,0,1-press)},
-    {offset:.91,transform:pose(u,v - rebound,1,0,1 + rebound*.45)},
-    {offset:.97,transform:pose(u,v + rebound*.08,1,0,1 - rebound*.2)},
+  // Momentum dissipates quickly on a wide base. Never reset a drag to its
+  // starting square: the captured drag pose blends straight into compression.
+  const press = el.dragFrom ? .035 : g.compress * (.83 + .17*speed) + (capture ? .017 : 0);
+  const rebound = press * g.bounce;
+  const tip = direction * g.tilt * (el.dragFrom ? .1 : capture ? .32 : .22);
+  piece.push({offset:.835,transform:pose(u,v + press*.28,1,tip,1-press)},
+    {offset:.91,transform:pose(u,v - rebound,1,-tip*.36,1 + rebound*.45)},
+    {offset:.97,transform:pose(u,v + rebound*.08,1,tip*.085,1 - rebound*.2)},
     {offset:1,transform:board.tf(to)});
   if (shadow.length) shadow.push({offset:1,transform:pose(u,v),opacity:0});
   if (tail.length) tail.push({...tail[tail.length - 1],offset:1,opacity:0});

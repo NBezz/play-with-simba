@@ -6,7 +6,10 @@ const metal = paint('gold'), bead = paint('bead'), brass = '#64361c';
 export function lighting() {
   const gradient = (name, palette, round = false) => {
     const type = round ? 'radialGradient' : 'linearGradient';
-    const light = round ? 'cx=".33" cy=".24" r=".8" fx=".27" fy=".18"' : 'x2="1" y2=".035"';
+    // A small key light above the left shoulder. A nearly vertical
+    // reflection band on the metal edge stays legible on a 36 px tile.
+    const light = round ? 'cx=".36" cy=".29" r=".8" fx=".25" fy=".16"'
+      : name === 'gold' ? 'x2="1" y2=".025"' : 'x2=".97" y2=".19"';
     const stops = palette.split(' ').map(s => {
       const [at, rgb] = s.split(':');
       return `<stop offset="${at}%" stop-color="#${rgb}"/>`;
@@ -14,19 +17,23 @@ export function lighting() {
     return `<${type} id="en189-${name}" ${light}>${stops}</${type}>`;
   };
   return [
-    gradient('w', '0:ce9360 8:fad18e 24:fffffc 39:fffbec 57:ffedc4 76:eabc80 89:c5895e 100:ffefb8'),
-    gradient('b', '0:071729 9:1a3d65 23:527eaa 34:284c77 52:142b4e 74:070f23 87:101d3c 100:427d9d'),
-    gradient('w-ball', '0:ffffff 32:fffdf3 58:ffedc1 80:e4a866 92:d98e57 100:ffe5a2', true),
-    gradient('b-ball', '0:9bcfee 19:5484b5 38:244977 66:101e3f 86:060f22 100:37698c', true),
-    gradient('gold', '0:904019 11:e89a27 22:ffdf70 29:ffffdf 43:ffdd64 64:e88916 80:a74d12 94:ffca42 100:ffea99'),
-    gradient('bead', '0:fffffe 23:fff5a9 48:ffc53f 79:c7630d 100:f9ae24', true),
-    gradient('teal', '0:ebfff9 23:73fff5 54:00bbb8 82:017287 100:0a364e', true),
+    // Broad ivory and midnight centres keep the two armies distinct.
+    // At the far edge, warm reflected light gives way to a blue rim.
+    gradient('w', '0:b17458 8:ffe297 19:fff2cd 25:ffffff 40:fffefc 58:fff3da 75:e9c297 85:c08463 94:ffdc95 100:dbfbff'),
+    gradient('b', '0:06182c 9:163559 22:366994 28:679ab8 37:224769 54:0e2346 75:070e23 85:1a1d3b 95:376481 100:75cfdb'),
+    gradient('w-ball', '0:ffffff 27:fffefd 56:fff0d6 75:eaba8e 86:c17b55 95:ffde96 100:ddfbff', true),
+    gradient('b-ball', '0:c8edf7 13:82b5d5 26:3a6792 45:1b3763 71:08162f 84:090e25 95:2a3d65 100:65b3c6', true),
+    gradient('gold', '0:7b3012 10:d98218 20:ffce4b 26:fff8bd 30:fffef2 37:ffe67b 52:fdb632 65:ce6714 74:914017 86:ffbe35 94:ffea89 100:d28228'),
+    gradient('bead', '0:fffffe 14:fffbd4 39:ffdc62 64:ee9018 82:a74509 96:f7a52a 100:ffe273', true),
+    gradient('teal', '0:effffc 23:89ffef 47:03c3bf 70:006081 88:012f50 100:4bbab6', true),
   ].join('');
 }
 
 // Coordinates relative to the axis of the turned foot. The live board
 // supplies the contact shadow separately so it can move during a jump.
-export function figure(side, kind) {
+// Emit the solid faces for an optional specular-light clip in the same
+// pass as the symbol. Exclude the outer ink line and the pale night halo.
+export function figure(side, kind, faces) {
   const night = side === 'b';
   const body = paint(side), round = paint(side + '-ball');
   const ink = night ? '#040d22' : '#45283a';
@@ -41,25 +48,33 @@ export function figure(side, kind) {
     `<circle cx="${x}" cy="${y}" r="${r}" fill="${fill}" stroke="${stroke}" stroke-width="${w}"/>`;
   // A second, light contour separates obsidian from dark squares. It goes
   // behind each silhouette, never through the facets on the piece itself.
-  const form = (d,fill = body) => (night ? line(d,halo,3.45) : '') + path(d,fill,ink,1.68);
-  const pearl = (x,y,r,fill = bead) =>
-    (night ? disc(x,y,r,halo,halo,3) : '') + disc(x,y,r,fill,ink,1.45);
+  const solid = (d, fill, stroke, w) => {
+    faces?.push(`<path d="${d}"/>`);
+    return path(d, fill, stroke, w);
+  };
+  const form = (d,fill = body) => (night ? line(d,halo,3.45) : '') + solid(d,fill,ink,1.68);
+  const pearl = (x,y,r,fill = bead) => {
+    faces?.push(`<circle cx="${x}" cy="${y}" r="${r}"/>`);
+    return (night ? disc(x,y,r,halo,halo,3) : '') + disc(x,y,r,fill,ink,1.45);
+  };
   const gem = (x,y) =>
     disc(x,y,3.25,bead,brass,1) + disc(x,y,2.27,paint('teal'),'#12425a',.72)
     + disc(x-.68,y-.86,.62,'#fff','none',0);
 
   const collar = width => {
     const a = width;
-    return path(`M-${a} -21.7 Q0 -20.55 ${a} -21.7 Q${a+2} -20 ${a} -18.1 Q0 -16.5 -${a} -18.1 Q-${a+2} -20 -${a} -21.7Z`,metal,ink,1.15)
+    return solid(`M-${a} -21.7 Q0 -20.55 ${a} -21.7 Q${a+2} -20 ${a} -18.1 Q0 -16.5 -${a} -18.1 Q-${a+2} -20 -${a} -21.7Z`,metal,ink,1.15)
       + line(`M-${a-1} -20.6 Q-4 -20 -1 -20.2`,'#fffcd3',.95);
   };
 
   function plinth(a) {
     const b = a - 2;
+    // The gold lip echoes the upper-left reflection on the rounded shoulder.
     return form(`M-${b} -8.6 Q0 -7.2 ${b} -8.6 C${b+1.8} -8.6 ${a+1} -5.9 ${a} -4 L${a+.6} -2.5 Q${a+.9} -1.3 ${a-1} -1.2 Q0 -.56 -${a-1} -1.2 Q-${a+.9} -1.3 -${a+.6} -2.5 L-${a} -4 C-${a+1} -5.9 -${b+1.8} -8.6 -${b} -8.6Z`)
       + path(`M-${a} -4.37 Q0 -3.2 ${a} -4.37 L${a+.3} -2.2 Q0 -.86 -${a+.3} -2.2Z`,metal,ink,.9)
-      + line(`M-${a-1.4} -6.46 Q-${a-2} -7.8 -${b-5} -6.7`,gloss,1.04)
-      + line(`M${a-.8} -5.6 L${a-2} -7.25`,edge,.82);
+      + path(`M-${b} -7.43 Q-4 -6.45 3 -6.85 Q-8 -5.15 -${b+.4} -5.7Z`,gloss)
+      + path(`M${b-5} -6.98 L${b} -7.56 Q${a-.42} -7.17 ${a-.38} -5.27 L${b-3} -5.04Z`,edge)
+      + line(`M-${b} -3.36 Q-6 -2.93 -1.3 -2.97`,'#fff9c5',.85);
   }
 
   // Shoulder flare, shadow from the collar, and a tapered reflection.
@@ -77,7 +92,7 @@ export function figure(side, kind) {
       + pearl(0,-26.05,8.65,round)
       + path('M-6.6 -27.4 Q-5.5 -32.9 -.7 -32.45 Q-4.25 -30.95 -5 -27.2Z',gloss)
       + line('M6.55 -24.5 Q6.1 -22.25 3.5 -20.4',edge,.83)
-      + path('M-6.5 -19 Q0 -17.8 6.5 -19 Q9 -17.4 6.5 -15.78 Q0 -14.7 -6.5 -15.78 Q-9 -17.4 -6.5 -19Z',metal,ink,1.22);
+      + solid('M-6.5 -19 Q0 -17.8 6.5 -19 Q9 -17.4 6.5 -15.78 Q0 -14.7 -6.5 -15.78 Q-9 -17.4 -6.5 -19Z',metal,ink,1.22);
   }
 
   function rook() {
@@ -124,7 +139,7 @@ export function figure(side, kind) {
     // Rounded finial and a raised central arch on the club's closed crown.
     return stem() + pearl(0,-39.42,4.02)
       + form('M-10.65 -20.1 C-13.45 -25.28 -18.43 -31.18 -12.1 -34.5 Q-6.6 -37.2 0 -31.56 Q6.6 -37.2 12.1 -34.5 C18.43 -31.18 13.45 -25.28 10.65 -20.1Z')
-      + path('M-5.75 -21.43 Q-10.28 -28.35 -7.46 -30.58 Q-4.46 -32.83 0 -34.53 Q4.46 -32.83 7.46 -30.58 Q10.28 -28.35 5.75 -21.43Z',round,shade,1.04)
+      + solid('M-5.75 -21.43 Q-10.28 -28.35 -7.46 -30.58 Q-4.46 -32.83 0 -34.53 Q4.46 -32.83 7.46 -30.58 Q10.28 -28.35 5.75 -21.43Z',round,shade,1.04)
       + path('M-1.25 -34 Q-3.51 -29.6 -2 -23 H2 Q3.51 -29.6 1.25 -34Z',metal,brass,.92)
       + line('M-12.22 -29.4 Q-12.73 -33.52 -7.59 -33.04',gloss,1.56)
       + line('M12.07 -31.56 Q13.6 -29 10 -24',edge,.98)

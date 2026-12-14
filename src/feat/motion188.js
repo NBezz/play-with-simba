@@ -1,3 +1,4 @@
+import {reflect, impact, captureSlot} from './light192.js';
 import {flightPlan, pose, linkSquares, highlight} from './choreography190.js';
 
 // Each position owns its own short choreography. Repainting marks on the same
@@ -6,10 +7,12 @@ export function phoneMove(board, next, moves, promotions, taken, added, animate,
   board.els = next;
   if (!moves.length && !promotions.length && !taken.size && !added.size) return;
   board.stopFlight?.();
+  let capture;
   const active = new Set(), transient = new Set(), moving = new Set(), timers = [];
   const stop = () => {
     if (board.stopFlight !== stop) return;
     delete board.stopFlight;
+    capture?.dispose();
     document.removeEventListener('visibilitychange', stop);
     document.removeEventListener('pause', stop);
     window.removeEventListener('simba-lite', stop);
@@ -37,12 +40,13 @@ export function phoneMove(board, next, moves, promotions, taken, added, animate,
     const opts = {duration, delay, fill:'backwards', easing:'linear'};
     const a = wait ? board.run(el, frames, opts) : el.animate(frames, opts);
     active.add(a);
-    if (remove) transient.add(el);
+    const owner = remove === true ? el : remove;
+    if (owner) transient.add(owner);
     else { moving.add(el); el.classList.add('moving'); }
     const finish = () => {
       active.delete(a);
       if (board.stopFlight !== stop) return;
-      if (remove) { transient.delete(el); el.remove(); }
+      if (owner) { transient.delete(owner); owner.remove(); }
       else { moving.delete(el); el.classList.remove('moving'); }
     };
     a.finished.then(finish, finish);
@@ -87,6 +91,8 @@ export function phoneMove(board, next, moves, promotions, taken, added, animate,
       fx('shadow', '', shadow, duration, delay);
       fx('tail', colour + ' wake-' + type, tail, duration, delay + (hop ? 28 : 19));
     }
+    if (move === main && document.documentElement.dataset.pieces === 'enamel')
+      reflect(board, move, duration, delay, play);
     if (move === castle) linkSquares(board, fx, king.to, to, delay + hit, true);
     if (!taken.has(to)) ring(to, colour, delay + hit - 24, !!fresh);
     // Only enamel's gold trim catches light at impact. One short-lived layer
@@ -114,21 +120,18 @@ export function phoneMove(board, next, moves, promotions, taken, added, animate,
   }
   for (const [sq, el] of taken) {
     if (!animate) { el.remove(); continue; }
-    const [x, y] = board.xy(sq);
-    const side = main && board.xy(main.from)[0] > x ? -1 : 1;
     el.style.zIndex = '0';
-    play(el, [{opacity:1, transform:board.tf(sq)},
-      {opacity:.9, transform:pose(x + .06 * side, y - .09, .92, side * 9), offset:.34},
-      {opacity:0, transform:pose(x + .23 * side, y - .2, .48, side * 20)}],
-    145, Math.max(0, landing - 102), false, true);
-    if (main) {
-      ring(sq, 'gold', Math.max(0, landing - 78), true);
-      highlight(board, fx, sq, 'facets', landing);
-      if (main.el.dataset.code[1] === 'p' && el.dataset.code?.[1] === 'p' && sq[1] === main.from[1])
-        linkSquares(board, fx, main.to, sq, landing, false);
+    const direct = main && main.to === sq;
+    const passant = main && main.el.dataset.code[1] === 'p' && el.dataset.code?.[1] === 'p' &&
+      sq[1] === main.from[1] && sq[0] === main.to[0] && main.to[0] !== main.from[0];
+    if (direct || passant) {
+      impact(board, main, sq, el, landing, fx, play);
+      capture = captureSlot(board, main, sq);
+      if (passant) linkSquares(board, fx, main.to, sq, landing, false);
+    } else {
+      // A removed piece in a restored position is not necessarily a capture.
+      play(el,[{opacity:1,transform:board.tf(sq)},{opacity:0,transform:board.tf(sq,0,.84)}],115,0,false,true);
     }
-    // The play controller already sends one captured piece to the tray,
-    // including the adjacent pawn in en passant. Don't create a second copy.
   }
   for (const [sq, code] of added) {
     const el = board.makePiece(code, sq);
@@ -143,6 +146,7 @@ export function phoneMove(board, next, moves, promotions, taken, added, animate,
       for (const [sq, el] of next) if (el.dataset.code === code) highlight(board, fx, sq, 'check', landing);
     }
     later(landing, () => {
+      capture?.land();
       sound.play(promotions.length ? 'promote' : taken.size ? 'capture' : castle ? 'castle' : 'move');
       if (check) board.checkFx();
     });

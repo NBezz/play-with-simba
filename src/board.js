@@ -4,6 +4,7 @@ import {T, pick, PIECE_NAMES, RU_COLOUR, FR_COLOUR, HE_COLOUR, COLOUR_NAMES} fro
 import {installPieces, pieceSVG} from './pieces.js';
 import {sound} from './sound.js';
 import {bindPhoneDrag, renderPhoneBoard, waitPhoneAnimation} from './feat/frame191.js';
+import {ownCheck} from './feat/check192.js';
 import {phoneMove} from './feat/motion188.js';
 
 const FILES = 'abcdefgh';
@@ -175,7 +176,7 @@ export class Board {
   }
 
   set({chess, orientation = this.orientation, interactive, mover, last} = {}) {
-    if (typeof __SIMBA_NATIVE__ !== 'undefined' && __SIMBA_NATIVE__ && ((chess && chess !== this.chess) || orientation !== this.orientation || reduced())) this.stopFlight?.();
+    if (typeof __SIMBA_NATIVE__ !== 'undefined' && __SIMBA_NATIVE__ && ((chess && chess !== this.chess) || orientation !== this.orientation || reduced())) { this.stopFlight?.(); this.check192?.clear(); }
     if (typeof __SIMBA_NATIVE__ !== 'undefined' && __SIMBA_NATIVE__ && this.cancelDrag &&
         (interactive === false || (chess && chess !== this.chess) || orientation !== this.orientation ||
          (mover && mover !== this.mover) || this.chess.turn() !== this.mover)) this.cancelDrag();
@@ -279,6 +280,7 @@ export class Board {
 
   // Compare what is on the layer with the new position and animate the difference.
   reconcile(now) {
+    if (typeof __SIMBA_NATIVE__ !== 'undefined' && __SIMBA_NATIVE__) this.check192?.clear();
     if (!this.chess?.isCheckmate()) for (const el of this.els.values()) if (el.classList.contains('toppled')) { el.classList.remove('toppled'); el.getAnimations().forEach(a => a.cancel()); }
     const animate = !this.first && !reduced() && !inArcadeRun(this.root);
     this.first = false;
@@ -520,6 +522,7 @@ export class Board {
       g.innerHTML = `<line x1="${x}" y1="${y}" x2="${kx}" y2="${ky}" stroke="#ff2d55" stroke-width="30" stroke-linecap="round" opacity=".25"/><line class="beam-core" x1="${x}" y1="${y}" x2="${kx}" y2="${ky}" stroke="#ffd1dc" stroke-width="7" stroke-linecap="round"/>`;
       this.arrows.append(g);
       const len = Math.hypot(kx - x, ky - y);
+      if (typeof __SIMBA_NATIVE__ !== 'undefined' && __SIMBA_NATIVE__ && this.check192) { this.check192.beam(g, len); continue; }
       g.querySelector('.beam-core').animate([{strokeDasharray: `0 ${len}`}, {strokeDasharray: `${len} 0`}], {duration: 260, easing: 'ease-out'});
       g.animate([{opacity: 1}, {opacity: 1, offset: .6}, {opacity: 0}], {duration: 1300, easing: 'ease-in', fill: 'forwards'}).onfinish = () => g.remove();
     }
@@ -673,18 +676,22 @@ export class Board {
     if (sq) { const [x, y] = this.xy(sq); el.style.left = Math.min(80, Math.max(20, (x + .5) * 12.5)) + '%'; el.style.top = Math.min(88, Math.max(10, (y + .5) * 12.5 + (y < 2 ? 9 : -9))) + '%'; }
     this.fx.append(el);
     if (reduced()) { setTimeout(() => el.remove(), 1400); return; }
+    if (typeof __SIMBA_NATIVE__ !== 'undefined' && __SIMBA_NATIVE__ && this.check192?.caption) return this.check192.stamp(el, big);
     el.animate([{transform: 'translate(-50%,-50%) scale(2.6) rotate(-14deg)', opacity: 0}, {transform: 'translate(-50%,-50%) scale(.92) rotate(-6deg)', opacity: 1, offset: .18},
       {transform: 'translate(-50%,-50%) scale(1) rotate(-6deg)', opacity: 1, offset: .8}, {transform: 'translate(-50%,-50%) scale(1.06) rotate(-6deg)', opacity: 0}],
       {duration: big ? 1900 : 1100, easing: 'ease-out'}).finished.finally(() => el.remove());
   }
   checkFx() {
+    if (typeof __SIMBA_NATIVE__ !== 'undefined' && __SIMBA_NATIVE__ && !this.silent && !reduced()) ownCheck(this);
     const turn = this.chess.turn();
     let ksq = null;
     for (const row of this.chess.board()) for (const p of row) if (p && p.type === 'k' && p.color === turn) ksq = p.square;
     if (this.chess.isCheckmate()) {
       this.stamp(pick(T.winBig, this.lang), null, true);
       const king = this.els.get(ksq);
-      if (king && !reduced()) {
+      if (typeof __SIMBA_NATIVE__ !== 'undefined' && __SIMBA_NATIVE__ && king && this.check192) {
+        this.check192.bow(king, ksq);
+      } else if (king && !reduced()) {
         king.classList.add('toppled');
         this.run(king, [{transform: this.tf(ksq)}, {transform: this.tf(ksq, 18, 1.1) + ' rotate(-12deg)', offset: .3}, {transform: this.tf(ksq, -6, 1) + ' rotate(84deg)'}],
           {duration: 900, delay: 250, easing: 'cubic-bezier(.5,0,.7,1.4)', fill: 'forwards'});
@@ -696,6 +703,7 @@ export class Board {
     // your own king in check: the edges of the board flash red
     if (turn === this.mover && !this.silent && !reduced()) {
       const host = this.root.parentElement;
+      if (typeof __SIMBA_NATIVE__ !== 'undefined' && __SIMBA_NATIVE__ && this.check192) return this.check192.danger(host);
       host.classList.remove('danger'); void host.offsetWidth; host.classList.add('danger');
       setTimeout(() => host.classList.remove('danger'), 1300);
     }

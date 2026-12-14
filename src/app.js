@@ -1,4 +1,5 @@
 import {Chess} from 'chess.js';
+import {sendToTray} from './feat/tray192.js';
 import {showPrivacy} from './privacy.js';
 import leapUrl from './art/simba-leap.webp?url';
 import sleepUrl from './art/simba-sleep.webp?url';
@@ -72,7 +73,7 @@ import bdWeek from './art/badge-week.webp?url';
 import {T, pick, prefix, PUZZLES, PLAYERS, STORIES, VOICE, DONATE, LANGS, OPENINGS, ARCHIVE_NAMES, PIECE_NAMES} from './content.js';
 
 const lang = LANGS.includes(document.documentElement.lang) ? document.documentElement.lang : 'en';
-const MOBILE_APP_VERSION = '191';
+const MOBILE_APP_VERSION = '192';
 const APP_VERSION = mobileEdition ? MOBILE_APP_VERSION : '186';
 // the last few script errors are kept in memory for the "report a problem" text (nothing is sent anywhere)
 const lastErrors = [];
@@ -315,7 +316,7 @@ function setMode(mode, opts = {}) {
 }
 let modeReady = false;
 function setModeNow(mode, {push = true, puzzle, game} = {}) {
-  if (mobileEdition) board.stopFlight?.();
+  if (mobileEdition) { board.stopFlight?.(); board.check192?.clear(); }
   delete app.dataset.level;
   flatIfLite(true);
   simbaNap(false);
@@ -441,7 +442,7 @@ function figurine(san, colour) {
 }
 // ---------- a taken piece flies from its square into the taker's tray ----------
 function flyCapture(move, byPlayer) {
-  if (mobileEdition && (document.hidden || document.documentElement.dataset.lite)) return;
+  if (mobileEdition) return sendToTray(board, move, byPlayer, $);
   if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
   const sq = move.flags.includes('e') ? move.to[0] + move.from[1] : move.to;
   const from = $(`#board-host .square[data-square="${sq}"]`)?.getBoundingClientRect();

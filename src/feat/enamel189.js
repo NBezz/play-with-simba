@@ -14,19 +14,25 @@ function mount() {
   const entries = colours.flatMap(c => kinds.map(k => [document.getElementById('pc-'+c+k),c,k]));
   if (entries.some(([symbol]) => !symbol)) return;
   const defs = document.createElementNS(ns,'defs');
-  defs.innerHTML = lighting();
-  entries[0][0].parentNode.append(defs);
+  const clips = [];
   pairs = entries.map(([symbol,c,k]) => {
     const base = document.createElementNS(ns,'g');
     const enamel = document.createElementNS(ns,'g');
     enamel.setAttribute('class','ps-enamel');
     enamel.setAttribute('transform','translate(500 4) scale(20)');
     enamel.style.display = 'none';
-    enamel.innerHTML = figure(c,k);
+    // Both armies share one light aperture per profile. The outer SVG uses
+    // 0 0 1000 1000, while the symbol starts at y = -900. The 4-unit foot
+    // offset therefore maps to 904 in the overlay's local coordinates.
+    const faces = c === 'w' ? [] : null;
+    enamel.innerHTML = figure(c,k,faces);
+    if (faces) clips.push(`<clipPath id="en192-clip-${k}" clipPathUnits="userSpaceOnUse" transform="translate(500 904) scale(20)">${faces.join('')}</clipPath>`);
     base.append(...symbol.childNodes);
     symbol.append(base,enamel);
     return {base,enamel};
   });
+  defs.innerHTML = lighting() + clips.join('');
+  entries[0][0].parentNode.append(defs);
 }
 
 export const enamel189 = {
