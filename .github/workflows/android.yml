@@ -127,9 +127,9 @@ jobs:
           sdkmanager "platform-tools" "emulator" "system-images;android-34;google_apis;x86_64" > /dev/null
           export ANDROID_AVD_HOME="$HOME/.android/avd"; mkdir -p "$ANDROID_AVD_HOME"
           echo no | avdmanager create avd -n simba -k "system-images;android-34;google_apis;x86_64" -d pixel_6 -p "$ANDROID_AVD_HOME/simba.avd" --force
-          # Use GLES directly on the headless runner. This does not change graphics on phones.
+          # Use Mesa on the headless runner. This does not change graphics on phones.
           cat /sys/fs/cgroup/memory.events 2>/dev/null || true
-          nohup emulator -avd simba -no-window -no-audio -no-boot-anim -no-snapshot -accel on -gpu swiftshader -feature -Vulkan -memory 3072 > /tmp/emulator.log 2>&1 &
+          nohup emulator -avd simba -no-window -no-audio -no-boot-anim -no-snapshot -accel on -gpu lavapipe -memory 3072 > /tmp/emulator.log 2>&1 &
           emu_pid=$!
           diagnose_emulator() {
             rc=$?
