@@ -62,9 +62,41 @@ else
   raw="$out/raw"; mkdir -p "$raw"
   timeout 180 adb install -r "$app" >/dev/null || { echo "::error::the app did not install on the emulator"; exit 1; }; adb logcat -c
   timeout 20 adb shell run-as $PKG rm -f files/smoke-ack
+  # A successful exec-out can still return a partial frame. Capture ONCE inside
+  # the emulator. If the transport drops bytes, pull the same frame again.
+  raw_frame() {
+    local dest=$1 remote attempt ok=1
+    remote=$(timeout 4 adb shell mktemp /data/local/tmp/simba-frame.XXXXXXXX | tr -d '\r') || return 1
+    [[ "$remote" =~ ^/data/local/tmp/simba-frame\.[a-zA-Z0-9]{8}$ ]] || return 1
+    if timeout 8 adb shell "screencap > $remote"; then
+      for attempt in 1 2 3; do
+        rm -f "$dest.part"
+        if timeout 5 adb pull "$remote" "$dest.part" >/dev/null 2>&1 && python3 - "$dest.part" <<'PY'
+import os, struct, sys
+path = sys.argv[1]
+with open(path, 'rb') as f:
+    header = f.read(12)
+if len(header) != 12: sys.exit(1)
+w, h, fmt = struct.unpack('<III', header)
+size = os.path.getsize(path)
+if not (w and h and fmt == 1 and size - 4*w*h in (12, 16)):
+    sys.exit(f'bad RGBA frame: {w}x{h}, format {fmt}, {size} bytes')
+PY
+        then
+          mv -f "$dest.part" "$dest" && ok=0
+          break
+        fi
+        echo "incomplete transfer of ${dest##*/}, attempt $attempt/3" >&2
+      done
+    fi
+    timeout 3 adb shell rm -f "$remote" >/dev/null 2>&1 || true
+    rm -f "$dest.part"
+    return "$ok"
+  }
   adb shell am start -n $PKG/.MainActivity
   # the launch screen, for comparison (it shows for 2.5 s)
-  sleep 1.5; timeout 30 adb exec-out screencap > "$raw/launch.raw"
+  sleep 1.5
+  raw_frame "$raw/launch.raw" || { echo "::error::incomplete Android launch frame"; exit 1; }
   sleep 3; echo "started: $(alive)"
 fi
 # a small copy of each screenshot also goes into the log as text (between SHOT-JPEG lines), so the run can be looked
@@ -96,6 +128,7 @@ def read():
 web_frames = os.getenv('SIMBA_WEBVIEW_FRAMES') == '1'
 print('Capturing', 'the game in WKWebView' if web_frames else 'the simulator screen')
 def frame(step, deadline):
+    started = time.monotonic()
     candidate.unlink(missing_ok=True)
     if web_frames:
         # A fresh challenge per capture, including the second stability sample.
@@ -114,6 +147,7 @@ def frame(step, deadline):
     else:
         subprocess.run(['xcrun', 'simctl', 'io', dev, 'screenshot', str(candidate)],
                        check=True, timeout=45, capture_output=True)
+    captured = time.monotonic()
     with candidate.open('rb') as f: header = f.read(24)
     if not header.startswith(b'\x89PNG\r\n\x1a\n') or len(header) != 24: raise ValueError('invalid PNG')
     w, h = struct.unpack_from('>II', header, 16)
@@ -134,6 +168,7 @@ def frame(step, deadline):
               for i in range(offset + y*stride, offset + y*stride + width*(bits//8), bits//4)]
     colours = collections.Counter((r >> 4, g >> 4, b >> 4) for r, g, b in pixels)
     if len(colours) < 12 or max(colours.values()) > .92 * len(pixels): raise ValueError('blank screen')
+    print(f'{step}: capture {captured-started:.2f}s, decode {time.monotonic()-captured:.2f}s')
     return (w, h), pixels
 
 def changed(a, b):
@@ -143,17 +178,31 @@ def changed(a, b):
 
 def capture(step, active):
     end, prev, reason = time.monotonic() + 100, None, 'waiting for the display'
+    attempts = valid = 0
+    recent = collections.deque(maxlen=2)
+    previous = out / 'previous.png'
+    previous.unlink(missing_ok=True)
     while time.monotonic() < end:
+        attempts += 1
         time.sleep(.8)
         try:
             sample = frame(step, end)
             for earlier, other in samples.items():
                 if changed(sample, other) < .005: raise ValueError('same as ' + earlier)
-            if prev is None or changed(sample, prev) > .02:
-                prev, reason = sample, 'not settled'
+            valid += 1
+            delta = None if prev is None else changed(sample, prev)
+            reason = 'waiting for second capture' if delta is None else f'{delta:.2%} changed'
+            print(f'{step}: {valid}/{attempts} usable, {reason}')
+            recent.append(candidate.read_bytes())
+            if time.monotonic() >= end:
+                reason = 'frame arrived after the deadline'
+                break
+            if delta is None or delta > .02:
+                prev = sample
                 continue
         except (ValueError, OSError, struct.error, subprocess.SubprocessError) as e:
             prev, reason = None, str(e)
+            print(f'{step}: attempt {attempts} reset: {reason}')
             continue
         # Re-read the page state after both captures. Never acknowledge a released step.
         current = read()
@@ -170,7 +219,10 @@ def capture(step, active):
         temp.replace(ack)
         print(f'screenshot {step} {sample[0]} drawn and settled, ACK sent')
         return
-    raise RuntimeError(f'screenshot {step}: {reason}')
+    # Preserve diagnostic captures on timeout, never use them for an ACK.
+    if recent: candidate.write_bytes(recent[-1])
+    if len(recent) == 2: previous.write_bytes(recent[-2])
+    raise RuntimeError(f'screenshot {step}: {reason}, {valid}/{attempts} usable')
 
 def check():
     deadline, beat = time.monotonic() + 1200, time.monotonic() + 30
@@ -213,6 +265,7 @@ PY
   then
     read_log | tee "$out/full.log" "$out/result.txt"
     if [ "${SIMBA_WEBVIEW_FRAMES:-0}" = 1 ]; then
+      if [ -s "$out/previous.png" ]; then thumb previous; fi
       if [ -s "$out/candidate.png" ]; then thumb candidate; fi
       for file in "$out"/[0-9]-*.png; do [ -s "$file" ] && thumb "$(basename "$file" .png)"; done
     else
@@ -253,7 +306,7 @@ PY
     sleep 2; t0=$SECONDS
     for k in $(seq 1 21); do
       if read_log | grep -q "SIMBA-SMOKE HELD $n "; then bad="$bad $n-$name released before it was drawn and settled ($why);"; return; fi
-      timeout 30 adb exec-out screencap > "$raw/try-$k.raw" || { why='screencap failed'; sleep 1; continue; }
+      raw_frame "$raw/try-$k.raw" || { why='screencap failed'; sleep 1; continue; }
       if why=$(frame_ok "$raw/try-$k.raw" "$prev" "${earlier[@]}"); then
         mv "$raw/try-$k.raw" "$raw/$n-$name.raw"; rm -f "$raw"/try-*.raw
         if read_log | grep -q "SIMBA-SMOKE HELD $n "; then bad="$bad $n-$name released while it was taken;"; fi
