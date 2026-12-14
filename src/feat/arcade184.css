@@ -1,182 +1,187 @@
-/* One set of cards for the modal and the #arcade route.
-   Keep the close button in reach. On short screens the whole dialog scrolls. */
+/* v185. Both the modal and #arcade use six illustrated buttons. The modal
+   scrolls the middle row only, keeping the exit available even at large type. */
+.sync-dialog.mini-dialog,
+#simba-app[data-mode=arcade] {
+  --arc-font: ui-rounded, system-ui, -apple-system, "Segoe UI", Arial, sans-serif;
+  --arc-star: polygon(50% 0,66% 31%,100% 37%,76% 62%,81% 98%,50% 81%,19% 98%,24% 62%,0 37%,34% 31%);
+}
 .sync-dialog.mini-dialog {
-  width: min(95vw, 45rem);
-  max-width: 95vw;
-  max-height: 94vh;
-  max-height: 94dvh;
-  padding: clamp(10px, 3vw, 22px);
+  --arc-gutter: 10px;
+  --arc-safe-top: max(8px,env(safe-area-inset-top,0px));
+  --arc-safe-bottom: max(8px,env(safe-area-inset-bottom,0px));
+  width: min(calc(100vw - 12px), 43rem);
+  max-width: calc(100vw - 12px);
+  max-height: calc(100vh - 16px);
+  max-height: calc(100dvh - var(--arc-safe-top) - var(--arc-safe-bottom));
+  inset-block: var(--arc-safe-top) var(--arc-safe-bottom);
+  padding: var(--arc-gutter);
   color: #fff8ff;
-  border: 1px solid #a994e3;
+  border: 1px solid #ac90df;
   border-radius: 22px;
   background:
-    radial-gradient(ellipse 80% 160px at 10% 0%, #60307e88, transparent),
-    radial-gradient(ellipse 55% 270px at 100% 20%, #3546ac4d, transparent),
-    linear-gradient(140deg, #271744, #150e30 74%);
-  box-shadow: 0 20px 68px #0a051cbc, inset 0 1px #fff3;
+    radial-gradient(ellipse 95% 160px at 50% 0%, #733c9688, transparent),
+    linear-gradient(145deg, #2c1851, #140f30 76%);
+  box-shadow: 0 8px 28px #0c062568, inset 0 1px #ffffff29;
+  overflow: auto;
   overscroll-behavior: contain;
 }
 .sync-dialog.mini-dialog::backdrop { background: #0c061fd9 }
-.mini-dialog > h2 {
+.sync-dialog.mini-dialog > h2 {
   display: flex;
   align-items: center;
-  gap: .5em;
-  color: #fff6db;
-  text-transform: uppercase;
-  letter-spacing: .025em;
-  font: 700 clamp(1.42rem, 5vw, 1.75rem)/1.23 var(--display);
+  justify-content: center;
+  gap: .36em;
+  color: #fff8e6;
+  font: 850 clamp(1.75rem, 7.8vw, 2.125rem)/1.13 var(--arc-font);
+  letter-spacing: -.02em;
   margin: 0;
+  overflow-wrap: anywhere;
+  text-align: center;
 }
-.mini-dialog > h2::before {
+.mini-dialog > h2::before,
+.mini-dialog > h2::after {
   content: '';
   flex: none;
-  inline-size: .95em;
-  block-size: .95em;
+  inline-size: .72em;
+  block-size: .72em;
   background: linear-gradient(155deg, #fff7b4 12%, #ffc156 58%, #ff7656);
-  clip-path: polygon(50% 0,66% 31%,100% 37%,76% 62%,81% 98%,50% 81%,19% 98%,24% 62%,0 37%,34% 31%);
+  clip-path: var(--arc-star);
+  transform: rotate(-14deg);
 }
-.mini-dialog > .fine {
-  color: #e4d8f7;
-  max-width: 62ch;
-  margin: .35em 0 .4em;
-  font-size: .925rem;
-  line-height: 1.35;
+.mini-dialog > h2::after { transform: rotate(14deg) }
+.sync-dialog.mini-dialog > .fine {
+  color: #e9e0ff;
+  text-align: center;
+  text-wrap: balance;
+  max-width: 60ch;
+  margin: 4px auto;
+  font-size: .9rem;
+  line-height: 1.2;
   overflow-wrap: anywhere;
 }
 .mini-dialog .arc-hub {
   margin: 0 -4px;
-  padding: 6px 4px 8px;
-  scrollbar-color: #a08bd0 #20153c;
+  padding: 4px;
+  scrollbar-color: #b59de4 #20153c;
   scrollbar-width: thin;
 }
-.mini-dialog > .hw-share { margin: .4rem 0 0; flex: none }
+.mini-dialog > .hw-share { margin: 4px 0 0; flex: none }
 .mini-dialog > .hw-share .ctl {
-  border: 1px solid #806cad;
-  background: #362456;
+  border: 1px solid #9c87cd;
+  background: #37265a;
   border-radius: 14px;
   clip-path: none;
   color: #fff;
   min-height: 48px;
-  font-size: 1rem;
+  font: 750 1rem/1.2 var(--arc-font);
+  text-transform: none;
+  letter-spacing: normal;
+  touch-action: manipulation;
 }
-@media (min-height: 36rem) {
+@media (min-height: 31rem) {
   .sync-dialog.mini-dialog[open] { display: flex; flex-direction: column }
   .mini-dialog > h2, .mini-dialog > .fine { flex: none }
   .mini-dialog .arc-hub {
     flex: 0 1 auto;
-    min-height: 9rem;
+    min-height: 7rem;
     overflow-y: auto;
     overscroll-behavior: contain;
   }
 }
 
 :is(.mini-dialog, .panel) .arc-hub {
+  --arc-scene: clamp(48px, calc(20vh - 98px), 78px);
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 18rem), 1fr));
-  gap: 10px;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
   align-content: start;
-  grid-auto-rows: auto;
 }
-.arc-hub .arc-card {
-  --arc-hue: #8beeff;
-  --arc-shade: #26305b;
-  --arc-flare: #1481bf80;
-  --arc-side: 0%;
-  --arc-slant: 115deg;
+.arc-hub button.arc-card {
+  --arc-hue: #a6faff;
+  --arc-shade: #303276;
+  --arc-sky: #1666a6;
+  --arc-flare: #21cacc;
   display: flex;
-  gap: clamp(6px, 2vw, 12px);
-  align-items: center;
-  min-height: 82px;
+  flex-direction: column;
+  align-items: stretch;
+  justify-content: flex-start;
+  gap: 2px;
   min-width: 0;
-  padding: 9px 13px 10px 6px;
-  padding-inline: 6px 13px;
-  text-align: start;
-  text-transform: none;
-  border: 1px solid #ffffff40;
-  border-radius: 17px;
+  min-height: 88px;
+  padding: 0 0 10px;
+  border-radius: 16px;
   clip-path: none;
+  border: 1px solid var(--arc-hue);
+  text-align: center;
   color: #fff;
-  background:
-    radial-gradient(ellipse 104px 96px at var(--arc-side) 13%, var(--arc-flare), transparent),
-    linear-gradient(var(--arc-slant), var(--arc-shade) 24%, #231938 108%);
-  box-shadow: inset 0 1px #ffffff20, inset 0 -3px #1008255c, 0 3px 6px #0e062933;
+  background: linear-gradient(175deg, var(--arc-shade) 26%, #1f1739 114%);
+  box-shadow: inset 0 -3px #0b082b55;
   -webkit-tap-highlight-color: transparent;
   touch-action: manipulation;
   scroll-margin-block: 5px;
+  transition: border-color .1s ease;
+  animation: none;
 }
-[dir=rtl] .arc-hub .arc-card { --arc-side: 100%; --arc-slant: 245deg }
-.arc-hub .arc-card.g-stars {
-  --arc-hue: #81fff0;
-  --arc-shade: #2b327b;
-  --arc-flare: #1697c18c;
-  min-height: 94px;
-  border-color: #6cdadf;
-  box-shadow: inset 0 1px #b2fffb59, inset 0 -3px #0d0a4266, 0 3px 10px #080c3433;
-  background:
-    radial-gradient(circle at 66% 8%, #fff8be 1px, transparent 2px),
-    radial-gradient(circle at 80% 88%, #7cfff2 1px, transparent 1.8px),
-    radial-gradient(ellipse 135px 136px at var(--arc-side) 4%, var(--arc-flare), transparent),
-    linear-gradient(var(--arc-slant), var(--arc-shade) 29%, #21193e);
-}
-.arc-hub .arc-card.g-city { --arc-hue: #8ff7d7; --arc-shade: #154853; --arc-flare: #11aa7980 }
-.arc-hub .arc-card.g-eye { --arc-hue: #ffcf89; --arc-shade: #663247; --arc-flare: #ff823f77 }
-.arc-hub .arc-card.g-mate { --arc-hue: #ffacd5; --arc-shade: #5d255e; --arc-flare: #f9418b70 }
-.arc-hub .arc-card.g-coord { --arc-hue: #8ee6ff; --arc-shade: #1c4567; --arc-flare: #27b6d380 }
-.arc-hub .arc-card.g-color { --arc-hue: #d4bdff; --arc-shade: #443170; --arc-flare: #9159fd9c }
-.arc-hub .arc-card::after {
-  content: '';
-  flex: none;
-  width: 8px;
-  height: 8px;
-  color: var(--arc-hue);
-  border-block-start: 3px solid;
-  border-inline-end: 3px solid;
-  transform: rotate(45deg);
-}
-[dir=rtl] .arc-hub .arc-card::after { transform: rotate(-45deg) }
+.arc-hub .arc-card.g-stars { --arc-hue: #70f3e0; --arc-shade: #29266e; --arc-sky: #243587; --arc-flare: #0ca5c9 }
+.arc-hub .arc-card.g-city { --arc-hue: #72e9bf; --arc-shade: #134953; --arc-sky: #0b827c; --arc-flare: #49d7ae }
+.arc-hub .arc-card.g-eye { --arc-hue: #ffbd74; --arc-shade: #74314b; --arc-sky: #ba4a48; --arc-flare: #ffa452 }
+.arc-hub .arc-card.g-mate { --arc-hue: #ff9ed0; --arc-shade: #63255b; --arc-sky: #a41b78; --arc-flare: #fd689d }
+.arc-hub .arc-card.g-coord { --arc-hue: #84dbff; --arc-shade: #1d406d; --arc-sky: #1069aa; --arc-flare: #25ccea }
+.arc-hub .arc-card.g-color { --arc-hue: #cba8ff; --arc-shade: #4a2e75; --arc-sky: #6f44bd; --arc-flare: #bd81f7 }
 .arc-hub .arc-card .start-icon {
-  flex: none;
-  width: clamp(52px, 20%, 86px);
-  height: auto;
-  background: none;
-  box-shadow: none;
-  pointer-events: none;
-}
-.arc-hub .g-stars .start-icon { width: clamp(60px, 24%, 92px) }
-.arc-hub .arc-card .start-icon svg {
   display: block;
   width: 100%;
-  height: auto;
+  height: var(--arc-scene);
+  border-radius: 15px 15px 0 0;
+  background:
+    radial-gradient(ellipse 68% 100% at 50% 0%, var(--arc-flare), transparent),
+    linear-gradient(180deg, var(--arc-sky) 0%, var(--arc-shade) 100%);
+  box-shadow: inset 0 1px #ffffff3b;
+  pointer-events: none;
+}
+.arc-hub button.arc-card .start-icon svg {
+  display: block;
+  width: 100%;
+  height: 100%;
   filter: none;
   transform: none;
+  transition: none;
 }
 .arc-hub .arc-card > .start-icon + span {
   min-width: 0;
-  flex: 1 1 0;
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  gap: .18rem;
+  flex: 1 0 auto;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 3px;
+  padding-inline: 6px;
+  text-wrap: balance;
   overflow-wrap: anywhere;
   white-space: normal;
 }
 .arc-hub .arc-card strong {
   color: #fff;
-  font: 700 1.16rem/1.21 var(--display);
-  letter-spacing: .02em;
+  max-width: 100%;
+  font: 800 clamp(1rem, 4.4vw, 1.125rem)/1.14 var(--arc-font);
+  letter-spacing: -.012em;
   text-transform: none;
 }
-.arc-hub .g-stars strong { color: #fff2ad; font-size: 1.28rem }
 .arc-hub .arc-card small {
-  font-size: .9rem;
-  line-height: 1.28;
+  max-width: 100%;
+  font-size: .875rem;
+  line-height: 1.22;
   font-weight: 400;
   color: #f9f6ff;
   opacity: 1;
 }
 .arc-hub .arc-card .arc-best {
-  color: #ffe7a2;
-  font-size: .84rem;
-  margin: 0;
+  color: #ffe69b;
+  background: #160e32a3;
+  border-radius: 10px;
+  font-size: .825rem;
+  line-height: 1.15;
+  margin: auto 0 0;
+  padding: 2px 7px;
   font-weight: 700;
   font-variant-numeric: tabular-nums;
 }
@@ -192,21 +197,60 @@
 #simba-app[data-mode=arcade] .arc-stars i { color: inherit }
 .arc-hub .arc-card .arc-stars i.on,
 #simba-app[data-mode=arcade] .arc-stars i.on { color: #ffd269; text-shadow: 0 1px #7b3c39 }
-[dir=rtl] .arc-hub strong, .mini-dialog[dir=rtl] h2 { letter-spacing: normal }
-.arc-hub .arc-card:hover { filter: none }
-.arc-hub .arc-card:active { transform: none; border-color: var(--arc-hue); box-shadow: inset 0 3px 7px #15082780 }
+[dir=rtl] .arc-hub .arc-card strong, .sync-dialog.mini-dialog[dir=rtl] > h2 { letter-spacing: normal }
+.arc-hub .arc-card:hover,
+.mini-dialog > .hw-share .ctl:hover,
+#simba-app[data-mode=arcade]:not([data-level=stars]) :is(.board-controls, .arc-intro) .ctl:hover { filter: none }
+.arc-hub .arc-card:active {
+  transform: none;
+  border-color: #fff;
+  box-shadow: inset 0 -4px var(--arc-hue);
+}
 @media (hover:hover) and (pointer:fine) {
-  .arc-hub .arc-card:hover { border-color: var(--arc-hue); filter: brightness(1.08) }
+  .arc-hub .arc-card:hover { border-color: #fff; box-shadow: inset 0 -3px var(--arc-hue) }
 }
-@media (hover:hover) and (pointer:fine) and (prefers-reduced-motion:no-preference) {
-  .arc-hub .arc-card:hover .start-icon svg { transform: translateY(-2px) rotate(-3deg) }
+@media (max-width: 349px) {
+  .sync-dialog.mini-dialog { --arc-gutter: 8px }
+  :is(.mini-dialog, .panel) .arc-hub { gap: 6px }
 }
-@media (max-width: 360px) {
-  .arc-hub .arc-card { gap: 6px; padding-inline: 4px 9px }
-  .arc-hub .arc-card::after { display: none }
+@media (min-width: 640px) {
+  .mini-dialog .arc-hub { grid-template-columns: repeat(3, minmax(0, 1fr)) }
+}
+/* In compact mode each button keeps its full accessible name. The description
+   also appears on the game's own screen. Never crop the title or the record. */
+@media (max-height: 739px), (max-width: 349px) and (max-height: 799px) {
+  :is(.mini-dialog, .panel) .arc-hub {
+    --arc-scene: clamp(40px, 8vh, 58px);
+  }
+  .mini-dialog .arc-card small:not(.arc-best) {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    padding: 0;
+    margin: -1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
 }
 @media (max-width: 899px) {
-  #simba-app[data-mode=arcade]:not([data-level]) .play-area { grid-template-areas: 'head' 'body' 'board' }
+  #simba-app[data-mode=arcade]:not([data-level]) .play-area,
+  #simba-app[data-mode=arcade]:not([data-arcade]) .play-area:has(.arc-result) {
+    grid-template-areas: 'head' 'body' 'board';
+  }
+  /* A replayed mistake needs its explanation adjacent to the actual position.
+     For a clean round, bring the replay button straight under the score. */
+  #simba-app[data-mode=arcade]:not([data-arcade]) .play-area:has(.arc-study) {
+    grid-template-areas: 'body' 'head' 'board';
+  }
+  #simba-app[data-mode=arcade]:not([data-arcade]) .play-area:has(.arc-result) .board-col:not(:has(.arc-study)) {
+    display: flex;
+    flex-direction: column;
+  }
+  #simba-app[data-mode=arcade]:not([data-arcade]) .play-area:has(.arc-result) .board-col:not(:has(.arc-study)) .board-controls {
+    order: -1;
+    margin: 0 0 .6rem;
+  }
 }
 
 /* Drills share the board and mascot with the other modes. Leave their layout
@@ -234,8 +278,8 @@
   padding: 0;
   margin: .12rem 0;
   color: #fff;
-  font-size: clamp(1.12rem, 2.3vw, 1.4rem);
-  line-height: 1.24;
+  font: 780 clamp(1.12rem, 2.3vw, 1.4rem)/1.2 var(--arc-font);
+  text-wrap: balance;
   letter-spacing: normal;
   text-transform: none;
 }
@@ -243,14 +287,14 @@
 #simba-app[data-mode=arcade]:not([data-level=stars]) #panel-head .kicker {
   display: block;
   color: var(--arc-accent);
-  font-size: .84rem;
-  letter-spacing: .035em;
+  font: 700 .875rem/1.3 var(--arc-font);
+  text-transform: none;
+  letter-spacing: normal;
   transform: none;
   box-shadow: none;
   background: none;
   padding: 0;
   margin: 0 0 .25rem;
-  line-height: 1.3;
 }
 #simba-app[data-mode=arcade]:not([data-level=stars]) #panel-head .meta { font-size: .9rem; margin: .35em 0 0; color: #f3e9ff }
 #simba-app[data-mode=arcade] .arc-ask .arc-sq {
@@ -263,7 +307,7 @@
   text-align: center;
   vertical-align: middle;
   padding: .04em .16em .09em;
-  font: 700 1.5em/1.06 var(--display);
+  font: 800 1.34em/1.08 var(--arc-font);
   letter-spacing: .035em;
   background: #ffda80;
   color: #271035;
@@ -278,7 +322,8 @@
 }
 #simba-app[data-mode=arcade] .arc-bar i {
   background: linear-gradient(90deg, #32cbe3, #85ffce);
-  transition: width 100ms linear;
+  /* paint() updates at 10 Hz. Avoid relayout on every frame between ticks. */
+  transition: none;
 }
 #simba-app[data-mode=arcade] .arc-bar i.low {
   background: linear-gradient(90deg, #ff6186, #ffda77);
@@ -315,7 +360,13 @@
 }
 #simba-app[data-mode=arcade] .arc-hud:has(.low) .arc-time { color: #ffc3a6 }
 #simba-app[data-mode=arcade] .arc-score { text-align: center; min-width: 0 }
-#simba-app[data-mode=arcade] .arc-combo { text-align: end; color: #ffdc79; min-width: 0 }
+#simba-app[data-mode=arcade] .arc-score.pop { animation: none }
+#simba-app[data-mode=arcade] .arc-combo {
+  text-align: end;
+  color: #ffdf80;
+  min-width: 0;
+  font-weight: 800;
+}
 @container arc-question (max-width: 16rem) {
   /* A two-line combo or score must not move the board during a timed round. */
   #simba-app[data-mode=arcade] .arc-line { min-block-size: 2.5em }
@@ -333,7 +384,7 @@
 #simba-app[data-mode=arcade] .arc-intro,
 #simba-app[data-mode=arcade] .arc-result {
   margin: .3rem 0;
-  padding: .85rem 1rem;
+  padding: .8rem 12px;
   color: #fff6fb;
   background: #25183d;
   border: 1px solid #c4aff84d;
@@ -369,10 +420,9 @@
   padding: .6rem .7rem;
   clip-path: none;
   border-radius: 15px;
-  font-size: 1rem;
-  font-weight: 700;
-  letter-spacing: .015em;
-  line-height: 1.18;
+  font: 750 1rem/1.18 var(--arc-font);
+  text-transform: none;
+  letter-spacing: normal;
   overflow-wrap: anywhere;
   flex-direction: row;
   gap: .45em;
@@ -427,15 +477,85 @@
 #simba-app[data-mode=arcade][data-level=color] .square[data-arc-show] {
   box-shadow: inset 0 0 0 3px #ffc94d, inset 0 0 0 5px #291733;
 }
+/* Results stay readable for zero stars as well as a new personal best.
+   Give earned stars a solid gold centre, unearned stars an open outline. */
+#simba-app[data-mode=arcade] .arc-result {
+  background: radial-gradient(ellipse 75% 110px at 50% 0, var(--arc-ribbon), #23183d);
+  border-color: #9d87c8;
+}
 #simba-app[data-mode=arcade] .arc-result.record {
   border-color: #ffe096;
-  background: radial-gradient(ellipse 80% 110% at 50% 0, #593266, #28193f);
-  box-shadow: inset 0 1px #fff4ae66, 0 0 18px #ffaa3b21;
+  background: radial-gradient(ellipse 85% 135px at 50% 0, #734179, #28193f);
+  box-shadow: inset 0 2px #fff4ae59;
 }
-#simba-app[data-mode=arcade] .arc-big { margin: .1rem 0 .4rem }
-#simba-app[data-mode=arcade] .arc-big .arc-stars { gap: .25rem; align-items: end; min-height: 3.3rem }
-#simba-app[data-mode=arcade] .arc-big .arc-stars i:nth-child(2) { font-size: 3.25rem }
-#simba-app[data-mode=arcade] .arc-record { color: #ffe188; letter-spacing: .02em }
+#simba-app[data-mode=arcade] .arc-big { margin: 0 0 .38rem; line-height: 1 }
+#simba-app[data-mode=arcade] .arc-big .arc-stars {
+  gap: .44rem;
+  align-items: flex-end;
+  justify-content: center;
+  max-width: 100%;
+}
+#simba-app[data-mode=arcade] .arc-big .arc-stars i {
+  width: 2.4rem;
+  height: 2.4rem;
+  position: relative;
+  color: transparent;
+  text-shadow: none;
+  clip-path: var(--arc-star);
+  background: #b2a0d4;
+  animation: none;
+}
+#simba-app[data-mode=arcade] .arc-big .arc-stars i:nth-child(2) {
+  width: 3rem;
+  height: 3rem;
+  margin-bottom: .32rem;
+}
+#simba-app[data-mode=arcade] .arc-big .arc-stars i::before {
+  content: '';
+  position: absolute;
+  inset: 13%;
+  clip-path: var(--arc-star);
+  background: #271b40;
+}
+#simba-app[data-mode=arcade] .arc-big .arc-stars i.on {
+  background: linear-gradient(175deg, #fffacb 25%, #ffbf3a 74%, #fc8b32);
+}
+#simba-app[data-mode=arcade] .arc-big .arc-stars i.on::before {
+  inset: 8%;
+  background: linear-gradient(145deg, #fff8ad 8%, #ffe157 44%, #ffb22d 45%, #ff8f38);
+}
+#simba-app[data-mode=arcade] .arc-record {
+  display: inline-block;
+  max-width: 100%;
+  padding: .25em .75em;
+  background: #ffda76;
+  border-radius: 10px;
+  color: #331733;
+  font: 800 1.08rem/1.18 var(--arc-font);
+  text-transform: none;
+  letter-spacing: normal;
+}
+#simba-app[data-mode=arcade] .arc-sum {
+  margin: .5rem 0 .3rem;
+  font: 750 1.12rem/1.26 var(--arc-font);
+  font-variant-numeric: tabular-nums;
+  text-wrap: balance;
+}
+@media (prefers-reduced-motion: no-preference) {
+  html:not([data-lite]) #simba-app[data-mode=arcade] .arc-big .arc-stars i.on {
+    animation: award185 .22s ease-out backwards;
+  }
+  html:not([data-lite]) #simba-app[data-mode=arcade] .arc-big .arc-stars i.on:nth-child(2) { animation-delay: .08s }
+  html:not([data-lite]) #simba-app[data-mode=arcade] .arc-big .arc-stars i.on:nth-child(3) { animation-delay: .16s }
+  html:not([data-lite]) #simba-app[data-mode=arcade] .arc-score.pop { animation: score185 .24s ease-out }
+}
+@keyframes award185 { from { transform: translateY(4px) scale(.84) } }
+@keyframes score185 { 40% { color: #ffdf80; transform: scale(1.06) } }
+@media (forced-colors: active) {
+  #simba-app[data-mode=arcade] .arc-big .arc-stars i { clip-path: none; background: none; color: GrayText }
+  #simba-app[data-mode=arcade] .arc-big .arc-stars i.on { color: CanvasText; text-decoration: underline }
+  #simba-app[data-mode=arcade] .arc-big .arc-stars i::before { display: none }
+}
 .arc-hub .arc-card:focus-visible,
 .mini-dialog .ctl:focus-visible,
 #simba-app[data-mode=arcade]:not([data-level=stars]) :is(.board-controls .ctl, .arc-intro button):focus-visible {

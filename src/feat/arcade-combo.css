@@ -1,0 +1,109 @@
+/* Quick-game missions are a quiet second line under the score. All states are
+   static, including completion and review. The same artwork works in Lite. */
+#simba-app[data-mode=arcade] .arc-goal-intro {
+  margin: .55rem 0;
+  padding-inline-start: .62rem;
+  border-inline-start: .22rem solid var(--arc-accent);
+  color: var(--arc-accent);
+  line-height: 1.35;
+  font-weight: 700;
+}
+#simba-app[data-mode=arcade] .arc-goal {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto auto;
+  align-items: center;
+  gap: .48em;
+  margin-block-start: .32rem;
+  min-block-size: 1.48em;
+  color: var(--arc-accent);
+  text-align: start;
+  font-size: .88rem;
+  font-weight: 700;
+  line-height: 1.22;
+  font-variant-numeric: tabular-nums;
+}
+#simba-app[data-mode=arcade] .arc-goal.done { color: #91ffdb }
+#simba-app[data-mode=arcade] .arc-goal-slots {
+  display: grid;
+  grid-auto-flow: column;
+  gap: .27em;
+}
+#simba-app[data-mode=arcade] .arc-goal-slots i {
+  display: grid;
+  place-items: center;
+  box-sizing: border-box;
+  inline-size: 1em;
+  block-size: 1em;
+  border-radius: 35%;
+  border: 1px solid currentColor;
+  background: #19102f;
+}
+#simba-app[data-mode=arcade] .arc-goal-slots i.on {
+  background: currentColor;
+  box-shadow: inset 0 0 0 1px #180b33;
+}
+#simba-app[data-mode=arcade] .arc-goal-slots i.on::before {
+  content: '';
+  width: .48em;
+  height: .25em;
+  transform: translateY(-.06em) rotate(-45deg);
+  border-left: .125em solid #180b33;
+  border-bottom: .125em solid #180b33;
+}
+#simba-app[data-mode=arcade][data-level=color] .arc-goal-slots i:nth-child(-n+2):not(.on) {
+  background: #fff8ef;
+  box-shadow: inset 0 0 0 1px #2d1651;
+}
+#simba-app[data-mode=arcade][data-level=color] .arc-goal-slots i:nth-child(3) { margin-inline-start: .25em }
+/* The four cells form a map. Its direction follows the board, not the text. */
+#simba-app[data-mode=arcade][data-level=coord] .arc-goal-slots {
+  grid-auto-flow: row;
+  grid-template-columns: repeat(2, auto);
+  gap: .11em;
+}
+#simba-app[data-mode=arcade][data-level=coord] .arc-goal-slots i {
+  inline-size: .64em;
+  block-size: .64em;
+  border-radius: .12em;
+}
+#simba-app[data-mode=arcade][data-level=coord] .arc-goal-slots i.on::before { content: none }
+#simba-app[data-mode=arcade] .arc-recap {
+  border-block-start: 1px solid #ffffff30;
+  margin-block-start: .6rem;
+  padding-block-start: .25rem;
+}
+#simba-app[data-mode=arcade] .arc-recap-longest,
+#simba-app[data-mode=arcade] .arc-recap-tip {
+  margin: .4rem 0 0;
+  color: #fcf6ff;
+  font-size: .94rem;
+  line-height: 1.38;
+}
+#simba-app[data-mode=arcade] .arc-recap-longest {
+  font-weight: 700;
+  color: #ffe09c;
+}
+#simba-app[data-mode=arcade] .arc-recap-next {
+  margin-block-start: .6rem;
+  min-block-size: 48px;
+  width: 100%;
+  height: auto;
+  color: var(--arc-accent);
+  background: #201335;
+  border: 1px solid currentColor;
+  border-radius: .85rem;
+  padding: .48rem .6rem;
+  white-space: normal;
+  font: 750 1rem/1.2 var(--arc-font, system-ui, sans-serif);
+  text-transform: none;
+  clip-path: none;
+  overflow-wrap: anywhere;
+}
+#simba-app[data-mode=arcade] .arc-recap-next:focus-visible { outline: 2px solid #fff; outline-offset: 2px }
+#simba-app[data-mode=arcade][data-level=coord] .arc-study .board .coord { visibility: visible }
+#simba-app[data-mode=arcade] .arc-study .square[data-check]::before,
+#simba-app[data-mode=arcade] .arc-study .square[data-mark=defend] { animation: none }
+@container arc-question (max-width: 17.5rem) {
+  /* Keep the board still even if the translated title needs two lines. */
+  #simba-app[data-mode=arcade] .arc-hud .arc-goal { min-block-size: 2.44em }
+}

@@ -55,8 +55,47 @@ export function boardFrame(sx, sy, night) {
   for (let row = 0; row < 8; row++) out += `<text class="coord" x="${sx - 4}" y="${sy + row * D + D / 2 + 5}" text-anchor="end">${8 - row}</text>`;
   return out;
 }
-// beyond the eighth rank: the promenade with its railing and lamps, then the sea (the sky and the sea themselves are the
-// game's own painting of Ashdod, behind the whole picture)
+// Ashdod harbour, painted with a few SVG paths. No textures, timers or network requests.
+export function waterfront(seed, night, lite = false) {
+  // The horizon occupies the unplayable strip above the promenade. Use the
+  // level number to keep the same view through retries, hints and redraws.
+  const scenes = [
+    ['#499fe0', '#ffdf9c', '#1884ae', '#ff624d'],
+    ['#665ec9', '#ffa892', '#376ab7', '#ffc44f'],
+    ['#6bd6ed', '#fff1b8', '#0c93a7', '#f54684'],
+    ['#ec84a6', '#ffe1a9', '#4767b6', '#7136a4']
+  ];
+  const variant = seed % scenes.length;
+  const [sky, edge, sea, sail] = scenes[variant];
+  const x = 180 + (seed * 127) % 461;
+  const sun = x > 420 ? 228 : 626;
+  const lit = night ? '#ffedb4' : '#ffffe3';
+  const bank = night ? '#30285f' : '#424578';
+  let view = `<g class="city-waterfront" data-view="${variant}" pointer-events="none" aria-hidden="true">
+    <defs><linearGradient id="citySky185" x2="0" y2="1">
+      <stop stop-color="${night ? '#22184a' : sky}"/><stop offset="1" stop-color="${night ? '#8059a4' : edge}"/>
+    </linearGradient></defs>
+    <path d="M0 0H858V44H0Z" fill="url(#citySky185)"/>
+    <circle cx="${sun}" cy="29" r="17" fill="${lit}"/>
+    <path d="M0 43H858V123H0Z" fill="${night ? '#2c397c' : sea}"/>
+    <path d="M${sun-26} 46h52m-46 6h29m-22 6h34m-24 6h12" fill="none" stroke="${lit}" stroke-width="3" stroke-linecap="round" opacity=".8"/>`;
+  if (!lite) {
+    view += `<path d="M0 49V31h18v-6h14v11h12V13h23v22h16v-7h13v11h23v-8h19v10h23v8zM858 49V23h-29v8h-15v-6h-14v10h-17V15h-21v14h-11v7h-31v5h-24v8Z" fill="${bank}" opacity=".72"/>
+      <path d="M50 19h10m-10 6h10m-10 6h10m708-10h9m-9 6h9m57 2h12m-12 6h12" stroke="${lit}" opacity=".8" stroke-width="2"/>
+      <path d="M24 57h40m20 9h25m53-5h23m120 6h46m132-13h14m86 7h42m50 5h23m87-9h50" stroke="#f6fcff" stroke-width="3" opacity=".5" stroke-linecap="round"/>`;
+    view += night
+      ? '<path d="M119 13h5m60 8h4m103-9h4m66 10h4m127-7h5m42 7h3m165-11h4m26 10h4" stroke="#fff6cc" stroke-width="4" stroke-linecap="round"/>'
+      : '<path d="M342 13q8-2 13 6q4-8 13-6m8 8q6-1 10 5q4-6 10-5" fill="none" stroke="#363161" stroke-width="3" stroke-linecap="round"/>';
+  }
+  view += `<g transform="translate(${x} 57)">
+    <path d="M-38 -2h73l-12 9h-50Z" fill="${night ? '#f6ba7c' : '#342652'}"/>
+    <path d="M-2 -44V-5H-29Z" fill="#fff9eb"/>
+    <path d="M2 -39L26 -5H2Z" fill="${night ? '#ff7b9d' : sail}"/>
+    <path d="M0 -46V-2M-36 9H21" stroke="#fff" stroke-width="2.4" stroke-linecap="round"/>
+    <path d="M1 -46l13 3-13 4Z" fill="#ff3c6c"/></g></g>`;
+  return view;
+}
+
 export function promenade(sx, sy, night) {
   const w = 8 * S;
   let out = `<rect x="${sx - 12}" y="${sy - 52}" width="${w + 24}" height="44" fill="${night ? '#5a3f7d' : '#f1d9b3'}"/>`;
@@ -66,7 +105,7 @@ export function promenade(sx, sy, night) {
     `<path d="M${sx - 12} ${sy - 52}h${w + 24}" stroke="${night ? '#c9b6ff' : '#fff'}" stroke-width="3"/>`;
   for (let i = 0; i <= 16; i++) { const x = sx - 12 + i * (w + 24) / 16; out += `<path d="M${r(x)} ${sy - 52}v-14" stroke="${night ? '#c9b6ff' : '#ffffff'}" stroke-width="2.4"/>`; }
   out += `<path d="M${sx - 12} ${sy - 66}h${w + 24}" stroke="${night ? '#c9b6ff' : '#ffffff'}" stroke-width="3"/>`;
-  for (const k of [1, 4, 7]) { const x = sx + k * S; out += `<path d="M${x} ${sy - 40}v-44" stroke="#5b6573" stroke-width="2.4"/><circle cx="${x}" cy="${sy - 86}" r="5" fill="${night ? '#ffe9a6' : '#fff'}" ${night ? 'filter="url(#cGlow)"' : ''}/>`; }
+  for (const k of [1, 4, 7]) { const x = sx + k * S; out += `<path d="M${x} ${sy - 40}v-44" stroke="#5b6573" stroke-width="2.4"/><circle cx="${x}" cy="${sy - 86}" r="5" fill="${night ? '#ffe9a6' : '#fff'}" stroke="${night ? '#ffc34b' : '#80a5b6'}" stroke-width="2"/>`; }
   out += palmShape(sx + 2.4 * S, sy - 30, .7) + palmShape(sx + 5.6 * S, sy - 30, .75);
   return out;
 }

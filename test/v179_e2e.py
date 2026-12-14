@@ -66,7 +66,7 @@ async def main():
             await pg.screenshot(path=f'shots/v179-{tag}-mate.png')
             # ---- hub and the city's new chapter
             await pg.goto('about:blank'); await pg.goto(f'{BASE}/{lang}-play-with-simba#arcade'); await pg.wait_for_selector('.arc-hub', timeout=10000)
-            check(f'{tag}: the hub lists six games with the record', await pg.locator('.arc-hub .arc-card').count() == 6 and '30' in await pg.inner_text('.arc-card.g-coord'))
+            check(f'{tag}: the hub lists five games with the record', await pg.locator('.arc-hub .arc-card').count() == 5 and '30' in await pg.inner_text('.arc-card.g-coord'))
             await pg.click('.arc-card.g-city'); await pg.wait_for_selector('.city-menu', timeout=15000)
             check(f'{tag}: the city has a seventh chapter of four levels', await pg.locator('.city-ch').count() == 7 and await pg.locator('.city-lv').count() == 28)
             check(f'{tag}: no errors on the page', not errs, errs[:3])

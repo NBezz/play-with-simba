@@ -5,6 +5,8 @@
   "description": "Играй с Симбой — шахматная комната клуба Цамерет-Дюна",
   "scripts": {
     "build": "node scripts/pages.mjs && vite build && node scripts/copy-stockfish.mjs && node scripts/split-lang.mjs && node scripts/stamp.mjs && node scripts/pwa.mjs && node scripts/privacy.mjs",
+    "build:mobile": "node scripts/app-www.mjs",
+    "test:editions": "node test/editions185.mjs",
     "serve": "node scripts/serve.mjs 4173 dist",
     "test:engine": "node test/perft.mjs"
   },

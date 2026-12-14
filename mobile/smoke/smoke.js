@@ -43,8 +43,33 @@
   // app's own files (files/smoke-ack, through run-as), which the page reads from Capacitor's local server
   var ACK = location.origin + '/_capacitor_file_/data/user/0/com.tsamerethashivyon.simba/files/smoke-ack';
   var acked = async function () { try { var r = await fetch(ACK + '?t=' + Date.now(), {cache: 'no-store'}); return r.ok ? parseInt(await r.text(), 10) || 0 : 0; } catch (e) { return 0; } };
+  // iOS: the simulator launches this build with a one-run argument in UserDefaults. Read the host's
+  // reply from the app's own tmp/ via Capacitor. Neither the bundle nor the saved preferences is edited.
+  var IOS = !!(window.Capacitor && window.Capacitor.getPlatform && window.Capacitor.getPlatform() === 'ios');
+  var iosAckURL, iosRun;
+  async function iosHandshake() {
+    var arg = await P0.get({key: 'smoke-ack-file'}), path = arg && arg.value;
+    var match = path && path.match(/\/tmp\/smoke-ack-([0-9a-f]{16})\.txt$/);
+    if (!match) throw new Error('missing iOS smoke-ack-file launch argument');
+    iosRun = match[1];
+    iosAckURL = window.Capacitor.convertFileSrc('file://' + path);
+    out('IOS-RUN ' + iosRun);
+  }
+  async function iosAcked(n, name) {
+    var end = performance.now() + 75000, attempt = 0;
+    while (performance.now() < end) {
+      try {
+        var request = fetch(iosAckURL + '?step=' + n + '&poll=' + (++attempt), {cache: 'no-store'})
+          .then(function (r) { return r.ok ? r.text() : ''; });
+        var value = await Promise.race([request, wait(3000)]);
+        if (value && value.trim() === iosRun + ' ' + n + ' ' + name) return true;
+      } catch (e) {}
+      await wait(350);
+    }
+    return false;
+  }
   // a screenshot step: wait for the screen's real state, let it finish animating and paint, then mark SHOT and hold
-  // the screen until the host has taken it (Android: until its answer; iPhone: 5 s, the host picks by the clock)
+  // the screen until the host confirms that it has taken the matching frame.
   var shots = 0;
   async function shot(name, ready, why) {
     var ok = await until(ready, 45000), still = ok && await until(settled, 15000);
@@ -56,11 +81,16 @@
     }
     check('the ' + name + ' screen is ready', ok && still, ok ? 'animations still running' : 'mode=' + mode() + ' hash=' + location.hash + ' ' + (why ? why() : ''));
     await frames(); await wait(700); await frames();
+    if (IOS && !iosAckURL) await iosHandshake();
     var n = ++shots; out('SHOT ' + n + ' ' + name); await saving;
     if (ANDROID) {
       var got = false, t0 = Date.now();
       while (!got && Date.now() - t0 < 40000) { got = (await acked()) >= n; if (!got) await wait(200); }
       check('screenshot ' + n + ' ' + name + ' taken while held', got, 'no answer from the host');
+    } else if (IOS) {
+      var captured = await iosAcked(n, name);
+      check('screenshot ' + n + ' ' + name + ' taken while held', captured && !!ready(), captured ? 'screen changed' : 'no matching iOS answer');
+      if (!captured) throw new Error('iOS screenshot timeout at ' + n + ' ' + name);
     } else await wait(5000);
     out('HELD ' + n + ' ' + name); await saving;
   }

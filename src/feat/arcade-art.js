@@ -129,21 +129,70 @@ function color({ice, violet, rose, gold}) {
   ].join('');
 }
 
+// The same compact foreground reads at 40 px. The wings on either side
+// distinguish the six scenes without putting detail behind the game titles.
+function wings(g) {
+  switch (g) {
+    case 'stars':
+      return [
+        line('M-45 56-28 32-9 41 18 23M92 41 112 54 132 28 148 36','#8efaff',1.6),
+        path('M-18 11Q-39 11-39 27T-12 40Q-35 37-18 11Z','#fff0a1'),
+        glint(-8,41,5),glint(131,28,7,'#ffe978'),dot(112,54,2.6,'#fff4b1'),
+        line('M97 75 119 66M115 70 127 65','#7ad5ff',2)
+      ].join('');
+    case 'city':
+      return [
+        dot(113,29,14,'#ffdf78'),
+        path('M-48 68V48H-34V39H-24V22H-19V39H-10V55H23L8 77ZM93 68V44H105V53H119V34H138V55H152V70Z','#17627e'),
+        line('M-29 54h2m6 0h2m-10 8h2m150-18h2m-2 9h2m6-9h2','#9bffe7',3),
+        path('M-43 28Q-43 22-37 22Q-32 12-26 22Q-20 22-20 28Z','#cdfdef')
+      ].join('');
+    case 'eye':
+      return [
+        line('M-37 37V25H-24M-37 56V67H-24M141 37V25H128M141 56V67H128','#ffd1a2',4),
+        line('M-27 46H-7M-17 36V56M108 46H128M118 36V56','#ffdb68',2.7),
+        glint(-3,19,5), glint(103,68,5)
+      ].join('');
+    case 'mate':
+      return [
+        path('M-37 66Q-38 60-32 59L-29 48C-41 38-32 30-25 30S-10 40-21 48L-17 59Q-11 60-12 66Z','#ff9ed9'),
+        path('M114 66Q113 60 119 59L122 48C110 38 119 30 126 30S141 40 130 48L134 59Q140 60 139 66Z','#ff9ed9'),
+        line('M-6 30-11 19M-2 46-8 43M109 30 114 19M105 46 111 43','#ffe483',3.4)
+      ].join('');
+    case 'coord':
+      return [
+        line('M-42 39H-24V66H6M98 59H122V26H144','#82f5ec',3),
+        dot(-24,39,7,'#19a4cb'), dot(-24,39,3.3,'#fff'),dot(122,59,7,'#ffbf5e'),
+        tile(117,21,10,10,1,'#fff7c2'),glint(-5,20,6),glint(138,48,5)
+      ].join('');
+    case 'color':
+      return [
+        path('M-48 32-5 19-19 36 8 35-38 58-27 43-48 47Z','#ff83ba'),
+        path('M101 51 141 20 133 39 152 30 115 66 121 51Z','#88f5ec'),
+        dot(-11,60,5,'#ffd166'),dot(-22,66,2.8,'#ffbec8'),dot(140,66,6,'#ffe68f'),glint(109,17,5)
+      ].join('');
+    default: return '';
+  }
+}
+
 const scenes = {stars: sky, city: town, eye, mate, coord, color};
+const palette = {
+  gold: ['#fff4a1', '#ffd24e', '#ff9131'],
+  ice: ['#ffffff', '#fff5e8', '#a4cafb'],
+  mint: ['#afffef', '#3ae2d8', '#258bba'],
+  rose: ['#ffbe78', '#ff6277', '#d92375'],
+  violet: ['#c499ff', '#8862da', '#5239a6']
+};
 export function arcadeArt(g) {
   if (!Object.prototype.hasOwnProperty.call(scenes, g)) return '';
-  const id = 'arc184-' + ++serial + '-';
+  const id = 'arc185-' + ++serial + '-';
   const paint = {}, defs = [];
-  for (const [key, colors] of Object.entries({
-    gold: ['#fff4a1', '#ffd24e', '#ff9131'],
-    ice: ['#ffffff', '#fff5e8', '#a4cafb'],
-    mint: ['#afffef', '#3ae2d8', '#258bba'],
-    rose: ['#ffbe78', '#ff6277', '#d92375'],
-    violet: ['#c499ff', '#8862da', '#5239a6']
-  })) {
-    paint[key] = `url(#${id}${key})`;
+  for (const key of Object.keys(palette)) paint[key] = `url(#${id}${key})`;
+  const scene = wings(g) + scenes[g](paint);
+  for (const [key, colors] of Object.entries(palette)) {
+    if (!scene.includes(paint[key])) continue;
     defs.push(`<linearGradient id="${id}${key}" x1=".25" y1="0" x2=".65" y2="1">${colors.map((c, i) =>
       `<stop offset="${i / 2}" stop-color="${c}"/>`).join('')}</linearGradient>`);
   }
-  return `<svg xmlns="http://www.w3.org/2000/svg" class="arc-art" viewBox="0 0 104 92" width="104" height="92" aria-hidden="true" focusable="false" stroke-linecap="round" stroke-linejoin="round"><defs>${defs.join('')}</defs>${scenes[g](paint)}</svg>`;
+  return `<svg xmlns="http://www.w3.org/2000/svg" class="arc-art" viewBox="-48 0 200 92" width="200" height="92" aria-hidden="true" focusable="false" stroke-linecap="round" stroke-linejoin="round"><defs>${defs.join('')}</defs>${scene}</svg>`;
 }

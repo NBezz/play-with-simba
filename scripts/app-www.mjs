@@ -1,13 +1,20 @@
-// Fills mobile/www for the store app from the finished build (dist): the game's own files, the four language pages
-// and a first page that opens the language of the phone. Run after `npm run build`.
-// What changes against the web build:
-//   - links between the language pages point at the .html files (the app has no web server to add the ending);
-//   - no service worker, no web manifest, no site script for donations: the app carries every file itself;
-//   - the page may run under the notch and the home bar (viewport-fit=cover); the game keeps clear of them itself.
-// Everything else (the game's code, its parts, its data) is copied unchanged, so the app plays exactly as the site.
+// Build the store edition independently. Never consume, write into or delete the web output.
 import {cpSync, mkdirSync, readFileSync, writeFileSync, rmSync, existsSync, readdirSync, statSync} from 'node:fs';
-const root = new URL('../', import.meta.url), dist = new URL('dist/', root), www = new URL('mobile/www/', root);
-if (!existsSync(new URL('play-with-simba/', dist))) { console.error('app-www: run `npm run build` first'); process.exit(1); }
+import {execFileSync} from 'node:child_process';
+import {fileURLToPath} from 'node:url';
+import {pick,T} from '../src/content.js';
+const root = new URL('../', import.meta.url), dist = new URL('mobile/.game-build/', root), www = new URL('mobile/www/', root);
+const run = (...args) => execFileSync(process.execPath, args, {
+  cwd: fileURLToPath(root), stdio: 'inherit', env: {...process.env, SIMBA_BUILD_TARGET:'native'}
+});
+run('scripts/pages.mjs');
+run('node_modules/vite/bin/vite.js', 'build');
+for (const step of ['copy-stockfish', 'split-lang', 'stamp']) run('scripts/' + step + '.mjs');
+// If the wrong edition was selected, stop before replacing even the previous phone copy.
+if (!readFileSync(new URL('play-with-simba/app-en.js', dist), 'utf8').includes('Star Knight') ||
+    !readFileSync(new URL('play-with-simba/app.css', dist), 'utf8').includes('.sk-sky')) {
+  throw new Error('Mobile edition missing. Refusing to package the web build.');
+}
 rmSync(www, {recursive: true, force: true}); mkdirSync(www, {recursive: true});
 cpSync(new URL('play-with-simba/', dist), new URL('play-with-simba/', www), {recursive: true,
   filter: src => !/\.webmanifest$/.test(src) && !/[\\/]privacy[^\\/]*\.html$/.test(src)});
@@ -15,6 +22,7 @@ const PAGES = {en: 'play-with-simba', ru: 'ru-play-with-simba', he: 'he-play-wit
 for (const [lang, name] of Object.entries(PAGES)) {
   let html = readFileSync(new URL(name + '.html', dist), 'utf8');
   html = html
+    .replace(pick(T.miniSub, lang), pick(T.miniAppSub, lang))
     .replace(/<link rel="manifest"[^>]*>\s*/g, '')
     .replace(/<script defer src="\/giving\.js[^"]*"><\/script>\s*/g, '')
     .replace(/<link rel="(?:icon|apple-touch-icon)"[^>]*>\s*/g, '')

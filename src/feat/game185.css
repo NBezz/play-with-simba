@@ -1,0 +1,353 @@
+/* Live two-dimensional games only. The board always has dir=ltr, even when
+   the surrounding controls are in Hebrew. Keep chess coordinates physical. */
+@media screen and (max-width: 899px) {
+  #simba-app[data-mode=play][data-phase=game] #board-host:not(.view-3d) {
+    --rim: #9b75db;
+    --rail: 1.85rem;
+    padding-block: var(--rail);
+    box-shadow: 0 4px 0 #100a29, 0 8px 14px #08052244;
+    animation: none;
+  }
+  html[data-theme=beach] #simba-app[data-mode=play][data-phase=game] #board-host:not(.view-3d) { --rim: #76e9ea }
+  #simba-app[data-mode=play][data-phase=game] #board-host:not(.view-3d) .board {
+    box-shadow: 0 0 0 2px #140e2a, 0 0 0 3px var(--rim);
+  }
+  /* The skins (especially clubwood) already have texture. Replace the
+     noise/blend layer with a single highlight and leave the artwork intact. */
+  #simba-app[data-mode=play][data-phase=game] #board-host:not(.view-3d) .board::after {
+    mix-blend-mode: normal;
+    opacity: 1;
+    background: linear-gradient(150deg, #ffffff0f, transparent 40%);
+  }
+  #simba-app[data-mode=play][data-phase=game] #board-host:not(.view-3d) .square {
+    box-shadow: inset 0 1px #ffffff38, inset 0 -1px #140d2a24;
+  }
+  #simba-app[data-mode=play][data-phase=game] #board-host:not(.view-3d) .square.dark::before { content: none; animation: none }
+  #simba-app[data-mode=play][data-phase=game] #board-host:not(.view-3d) .frame-label span {
+    animation: none;
+    box-shadow: none;
+    text-shadow: none;
+    padding: .18em .75em;
+    letter-spacing: .08em;
+    max-width: calc(100% - 6rem);
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  #simba-app[data-mode=play][data-phase=game] #board-host:not(.view-3d) .tension-glow {
+    animation: none;
+    transition: none;
+    inset: 0;
+    border-radius: inherit;
+    box-shadow: inset 0 0 0 2px var(--edge, transparent);
+  }
+  #simba-app[data-mode=play][data-phase=game] #board-host:not(.view-3d)[data-tension=good] { --edge: #8af5ff }
+  #simba-app[data-mode=play][data-phase=game] #board-host:not(.view-3d)[data-tension=glory] { --edge: #ffcf61 }
+  #simba-app[data-mode=play][data-phase=game] #board-host:not(.view-3d)[data-tension=tense] { --edge: #ff9f60 }
+  #simba-app[data-mode=play][data-phase=game] #board-host:not(.view-3d)[data-tension=danger] { --edge: #ff637a }
+
+  /* Reserve the corners of the frame for Simba. A layered pose is a span
+     and must stay out of normal flow just like the single-image poses. */
+  #simba-app[data-mode=play][data-phase=game] #board-host:not(.view-3d) > :is(.cat-pop, .cat-peek, .cat-nap) {
+    position: absolute;
+    inset-inline: auto .65rem;
+    inset-block: .15rem auto;
+    width: 1.5rem;
+    height: 1.5rem;
+    object-fit: contain;
+    filter: none;
+    animation: none;
+    rotate: none;
+    transform: none;
+  }
+  #simba-app[data-mode=play][data-phase=game] #board-host:not(.view-3d) > .cat-pop { inset-block: auto .15rem }
+  #simba-app[data-mode=play][data-phase=game] #board-host:not(.view-3d) :is(.cat-pop, .cat-nap) :is(img, .simba-layers) {
+    height: 100%;
+    object-fit: contain;
+    filter: none;
+    animation: none;
+  }
+  #simba-app[data-mode=play][data-phase=game] #board-host:not(.view-3d) .cat-nap .zzz { display: none }
+  #simba-app[data-mode=play][data-phase=game] #board-host:not(.view-3d):has(> .opening-tag) .frame-label.bottom { visibility: hidden }
+  #simba-app[data-mode=play][data-phase=game] #board-host:not(.view-3d) > .opening-tag {
+    inset-inline: 3rem;
+    bottom: .12rem;
+    height: calc(var(--rail) - .24rem);
+    padding: 0 .3rem;
+    gap: .3rem;
+    justify-content: center;
+    text-align: center;
+    background: #201635;
+    box-shadow: none;
+    transform: none;
+    animation: none;
+    opacity: 1;
+  }
+  #simba-app[data-mode=play][data-phase=game] #board-host:not(.view-3d) .opening-tag span { min-width: 0 }
+  #simba-app[data-mode=play][data-phase=game] #board-host:not(.view-3d) .opening-tag span:has(em) small { display: none }
+  #simba-app[data-mode=play][data-phase=game] #board-host:not(.view-3d) .opening-tag strong { font-size: .8rem; overflow: hidden; text-overflow: ellipsis }
+  #simba-app[data-mode=play][data-phase=game] #board-host:not(.view-3d) .opening-tag em { font-size: .6rem; max-width: 100% }
+
+  /* A corner label has its own backing, so the contrast stays legible over
+     light sand, photographed wood, highlights and the flipped position. */
+  #simba-app[data-mode=play][data-phase=game] #board-host:not(.view-3d) .coord:not(:empty) {
+    font: 700 clamp(.60rem, 23cqw, .88rem)/1 Arial, sans-serif;
+    text-align: center;
+    text-shadow: none;
+    opacity: 1;
+    min-width: .8em;
+    border-radius: 2px;
+    color: #221636;
+    background: #fff4de;
+  }
+  #simba-app[data-mode=play][data-phase=game] #board-host:not(.view-3d) .dark .coord:not(:empty) { color: #fff; background: #261a44 }
+  #simba-app[data-mode=play][data-phase=game] #board-host:not(.view-3d) .rank { top: 1px; left: 1px }
+  #simba-app[data-mode=play][data-phase=game] #board-host:not(.view-3d) .file { bottom: 1px; right: 1px }
+
+  /* Origin and destination are paired in amber. The selected piece gets a
+     double rim. Check keeps a red field even when the king is selected. */
+  #simba-app[data-mode=play][data-phase=game] #board-host:not(.view-3d) .square[data-last] {
+    background: #ffe4a2;
+    box-shadow: inset 0 0 0 2px #9a5612;
+  }
+  #simba-app[data-mode=play][data-phase=game] #board-host:not(.view-3d) .square[data-last]:where([data-piece^=w], [data-piece^=b]) {
+    background: #ffbe51;
+    box-shadow: inset 0 0 0 2px #7e3e06, inset 0 0 0 3px #fff4d6;
+  }
+  #simba-app[data-mode=play][data-phase=game] #board-host:not(.view-3d) .square[data-selected] {
+    background: #9bf5ff;
+    box-shadow: inset 0 0 0 2px #132748, inset 0 0 0 4px #04bfda;
+  }
+  #simba-app[data-mode=play][data-phase=game] #board-host:not(.view-3d) .square[data-check] {
+    background: #ff7582;
+    box-shadow: inset 0 0 0 2px #7e092e, inset 0 0 0 3px #fff5eb;
+  }
+  #simba-app[data-mode=play][data-phase=game] #board-host:not(.view-3d) .square[data-check]::before { content: none; animation: none }
+  #simba-app[data-mode=play][data-phase=game] #board-host:not(.view-3d) .square[data-check][data-selected] {
+    box-shadow: inset 0 0 0 2px #132748, inset 0 0 0 4px #57f6ff;
+  }
+  #simba-app[data-mode=play][data-phase=game] #board-host:not(.view-3d) .square[data-mark=hint] {
+    animation: none;
+    box-shadow: inset 0 0 0 2px #291043, inset 0 0 0 4px #fff16c;
+  }
+  /* Style only markers the controller already supplies. Do not generate or
+     unhide targets, or infer a move from the presence of another piece. */
+  #simba-app[data-mode=play][data-phase=game] #board-host:not(.view-3d) .square[data-target]::after {
+    box-sizing: border-box;
+    background: #221638;
+    border: 2px solid white;
+    box-shadow: 0 0 0 1px #221638;
+    animation: none;
+  }
+  #simba-app[data-mode=play][data-phase=game] #board-host:not(.view-3d) .square[data-target][data-capture]::after {
+    width: 89%;
+    height: 89%;
+    background: transparent;
+    border: clamp(2px, 6cqw, 4px) solid #8c134c;
+    box-shadow: inset 0 0 0 1px white, 0 0 0 1px white;
+  }
+  #simba-app[data-mode=play][data-phase=game] #board-host:not(.view-3d) .square[data-alert] .sq-alert {
+    font: bold clamp(10px, 24cqw, 15px)/1 Arial, sans-serif;
+    animation: none;
+    box-shadow: 0 0 0 1px white, 0 0 0 2px #130b24;
+  }
+  #simba-app[data-mode=play][data-phase=game] #board-host:not(.view-3d) .square[data-alert=danger] { --signal: #a01037 }
+  #simba-app[data-mode=play][data-phase=game] #board-host:not(.view-3d) .square[data-alert=free] { --signal: #08613f }
+  #simba-app[data-mode=play][data-phase=game] #board-host:not(.view-3d) .square[data-alert] .sq-alert { background: var(--signal) }
+  #simba-app[data-mode=play][data-phase=game] #board-host:not(.view-3d) .square[data-alert]:where(:not([data-selected], [data-check], [data-mark=hint])) {
+    box-shadow: inset 0 0 0 2px var(--signal);
+  }
+  #simba-app[data-mode=play][data-phase=game] #board-host:not(.view-3d) .square:focus-visible {
+    outline: 2px dashed white;
+    outline-offset: -3px;
+    box-shadow: inset 0 0 0 4px #190f37;
+  }
+  #simba-app[data-mode=play][data-phase=game] #board-host:not(.view-3d) .square:active:where([data-draggable], [data-target]) {
+    outline: 2px solid #1b193a;
+    outline-offset: -2px;
+  }
+
+  /* Keep the clock and turn visible throughout Simba's comments. Pin the
+     evaluation bar to the board row, independent of HUD or caption height. */
+  #simba-app[data-mode=play][data-phase=game] .board-col:has(> #board-host:not(.view-3d)) {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto auto;
+    --trim: #503b82;
+    --card: #20183f;
+    --turn: #443069;
+  }
+  html[data-theme=beach] #simba-app[data-mode=play][data-phase=game] .board-col:has(> #board-host:not(.view-3d)) {
+    --trim: #317b92;
+    --card: #102f47;
+    --turn: #154e61;
+  }
+  #simba-app[data-mode=play][data-phase=game] .board-col:has(> #board-host:not(.view-3d)) > #board-host { grid-area: 2 / 1 }
+  #simba-app[data-mode=play][data-phase=game] .board-col:has(> #board-host:not(.view-3d)) > .eval-bar { grid-area: 2 / 1 / 3 / 2; inset-block: 1.85rem }
+  #simba-app[data-mode=play][data-phase=game] .board-col:has(> #board-host:not(.view-3d)) .eval-num { animation: none; top: calc(100% + 4px) }
+  #simba-app[data-mode=play][data-phase=game] .board-col:has(> #board-host:not(.view-3d)) > .hud-bubble:not([hidden]) {
+    grid-area: auto;
+    order: 1;
+    position: static;
+    margin-block-start: .4rem;
+    max-width: 100%;
+    overflow-wrap: anywhere;
+    box-shadow: none;
+    animation: none;
+  }
+  #simba-app[data-mode=play][data-phase=game] .board-col:has(> #board-host:not(.view-3d)) > .hud:not([hidden]) {
+    --active: #7df6df;
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr) auto auto;
+    grid-template-areas: "face name score time" "face taken score time";
+    gap: 0 .36rem;
+    align-content: center;
+    padding: .32rem .5rem;
+    border: 1px solid var(--trim);
+    border-inline-start-width: 5px;
+    border-radius: .8rem;
+    clip-path: none;
+    background: var(--card);
+    color: white;
+    box-shadow: none;
+  }
+  #simba-app[data-mode=play][data-phase=game] .board-col:has(> #board-host:not(.view-3d)) .hud.top { --active: #ffd276 }
+  #simba-app[data-mode=play][data-phase=game] .board-col:has(> #board-host:not(.view-3d)) .hud-face { grid-area: face; animation: none }
+  #simba-app[data-mode=play][data-phase=game] .board-col:has(> #board-host:not(.view-3d)) .hud-face.cat img { animation: none }
+  #simba-app[data-mode=play][data-phase=game] .board-col:has(> #board-host:not(.view-3d)) .hud-name {
+    grid-area: name;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 0 .4rem;
+    line-height: 1.2;
+    overflow-wrap: anywhere;
+  }
+  #simba-app[data-mode=play][data-phase=game] .board-col:has(> #board-host:not(.view-3d)) .hud-name .hud-state {
+    color: #e8e5ff;
+    background: none;
+    font-size: .875rem;
+  }
+  #simba-app[data-mode=play][data-phase=game]:not([data-result]) .board-col:has(> #board-host:not(.view-3d)) .hud.active {
+    border-color: var(--active);
+    background: var(--turn);
+  }
+  #simba-app[data-mode=play][data-phase=game]:not([data-result]) .board-col:has(> #board-host:not(.view-3d)) .hud.active .hud-state {
+    color: var(--active);
+    font-weight: 700;
+    text-decoration: underline;
+    text-underline-offset: .14em;
+  }
+  #simba-app[data-mode=play][data-phase=game] .board-col:has(> #board-host:not(.view-3d)) .hud-taken:not(:empty) {
+    grid-area: taken;
+    margin: 0;
+    padding-block: 1px;
+    padding-inline: 0 10px;
+    max-width: 100%;
+    min-width: 0;
+    display: grid;
+    grid-auto-flow: column;
+    grid-auto-columns: minmax(0, 14px);
+    justify-content: start;
+    background: none;
+  }
+  #simba-app[data-mode=play][data-phase=game] .board-col:has(> #board-host:not(.view-3d)) .hud-taken .mini { width: 18px; height: 18px; margin: 0 }
+  #simba-app[data-mode=play][data-phase=game] .board-col:has(> #board-host:not(.view-3d)) .hud-score {
+    grid-area: score;
+    margin: 0;
+    direction: ltr;
+    unicode-bidi: isolate;
+    color: #ffdd8c;
+  }
+  #simba-app[data-mode=play][data-phase=game] .board-col:has(> #board-host:not(.view-3d)) .hud-clock {
+    grid-area: time;
+    min-width: 5.8ch;
+    margin: 0;
+    padding: .26rem .32rem;
+    font-size: 1.08rem;
+    line-height: 1.15;
+    font-variant-numeric: tabular-nums;
+    unicode-bidi: isolate;
+  }
+  #simba-app[data-mode=play][data-phase=game] .board-col:has(> #board-host:not(.view-3d)) .hud-clock.low { color: #ffacb7 }
+  #simba-app[data-mode=play][data-phase=game] .board-col:has(> #board-host:not(.view-3d)) .hud-clock.low.run { background: #a00e38; color: white; border-color: #ffacb7 }
+
+  /* Keep the long accessible name used by the existing short button labels. */
+  #simba-app[data-mode=play][data-phase=game] .board-col:has(> #board-host:not(.view-3d)) #board-controls {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: .35rem;
+  }
+  #simba-app[data-mode=play][data-phase=game] .board-col:has(> #board-host:not(.view-3d)) #board-controls > .ctl {
+    min-width: 0;
+    min-height: 48px;
+    gap: .23rem;
+    padding: .4rem .2rem;
+    letter-spacing: 0;
+    text-transform: none;
+    line-height: 1.2;
+    border: 1px solid #a1a8cf;
+    border-radius: .72rem;
+    clip-path: none;
+    color: white;
+    background: linear-gradient(var(--turn), var(--card));
+    box-shadow: inset 0 -2px #120a3044;
+    filter: none;
+  }
+  #simba-app[data-mode=play][data-phase=game] .board-col:has(> #board-host:not(.view-3d)) #board-controls .ctl span { min-width: 0; overflow-wrap: anywhere }
+  #simba-app[data-mode=play][data-phase=game] .board-col:has(> #board-host:not(.view-3d)) #board-controls .short { font-size: .85rem }
+  #simba-app[data-mode=play][data-phase=game] .board-col:has(> #board-host:not(.view-3d)) #board-controls .ctl:disabled {
+    opacity: 1;
+    color: #bcb9ce;
+    border-color: #605974;
+    border-style: dashed;
+    background: #241f37;
+    box-shadow: none;
+  }
+  #simba-app[data-mode=play][data-phase=game] .board-col:has(> #board-host:not(.view-3d)) #board-controls .ctl:enabled:active {
+    color: #201333;
+    background: #ffe19a;
+    transform: none;
+  }
+  #simba-app[data-mode=play][data-phase=game] .board-col:has(> #board-host:not(.view-3d)) #board-controls .ctl:focus-visible {
+    outline: 3px solid #ffdf85;
+    outline-offset: -4px;
+  }
+  #simba-app[data-mode=play][data-phase=game]:has(#board-host:not(.view-3d)) .moves summary { min-height: 44px }
+  #simba-app[data-mode=play][data-phase=game]:has(#board-host:not(.view-3d)) .moves .move-list {
+    grid-template-columns: minmax(0, 1fr);
+    background: #17132f;
+    color: #fff;
+    font-variant-numeric: tabular-nums;
+    border-radius: .65rem;
+  }
+  #simba-app[data-mode=play][data-phase=game]:has(#board-host:not(.view-3d)) .move-list li {
+    grid-template-columns: 3em 1fr 1fr;
+    padding: .21rem .4rem;
+  }
+  #simba-app[data-mode=play][data-phase=game]:has(#board-host:not(.view-3d)) .move-list li > span {
+    unicode-bidi: isolate;
+    padding-inline: .3em;
+    white-space: nowrap;
+  }
+  #simba-app[data-mode=play][data-phase=game]:has(#board-host:not(.view-3d)) .move-list .fig {
+    width: 1.25em;
+    height: 1.25em;
+    vertical-align: -.25em;
+    border-radius: .25em;
+    background: #eee6ff;
+  }
+  #simba-app[data-mode=play][data-phase=game]:has(#board-host:not(.view-3d)) .move-list li:last-child > span:last-child {
+    background: #ffda83;
+    color: #1d1238;
+    border-radius: .38rem;
+    animation: none;
+  }
+}
+@media screen and (max-width: 359px) {
+  #simba-app[data-mode=play][data-phase=game] .board-col:has(> #board-host:not(.view-3d)) #board-controls { grid-template-columns: repeat(2, minmax(0, 1fr)) }
+  #simba-app[data-mode=play][data-phase=game] .board-col:has(> #board-host:not(.view-3d)) #board-controls > .ctl { flex-direction: row }
+}
+@media screen and (max-width: 419px) {
+  html[data-big] #simba-app[data-mode=play][data-phase=game] .board-col:has(> #board-host:not(.view-3d)) #board-controls { grid-template-columns: repeat(2, minmax(0, 1fr)) }
+  html[data-big] #simba-app[data-mode=play][data-phase=game] .board-col:has(> #board-host:not(.view-3d)) #board-controls > .ctl { flex-direction: row }
+}

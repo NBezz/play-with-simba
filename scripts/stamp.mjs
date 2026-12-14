@@ -5,9 +5,10 @@
 //     loaded on demand (import("./daily-puzzles.js") …); those parts import nothing back, so a mark cannot
 //     load a module twice;
 //  2. then in the four pages: app.js and app.css with their final hashes, and any other game file.
+import {outputURL} from './build-target.mjs';
 import {readFileSync, writeFileSync, readdirSync, existsSync} from 'node:fs';
 import {createHash} from 'node:crypto';
-const dir = new URL('../dist/', import.meta.url);
+const dir = outputURL;
 const game = new URL('play-with-simba/', dir);
 const hash = f => createHash('sha256').update(readFileSync(new URL(f, game))).digest('hex').slice(0, 10);
 const has = f => existsSync(new URL(f, game));

@@ -3,9 +3,10 @@
 // app-fr.js, where the texts of the other three languages are emptied (the arrays keep their four places, so
 // the code that picks a text by its index is untouched), and points each page at its own file.
 // A four-string array counts as a text only if its second string has Cyrillic letters or its third has Hebrew.
+import {outputURL} from './build-target.mjs';
 import {readFileSync, writeFileSync, readdirSync} from 'node:fs';
 import {parseAst} from 'rollup/parseAst';
-const dist = new URL('../dist/', import.meta.url), game = new URL('play-with-simba/', dist);
+const dist = outputURL, game = new URL('play-with-simba/', dist);
 const LANGS = ['en', 'ru', 'he', 'fr'];
 const code = readFileSync(new URL('app.js', game), 'utf8');
 const isText = n => (n.type === 'Literal' && typeof n.value === 'string') || (n.type === 'TemplateLiteral' && !n.expressions.length);

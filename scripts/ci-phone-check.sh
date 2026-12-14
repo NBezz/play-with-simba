@@ -13,10 +13,21 @@ if [ "$kind" = ios ]; then
   xcrun simctl boot "$dev"; xcrun simctl bootstatus "$dev" -b >/dev/null
   # the simulator opens only signed apps; "sign to run locally" needs no Apple account
   codesign --force --deep --sign - "$app"
-  xcrun simctl install "$dev" "$app"
+  ios_pkg=com.tsamerethashivyon.simba
+  xcrun simctl install "$dev" "$app" || exit 1
+  ios_data=$(xcrun simctl get_app_container "$dev" "$ios_pkg" data) || exit 1
+  ios_prefs="$ios_data/Library/Preferences/$ios_pkg.plist"
+  # Pass the path through NSArgumentDomain for this launch only. Keep the file in the
+  # Simulator app's own data container, never in the signed bundle or in stored defaults.
+  ios_run=$(python3 -c 'import secrets; print(secrets.token_hex(8))') || exit 1
+  ios_ack="$ios_data/tmp/smoke-ack-$ios_run.txt"
+  [ -d "$ios_data/tmp" ] && printf 'pending\n' > "$ios_ack" || exit 1
+  trap 'rm -f "$ios_ack" "$ios_ack.new"' EXIT
   sleep 15   # the home screen may still be starting after the boot is reported
+  launched=0
   for try in 1 2 3 4 5; do
-    xcrun simctl launch --terminate-running-process --stdout="$log" --stderr="$log" "$dev" com.tsamerethashivyon.simba && break
+    if xcrun simctl launch --terminate-running-process --stdout="$log" --stderr="$log" "$dev" "$ios_pkg" \
+      -CapacitorStorage.smoke-ack-file "$ios_ack"; then launched=1; break; fi
     echo "launch try $try refused, waiting"; sleep 20
     if [ "$try" = 2 ]; then
       echo "::group::why the simulator refuses (its own log)"
@@ -27,12 +38,13 @@ if [ "$kind" = ios ]; then
       echo "::endgroup::"
     fi
   done
+  [ "$launched" = 1 ] || { echo "::error::the iPhone app did not launch"; exit 1; }
   shot() { xcrun simctl io "$dev" screenshot "$out/$1.png" >/dev/null 2>&1; }
   # the app's console lines go to the simulator's system log (and, in some versions, to the app's own output)
   # the check's lines, from the app's own settings (Capacitor keeps them as "CapacitorStorage.<key>")
   # (the app's settings file inside its own data folder on the simulator)
-  read_log() { local c; c=$(xcrun simctl get_app_container "$dev" com.tsamerethashivyon.simba data 2>/dev/null) || return 0
-    python3 - "$c/Library/Preferences/com.tsamerethashivyon.simba.plist" <<'PY' 2>/dev/null
+  read_log() {
+    python3 - "$ios_prefs" <<'PY' 2>/dev/null
 import plistlib, sys
 try: print(plistlib.load(open(sys.argv[1], 'rb')).get('CapacitorStorage.smoke-log', '').replace(' ;; ', '\n'))
 except Exception: pass
@@ -61,23 +73,127 @@ thumb() { local f="$out/$1.png" t="$out/$1-small.jpg"; [ -s "$f" ] || return 0
   if command -v sips >/dev/null; then sips -Z 520 -s format jpeg -s formatOptions 60 "$f" --out "$t" >/dev/null 2>&1; else ffmpeg -loglevel error -y -i "$f" -vf "scale=520:-2" -q:v 9 "$t" 2>/dev/null || convert "$f" -resize 520x520 -quality 60 "$t" 2>/dev/null; fi
   [ -s "$t" ] && { echo "SHOT-JPEG-BEGIN $1"; base64 < "$t" | tr -d '\n' | fold -w 4000; echo; echo "SHOT-JPEG-END $1"; }; }
 if [ "$kind" = ios ]; then
-  # a screenshot every few seconds, named by the time; each step is matched to the first picture taken 1.5 s after it
-  mkdir -p "$out/t"; deadline=$((SECONDS + 480)); lines=''
-  while [ $SECONDS -lt $deadline ]; do
-    shot "t/$(python3 -c 'import time; print(int(time.time() * 1000))')"
-    if [ $((SECONDS % 12)) -lt 4 ]; then
-      lines=$(read_log | grep -o 'SIMBA-SMOKE.*')
-      printf '%s\n' "$lines" | grep -q 'SIMBA-SMOKE DONE' && break
-      if [ $((SECONDS % 30)) -lt 4 ]; then echo "heartbeat ${SECONDS}s: $(printf '%s\n' "$lines" | grep -c SIMBA-SMOKE) lines; $(alive)"; fi
-    fi
-    sleep 3
-  done
-  sleep 2; lines=$(read_log | grep -o 'SIMBA-SMOKE.*')
-  printf '%s\n' "$lines" | grep 'SIMBA-SMOKE SHOT ' | while read -r _ _ n name at; do
-    ts=${at#@}; pick=$(ls "$out/t" | sed 's/\.png$//' | sort -n | awk -v t="$ts" '$1 >= t + 1500 {print; exit}')
-    [ -n "$pick" ] && cp "$out/t/$pick.png" "$out/$n-$name.png" && thumb "$n-$name"
-  done
-  rm -rf "$out/t"   # only the matched screenshots are kept
+  # One SHOT -> two consistent captures -> one exact ACK -> HELD. The simulator's
+  # wall clock is irrelevant. Never accept a previous run, an old screen or a late frame.
+  if ! python3 -u - "$dev" "$out" "$ios_prefs" "$ios_ack" "$ios_run" <<'PY'
+import collections, plistlib, re, struct, subprocess, sys, time
+from pathlib import Path
+dev, output, prefs, reply, run = sys.argv[1:]
+out, ack = Path(output), Path(reply)
+expected = 'home game stockfish daily lesson city arcade stars'.split()
+steps = [f'{n} {name}' for n, name in enumerate(expected, 1)]
+events = [f'{action} {step}' for step in steps for action in ('SHOT', 'HELD')]
+samples = {}
+candidate, bmp = out / 'candidate.png', out / 'sample.bmp'
+
+def read():
+    try:
+        value = plistlib.loads(Path(prefs).read_bytes()).get('CapacitorStorage.smoke-log', '')
+    except (OSError, ValueError, plistlib.InvalidFileException):
+        return []
+    return [s[12:].rsplit(' @', 1)[0] for s in value.split(' ;; ') if s.startswith('SIMBA-SMOKE ')]
+
+def frame():
+    candidate.unlink(missing_ok=True)
+    subprocess.run(['xcrun', 'simctl', 'io', dev, 'screenshot', str(candidate)],
+                   check=True, timeout=15, capture_output=True)
+    with candidate.open('rb') as f: header = f.read(24)
+    if not header.startswith(b'\x89PNG\r\n\x1a\n') or len(header) != 24: raise ValueError('invalid PNG')
+    w, h = struct.unpack_from('>II', header, 16)
+    if w < 640 or h <= w: raise ValueError(f'not a full iPhone screen ({w}x{h})')
+    # sips is built into macOS. Compare the decoded picture, not PNG metadata or the status bar clock.
+    bmp.unlink(missing_ok=True)
+    subprocess.run(['sips', '-Z', '400', '-s', 'format', 'bmp', str(candidate), '--out', str(bmp)],
+                   check=True, timeout=10, capture_output=True)
+    data = bmp.read_bytes()
+    offset = struct.unpack_from('<I', data, 10)[0]
+    width, height, planes, bits, compression = struct.unpack_from('<iiHHI', data, 18)
+    height = abs(height)
+    if data[:2] != b'BM' or width < 100 or height != 400 or bits not in (24, 32) or compression not in (0, 3):
+        raise ValueError(f'unexpected sips BMP {width}x{height}, {bits} bpp, compression {compression}')
+    stride = ((width * bits + 31) // 32) * 4
+    if len(data) < offset + height * stride: raise ValueError('truncated sample')
+    pixels = [tuple(data[i:i+3]) for y in range(32, 368, 2)
+              for i in range(offset + y*stride, offset + y*stride + width*(bits//8), bits//4)]
+    colours = collections.Counter((r >> 4, g >> 4, b >> 4) for r, g, b in pixels)
+    if len(colours) < 12 or max(colours.values()) > .92 * len(pixels): raise ValueError('blank screen')
+    return (w, h), pixels
+
+def changed(a, b):
+    if a[0] != b[0] or len(a[1]) != len(b[1]): raise ValueError('screen dimensions changed')
+    return sum(abs(r-u) + abs(g-v) + abs(b-w) > 30
+               for (r, g, b), (u, v, w) in zip(a[1], b[1])) / len(a[1])
+
+def capture(step, active):
+    end, prev, reason = time.monotonic() + 40, None, 'waiting for the display'
+    while time.monotonic() < end:
+        time.sleep(.8)
+        try:
+            sample = frame()
+            for earlier, other in samples.items():
+                if changed(sample, other) < .005: raise ValueError('same as ' + earlier)
+            if prev is None or changed(sample, prev) > .02:
+                prev, reason = sample, 'not settled'
+                continue
+        except (ValueError, OSError, struct.error, subprocess.SubprocessError) as e:
+            prev, reason = None, str(e)
+            continue
+        # Re-read the page state after both captures. Never acknowledge a released step.
+        current = read()
+        if not current:
+            reason = 'waiting for app log'
+            continue
+        last = [s for s in current if s.startswith(('SHOT ', 'HELD ', 'DONE ', 'FAIL '))]
+        if not last or last[-1] != active or 'IOS-RUN ' + run not in current:
+            raise RuntimeError(f'{step} no longer held')
+        candidate.replace(out / (step.replace(' ', '-') + '.png'))
+        samples[step] = sample
+        temp = Path(str(ack) + '.new')
+        temp.write_text(f'{run} {step}\n')
+        temp.replace(ack)
+        print(f'screenshot {step} {sample[0]} drawn and settled, ACK sent')
+        return
+    raise RuntimeError(f'screenshot {step}: {reason}')
+
+def check():
+    deadline, beat = time.monotonic() + 600, time.monotonic() + 30
+    while time.monotonic() < deadline:
+        log = read()
+        if time.monotonic() >= beat:
+            print(f'heartbeat: {len(log)} lines, {len(samples)}/8 captured')
+            beat = time.monotonic() + 30
+        if 'IOS-RUN ' + run in log:
+            seen = [s for s in log if s.startswith(('SHOT ', 'HELD '))]
+            if seen != events[:len(seen)] or len(seen) not in (2*len(samples)-1, 2*len(samples), 2*len(samples)+1):
+                raise RuntimeError(f'out-of-order or released screenshot after {len(samples)} ACKs: {seen}')
+            done = next((s for s in log if s.startswith('DONE ')), None)
+            if done:
+                if seen != events or len(samples) != 8 or not re.fullmatch(r'DONE ([1-9]\d*)/\1', done):
+                    raise RuntimeError(f'{done} with {len(samples)}/8 captures and {len(seen)}/16 SHOT/HELD events')
+                return
+            if len(seen) == 2*len(samples) + 1:
+                step = steps[len(samples)]
+                if f'PASS the {step.split()[1]} screen is ready' not in log:
+                    raise RuntimeError(f'{step} did not reach its expected state')
+                capture(step, seen[-1])
+        elif any('missing iOS smoke-ack-file' in s for s in log):
+            raise RuntimeError('missing iOS smoke-ack-file launch argument')
+        time.sleep(.4)
+    raise RuntimeError(f'iOS timeout, {len(samples)}/8 captured')
+
+try: check()
+except RuntimeError as e:
+    print('::error::' + str(e))
+    sys.exit(1)
+finally: bmp.unlink(missing_ok=True)
+PY
+  then
+    read_log | tee "$out/full.log" "$out/result.txt"
+    shot timeout; thumb timeout
+    exit 1
+  fi
+  lines=$(read_log | grep -o 'SIMBA-SMOKE.*')
+  for f in "$out"/[0-9]-*.png; do [ -e "$f" ] && thumb "$(basename "$f" .png)"; done
 else
   # The emulator draws late: after a SHOT, 2 s for drawing, then a raw capture every second (up to 20 s, and only
   # while the page still holds the screen) until the middle of the frame (without the system bars) differs from the
@@ -130,7 +246,7 @@ PY
     latest=$(read_log | grep -o 'SIMBA-SMOKE.*')
     if [ -n "$latest" ]; then
       lines="$latest"; missing=0
-    elif [ "$taken" -gt 0 ]; then
+    elif [ "$taken" -gt 0 ] || [ "$SECONDS" -ge 12 ]; then
       missing=$((missing + 1))
       if [ "$missing" -ge 5 ] && ! timeout 5 adb get-state 2>/dev/null | grep -qx device; then
         bad="$bad emulator disconnected after shot $taken;"

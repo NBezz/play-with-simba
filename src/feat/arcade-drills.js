@@ -83,3 +83,28 @@ export function hangingTargets(chess, Chess) {
   }
   return targets;
 }
+
+// Optional, round-local objectives. A slot is earned once, never lost on a miss.
+// Board quarters follow the player's view, even when the surrounding text is RTL.
+export function drillGoal(game, side) {
+  const slots = Array({coord:4, color:4, eye:3, mate:2}[game]).fill(false);
+  return {
+    slots, count: 0,
+    collect(sq, mate) {
+      if (this.count === slots.length) return false;
+      let index;
+      if (game === 'coord') {
+        index = (sq[0] > 'd' ? 1 : 0) + (sq[1] > '4' ? 0 : 2);
+        if (side === 'b') index = 3 - index;
+      } else if (game === 'color') {
+        index = isLight(sq) ? 0 : 2;
+        if (slots[index]) index++;
+      } else if (game === 'mate') index = mate ? 0 : 1;
+      else index = this.count; // Every distinct Sharp Eye target, including partial solutions.
+      if (slots[index]) return false;
+      slots[index] = true;
+      this.count++;
+      return true;
+    }
+  };
+}

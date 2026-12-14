@@ -1,4 +1,5 @@
 import {resolve} from 'node:path';
+import {nativeBuild, outputDir} from './scripts/build-target.mjs';
 const pages = ['play-with-simba', 'ru-play-with-simba', 'he-play-with-simba', 'fr-play-with-simba'];
 // Stable file names (play-with-simba/app.js …): scripts/stamp.mjs adds ?v=<content hash> to the page links,
 // the same way the rest of the site versions its files.
@@ -42,9 +43,15 @@ export default {
   preview: {allowedHosts: ['bs-local.com']},
   plugins: [dailyBands(), themeParts()],
   publicDir: false,
+  // Browser builds have neither the extra game nor the app's artwork in the module graph.
+  define: {__SIMBA_NATIVE__: JSON.stringify(nativeBuild)},
+  resolve: {alias: nativeBuild ? [] : [
+    {find: /^\.\/mobile-edition\.js$/, replacement: resolve(import.meta.dirname, 'src/web-edition.js')},
+    {find: /^\.\/star-knight\.js$/, replacement: resolve(import.meta.dirname, 'src/web-arcade.js')}
+  ]},
   build: {
     assetsInlineLimit: file => (file.endsWith('.mp3') ? false : undefined),
-    outDir: 'dist', emptyOutDir: true, assetsDir: 'play-with-simba', target: 'es2020', modulePreload: {polyfill: false},
+    outDir: outputDir, emptyOutDir: true, assetsDir: 'play-with-simba', target: 'es2020', modulePreload: {polyfill: false},
     rollupOptions: {
       input: Object.fromEntries(pages.map(p => [p, resolve(import.meta.dirname, p + '.html')])),
       output: {entryFileNames: 'play-with-simba/[name].js', chunkFileNames: c => 'play-with-simba/' + c.name.replace(/^_+/, '') + '.js' /* no leading underscore: some hosts skip such files */, assetFileNames: 'play-with-simba/[name][extname]'}

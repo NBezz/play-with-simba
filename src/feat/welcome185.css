@@ -1,0 +1,27 @@
+/* Give the first puzzle a physical, thumb-sized entrance on the very first visit. */
+#simba-app .hero .start.minis {
+  background:radial-gradient(ellipse at 13% 60%,#475394,transparent 45%),linear-gradient(115deg,#17395f,#202060 59%,#49246e);
+  color:#fff; border:1px solid #8de1ff; gap:.48rem;
+  box-shadow:inset 0 2px 0 #fff3,inset 0 -4px 0 #0b0c3c66,0 3px 0 #190d3966;
+}
+#simba-app .hero .start.minis .start-icon {
+  display:grid;place-items:center;width:clamp(57px,19vw,96px);height:55px;
+  flex:0 0 auto;border:none;background:none;padding:0;box-shadow:none;
+}
+#simba-app .hero .start.minis svg.arc-art{width:100%;height:100%;overflow:visible;filter:none}
+#simba-app .hero .start.minis strong{color:#fff2ab;letter-spacing:.012em;font-size:clamp(1rem,4.4vw,1.22rem);line-height:1.15}
+#simba-app .hero .start.minis small{color:#f0f8ff;opacity:1;font-size:.91rem;line-height:1.27}
+#simba-app .hero .start.minis:focus-visible{outline:3px solid #ffe680;outline-offset:3px}
+#simba-app .hero .start.minis:active{box-shadow:inset 0 3px 5px #110e54;transform:translateY(1px)}
+#simba-app .hero .first-run-row .start.minis {grid-column:1/-1!important;padding:.54rem .82rem .58rem .37rem;min-height:79px}
+#simba-app .hero .first-run-row:dir(rtl) .start.minis {padding:.54rem .37rem .58rem .82rem}
+@media(max-width:599px){
+  #simba-app .hero .first-run{padding:clamp(10px,3.3vw,17px);margin-top:.85rem}
+  #simba-app .hero .first-run .start{min-height:74px;padding-block:.52rem}
+  #simba-app .hero .first-run h2{font-size:clamp(1.12rem,5vw,1.35rem);line-height:1.2}
+  #simba-app .hero .first-run-row{grid-template-columns:minmax(0,1fr);gap:10px}
+  #simba-app .hero .first-run-row .start strong{font-size:clamp(1rem,4.45vw,1.22rem);letter-spacing:.01em;line-height:1.17}
+  #simba-app .hero .first-run-row .start small{line-height:1.21;font-size:.9rem}
+  #simba-app .hero .first-run .text-link{min-height:44px}
+  #simba-app .hero .first-run-row{margin-bottom:3px}
+}

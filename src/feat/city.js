@@ -2,14 +2,14 @@
 // and every building serves the squares its chess piece would attack: the café like a king, the tram like a rook, the
 // library like a bishop, the skate park like a knight, the stadium like a queen. Each level asks to place a few
 // buildings so that every house is happy. It imports nothing from the page: what is shared comes in through X.
-import './city184.css';
-import {ART, DEFS, S, D, ZOOM, KINDS, boardSquares, boardFrame, promenade, useSprites, houseTop, spriteUrls, holiday} from '../city-art.js';
+import {ART, DEFS, S, D, ZOOM, KINDS, boardSquares, boardFrame, waterfront, promenade, useSprites, houseTop, spriteUrls, holiday} from '../city-art.js';
 import {SPRITES} from '../city-sprites.js';
 import {TILES} from '../city-tiles.js';
 useSprites(SPRITES, TILES);
 import {survey, serves, solve, sqName} from '../city-rules.js';
 import {LEVELS, CHAPTERS, DAILY} from '../city-levels.js';
 export default X => {
+const mobileEdition = (typeof __SIMBA_NATIVE__ === 'undefined' || __SIMBA_NATIVE__) && X.mobileEdition !== false;
 const {$, addDays, app, badges, banner, cityEarn, h, head, ic, lang, learnStore, panel, setMode, solvedCount, sound, streak, t, today} = X;
 // the town of the day (v182): one of sixty extra levels for each day in turn, the same for everybody
 const dayLevel = day => DAILY[((Math.round((Date.parse(day) - Date.parse('2026-12-01')) / 864e5) % DAILY.length) + DAILY.length) % DAILY.length];
@@ -26,7 +26,8 @@ function silhouette(kind, lvl, variant, crowded) {
   const rise = Math.max(0, top * zoom - foot);
   return {foot, zoom, rise, half: kind === 'lighthouse' ? 14 : 33 * zoom / ZOOM};
 }
-const reduced = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
+const lite = () => 'lite' in document.documentElement.dataset;
+const reduced = () => lite() || matchMedia('(prefers-reduced-motion: reduce)').matches;
 let warmed = null;   // the time of day whose pictures were already asked for
 // progress: stars per level (3 without a hint, 2 with one, 1 with more), kept with the rest of the game's progress
 const cityStore = {
@@ -91,10 +92,10 @@ class CityController {
     this.bind();
     if (id === 'town') this.startTown(); else if (id === 'day') this.start('day'); else this.start(isOpen(k) ? k : 0);
   }
-  destroy() { this.cancelAim(); this.stage?.remove(); this.token = (this.token || 0) + 1; }
+  destroy() { clearTimeout(this.wonTimer); this.cancelAim(); this.stage?.remove(); this.token = (this.token || 0) + 1; }
   hash() { return this.town ? '#city-town' : this.day ? '#city-day' : '#city-' + this.level.id; }
   start(k) {
-    this.cancelAim();
+    clearTimeout(this.wonTimer); this.cancelAim();
     this.town = false; this.day = k === 'day'; this.k = this.day ? -1 : k; this.level = this.day ? dayLevel(today()) : LEVELS[k]; this.placed = []; this.wasHappy = null; this.hints = 0; this.done = false; this.mark = null; this.aim = null; this.confettiShown = false;
     this.kit = {...this.level.kit};
     this.sel = Object.keys(this.kit)[0];
@@ -115,7 +116,7 @@ class CityController {
   }
   // ---------- «Мой город» ----------
   startTown() {
-    this.cancelAim();
+    clearTimeout(this.wonTimer); this.cancelAim();
     this.town = true; this.done = false; this.mark = null; this.aim = null; this.hints = 0; this.wasHappy = null;
     this.all = stock();
     // what stands in the town, within what has been earned
@@ -151,7 +152,7 @@ class CityController {
       const kind = this.sel && this.kit[this.sel] ? this.sel : null;
       if (!kind) return;
       this.placed.push([i, kind]); this.kit[kind]--; this.fresh = i; sound.play('move');
-      if (!this.kit[kind]) this.sel = Object.keys(this.kit).find(k => this.kit[k] > 0) || kind;
+      if (!this.kit[kind]) { this.sel = Object.keys(this.kit).find(k => this.kit[k] > 0) || kind; this.ruleFor(this.sel); }
     }
     cityStore.town(this.placed);
     this.paint();
@@ -187,10 +188,11 @@ class CityController {
     const kind = this.sel && this.kit[this.sel] ? this.sel : Object.keys(this.kit).find(k => this.kit[k] > 0);
     if (!kind) return;
     this.placed.push([i, kind]); this.kit[kind]--; this.fresh = i; this.mark = null;
-    if (!this.kit[kind]) this.sel = Object.keys(this.kit).find(k => this.kit[k] > 0) || kind;
+    if (!this.kit[kind]) { this.sel = Object.keys(this.kit).find(k => this.kit[k] > 0) || kind; this.ruleFor(this.sel); }
     sound.play('move');
-    if (survey(this.level, this.placed).all) this.win();
-    else this.paint();
+    const state = survey(this.level, this.placed);
+    if (state.all) this.win(state);
+    else this.paint(state);
   }
   hint() {
     if (this.done) return;
@@ -205,17 +207,93 @@ class CityController {
     if (wrong) { this.mark = {wrong: wrong[0]}; this.paint(); this.toast(t('cityHintMove', {sq: sqName(wrong[0])})); }
   }
   toast(text) { this.say.replaceChildren(h('strong', {text: '💡 '}), text); }
-  win() {
+  win(state = survey(this.level, this.placed)) {
     this.done = true;
     const stars = Math.max(1, 3 - this.hints);
+    if (mobileEdition) this.result(stars, state);
+    const prior = cityStore.get();
     const dayNow = this.day ? cityStore.dayDone(today(), stars) : null;
     if (!this.day) cityStore.star(this.level.id, stars);
     sound.play('win');
-    setTimeout(() => banner(t('cityDone'), '★'.repeat(stars) + '☆'.repeat(3 - stars), 'passed'), 450);
-    this.paint();
+    this.wonTimer = setTimeout(() => banner(t('cityDone'), '★'.repeat(stars) + '☆'.repeat(3 - stars), 'passed'), 450);
+    this.paint(state);
     panel.replaceChildren(this.say, this.menu());
-    if (this.day) return this.say.replaceChildren(h('strong', {text: t('cityDone') + ' '}), t('cityDayWon', {n: dayNow.run}));
-    this.say.replaceChildren(h('strong', {text: t('cityDone') + ' '}), t('cityWhy') + ' ' + t('cityWonGift', {what: t('cityB_' + (SERVICES.includes(this.level.ch) ? this.level.ch : 'house'))}));
+    // A repeat can improve a score but does not unlock another building.
+    let reward = t('cityWhy');
+    if (this.day) {
+      const gained = prior.day.date !== today() && (+prior.day.n || 0) < 60;
+      reward = t(gained ? 'cityDayWon' : 'cityDayRun', {n: dayNow.run});
+    } else if (!prior.stars[this.level.id]) {
+      reward += ' ' + t('cityWonGift', {what: t('cityB_' + (SERVICES.includes(this.level.ch) ? this.level.ch : 'house'))});
+    }
+    this.say.replaceChildren(h('strong', {text: t('cityDone') + ' '}), reward);
+  }
+  // Explore a completed position without changing pieces, hints or progress.
+  result(stars, state) {
+    this.stars = stars;
+    this.focusCell = null;
+    this.routes = [];
+    // Keep all geometric connections. In particular a tram stops at the very first
+    // occupied square, while a skate park can jump over a neighbouring building.
+    for (const [from, kind] of this.placed) {
+      for (const to of state.reach.get(from)) {
+        if (state.happy.has(to)) this.routes.push({from, to, kind});
+      }
+    }
+  }
+  inspect(i) {
+    if (!mobileEdition || !this.done) return;
+    this.focusCell = i !== this.focusCell && this.routes.some(r => r.from === i || r.to === i) ? i : null;
+    this.showRoutes();
+  }
+  showRoutes() {
+    const layer = this.svg.querySelector('.city-aim');
+    const i = this.focusCell;
+    const selected = this.routes.filter(r => r.from === i || r.to === i);
+    const lines = [];
+    for (const {from, to, kind} of selected) {
+      const dx = cx(to) - cx(from), dy = cy(to) - cy(from), len = Math.hypot(dx, dy);
+      const ax = dx / len, ay = dy / len;
+      // Trim both ends so that the doors and the pieces on the board stay visible.
+      const path = `M${Math.round(cx(from) + ax * 28)} ${Math.round(cy(from) + ay * 28)}L${Math.round(cx(to) - ax * 28)} ${Math.round(cy(to) - ay * 28)}`;
+      const col = KINDS[kind].colour;
+      const j = from === i ? to : from;
+      lines.push(`<g data-city-route="${sqName(from)}-${sqName(to)}" stroke-linecap="round" fill="none">
+        <path d="${path}" stroke="#2d1f43" stroke-width="10"/><path d="${path}" stroke="${col}" stroke-width="6" stroke-dasharray="5 10"/>
+        <circle cx="${cx(j)}" cy="${cy(j)}" r="31" stroke="#2d1f43" stroke-width="8"/>
+        <circle cx="${cx(j)}" cy="${cy(j)}" r="31" stroke="${col}" stroke-width="5"/></g>`);
+    }
+    if (i != null) {
+      const frame = `x="${cx(i)-46}" y="${cy(i)-36}" rx="13" width="92" height="72" fill="none"`;
+      lines.push(`<rect ${frame} stroke="#342354" stroke-width="10"/><rect ${frame} stroke="#ffe376" stroke-width="6"/>`);
+    }
+    layer.innerHTML = lines.join('');
+    for (const [index, b] of this.reviewButtons) b.setAttribute?.('aria-pressed', String(index === i));
+    if (i == null) {
+      this.reviewText.replaceChildren(t('cityInspect'));
+      return;
+    }
+    const kind = this.things.get(i).kind;
+    const cell = j => h('bdi', {dir: 'ltr', text: sqName(j)});
+    const items = selected.map(({from, to, kind}) => {
+      const target = from === i ? to : from;
+      return h('span', {class: 'city-link'}, t('cityB_' + (from === i ? 'house' : kind)), ' ', cell(target));
+    });
+    this.reviewText.replaceChildren(h('strong', {}, t('cityB_' + kind), ' ', cell(i)), ...items);
+  }
+  reviewKit() {
+    this.bar.setAttribute?.('aria-label', t('cityReview'));
+    this.reviewButtons = new Map();
+    for (const [i, kind] of this.placed) {
+      const b = h('button', {type: 'button', class: 'city-tool city-inspect', 'aria-pressed': 'false', onclick: () => this.inspect(i)});
+      b.innerHTML = mini(kind);
+      b.append(h('span', {class: 'city-tool-name', text: t('cityB_' + kind)}),
+        h('bdi', {class: 'city-tool-n', dir: 'ltr', text: sqName(i)}));
+      this.reviewButtons.set(i, b);
+    }
+    this.reviewText = h('div', {class: 'city-connections', role: 'status'});
+    this.bar.replaceChildren(...this.reviewButtons.values(), this.reviewText);
+    this.showRoutes();
   }
   // Only this small, non-interactive layer changes while dragging. The board images,
   // victory animation and toolbar (including its scroll position) remain mounted.
@@ -259,11 +337,11 @@ class CityController {
     });
   }
   // ---------- the picture ----------
-  paint() {
+  paint(state) {
     // in a level the houses and obstacles are given; in the town everything is the player's own
     const view = this.town ? this.townView() : {level: this.level, services: this.placed};
-    const lv = view.level, sv = survey(lv, view.services), dark = night();
-    if (warmed !== dark) { warmed = dark; for (const u of spriteUrls(dark)) { const im = new Image(); im.src = u; } }
+    const lv = view.level, sv = state || survey(lv, view.services), dark = night();
+    if (!lite() && warmed !== dark) { warmed = dark; for (const u of spriteUrls(dark)) { const im = new Image(); im.src = u; } }
     const happy = [...sv.happy.values()].filter(Boolean).length;
     const things = new Map();
     for (const hs of lv.houses) things.set(hs, {kind: 'house', happy: sv.happy.get(hs), lvl: this.town ? houseLevel(hs, sv.got.get(hs)) : (sv.happy.get(hs) ? 2 : 1)});
@@ -273,7 +351,12 @@ class CityController {
       const e = earned(), villas = lv.houses.filter(hs => things.get(hs).lvl === 4).length;
       this.residents = e.residents;
       this.count.textContent = t('cityTownCount', {h: lv.houses.length, ok: happy, v: villas, r: Math.min(e.residents, happy * 2), all: e.residents});
-    } else this.count.textContent = t('cityHappy', {n: happy, m: lv.houses.length});
+    } else {
+      this.count.textContent = t('cityHappy', {n: happy, m: lv.houses.length});
+      if (mobileEdition && this.done) this.count.append(h('bdi', {class: 'city-score', dir: 'ltr', text: '★'.repeat(this.stars) + '☆'.repeat(3 - this.stars)}));
+      else if (mobileEdition) this.count.append(h('span', {class: 'city-progress', 'aria-hidden': 'true'},
+        ...lv.houses.map((_, j) => h('i', {class: j < happy ? 'lit' : 'waiting'}))));
+    }
     // the served squares of each building: a small dot of its colour (several buildings share a square side by side);
     // in the town only on the houses, so that the picture stays a town
     let marks = '';
@@ -324,6 +407,14 @@ class CityController {
         const badge = th.happy ? `<g class="city-heart"><path d="M0 11C-16 0 -14 -9 -8 -11C-5 -12 -2 -11 0 -7C2 -11 5 -12 8 -11C14 -9 16 0 0 11Z" fill="#ed255d" stroke="#fff" stroke-width="3"/></g>` : this.bubble(i, sv);
         labels += `<g data-city-label="${i}" transform="translate(${x} ${y + 9})">${badge}</g>`;
       }
+      // Pair the service's colour with its piece. Both stay legible even when
+      // the white piece on the original rendered building is just a few pixels.
+      if (mobileEdition && !this.town && KINDS[kind]) {
+        const {piece, colour} = KINDS[kind];
+        labels += `<g data-city-label="${i}" transform="translate(${x + 24} ${y + 10})">
+          <circle r="20" fill="#2d1f43"/><circle r="17" fill="${colour}"/>
+          <svg x="-15" y="-15" width="30" height="30" viewBox="0 0 1000 1000"><use href="#pc-${piece}"/></svg></g>`;
+      }
       // the town's residents: two at most at each happy house's door
       if (this.town && kind === 'house' && th.happy && this.walkers < this.residents) for (const dx of [-30, 30]) if (this.walkers < this.residents) art += `<g transform="translate(${dx} 6)">${ART.resident(dark, this.walkers++)}</g>`;
       // (the outer group places the drawing; the inner one is free for the little animations)
@@ -331,9 +422,10 @@ class CityController {
     }
     this.fresh = null;
     // (the shared paints are on the page once; a page without them, as in tests of this part alone, gets its own)
+    const scene = this.town ? 9 : Number(this.level.id.slice(1)) + (this.day ? 7 : 0);
     this.svg.classList.toggle('won', this.done);
     this.svg.innerHTML = (document.getElementById('cPave') ? '' : DEFS) +
-      `<g>${promenade(SX, SY, dark)}${holiday(SX, SY, dark, +document.documentElement.dataset.hanukkahNight || 0)}${boardFrame(SX, SY, dark)}${boardSquares(SX, SY, dark)}${marks}${wave}${world}${labels}${note}<g class="city-aim" pointer-events="none"></g></g>` + (this.done && !this.confettiShown ? this.confetti() : '');
+      `<g>${mobileEdition ? waterfront(scene, dark, lite()) : ''}${promenade(SX, SY, dark)}${holiday(SX, SY, dark, +document.documentElement.dataset.hanukkahNight || 0)}${boardFrame(SX, SY, dark)}${boardSquares(SX, SY, dark)}${marks}${wave}${world}${labels}${note}<g class="city-aim" pointer-events="none"></g></g>` + (this.done && !this.confettiShown ? this.confetti() : '');
     if (this.done) this.confettiShown = true;
     if (this.aim != null) this.paintAim();
     this.paintKit();
@@ -354,12 +446,13 @@ class CityController {
     if (reduced()) return '';
     const cols = ['#ff3d8b', '#ffd36b', '#2ab3c8', '#9b6bff', '#58b96f'];
     let s = '<g class="confetti">';
-    for (let k = 0; k < 46; k++) s += `<rect x="${40 + (k * 97) % (W - 80)}" y="${-20 - (k * 37) % 120}" width="10" height="16" rx="2" fill="${cols[k % 5]}" style="animation-delay:${(k % 9) * .09}s;--dx:${((k * 53) % 120) - 60}px"/>`;
+    for (let k = 0; k < 22; k++) s += `<rect x="${40 + (k * 97) % (W - 80)}" y="${-20 - (k * 37) % 120}" width="10" height="16" rx="2" fill="${cols[k % 5]}" style="animation-delay:${(k % 9) * .09}s;--dx:${((k * 53) % 120) - 60}px"/>`;
     return s + '</g>';
   }
   paintKit() {
     const kinds = this.town ? Object.keys(this.all).filter(k => this.all[k] > 0) : Object.keys(this.level.kit);
-    this.bar.replaceChildren(...kinds.map(kind => {
+    if (mobileEdition && this.done) this.reviewKit();
+    else this.bar.replaceChildren(...kinds.map(kind => {
       const b = h('button', {type: 'button', class: 'city-tool' + (kind === this.sel ? ' on' : '') + (!this.town && this.k === 0 && !this.placed.length && !this.done ? ' nudge' : ''), 'aria-pressed': String(kind === this.sel), disabled: !this.kit[kind] || this.done, onclick: () => this.pick(kind)});
       b.innerHTML = kind === 'lighthouse' ? `<svg viewBox="-50 -150 100 156" aria-hidden="true">${ART.lighthouse(false)}</svg>` : mini(kind);
       b.append(h('span', {class: 'city-tool-name', text: t('cityB_' + kind)}), h('span', {class: 'city-tool-n', text: '×' + this.kit[kind]}));
@@ -403,7 +496,7 @@ class CityController {
     const svg = this.svg;
     const moved = (p, e) => Math.hypot(e.clientX - p.x, e.clientY - p.y) > 7;
     svg.onpointerdown = e => {
-      if (e.button > 0 || e.isPrimary === false || this.pointer || this.done) return;
+      if (e.button > 0 || e.isPrimary === false || this.pointer || (this.done && !mobileEdition)) return;
       const i = this.hit(e);
       this.pointer = {id: e.pointerId, x: e.clientX, y: e.clientY, i, drag: false};
       svg.setPointerCapture?.(e.pointerId);
@@ -421,14 +514,16 @@ class CityController {
       const p = this.pointer;
       if (!p || p.id !== e.pointerId) return;
       const drag = p.drag || moved(p, e), i = drag ? this.hit(e, true) : p.i;
-      this.cancelAim(); this.paintAim();
+      this.cancelAim();
+      if (this.done) { if (!drag) this.inspect(i); return; }
+      this.paintAim();
       // Dragging across a building must not remove it on an accidental drop.
       if (drag && this.things.has(i)) return;
       this.press(i);
     };
     svg.onpointerleave = () => { if (!this.pointer) this.aimAt(null); };
     svg.onpointercancel = svg.onlostpointercapture = e => {
-      if (this.pointer?.id === e.pointerId) { this.cancelAim(); this.paintAim(); }
+      if (this.pointer?.id === e.pointerId) { this.cancelAim(); if (!this.done) this.paintAim(); }
     };
   }
   // ---------- the list of levels ----------
