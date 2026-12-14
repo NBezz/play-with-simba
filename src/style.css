@@ -2080,3 +2080,15 @@ html[data-pieces=real] .board-host:not(.view-3d) .board{overflow:visible}
     padding-block: 1rem; scroll-margin-top: 3.2rem;
   }
 }
+
+/* On slow phones even a single pass of the decorative 70-second pan keeps
+   the compositor busy. Freeze these three backdrops, not the game pieces. */
+html[data-lite] .game-scene::before,
+html[data-lite] #simba-app[data-mode=play] .play-area::before,
+html[data-lite] #simba-app[data-mode=play] .play-area::after,
+html:not([data-scene=day]):not([data-scene=hall]) .game-scene::before {
+  animation: none !important;
+}
+/* A sticky bar must keep its inset when the document scrolls away from the top. */
+html[data-app] .topbar { top: env(safe-area-inset-top, 0px) }
+html[data-app] .mode-tabs { scroll-margin-top: calc(var(--app-header, 3.5rem) + env(safe-area-inset-top, 0px)) }

@@ -66,3 +66,6 @@
 }
 @keyframes sk-appear{from{transform:scale(.58) rotate(-16deg);opacity:.55}}
 @keyframes sk-win{50%{transform:translateY(-14%) rotate(8deg)}}
+/* Keep the moving sprites on one inexpensive layer in a mobile WebView. */
+html[data-app] .sk-sky .sk-token svg, html[data-app] .sk-sky .sk-trace,
+html[data-lite] .sk-sky .sk-token svg, html[data-lite] .sk-sky .sk-trace { filter:none }

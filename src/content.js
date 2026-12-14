@@ -312,7 +312,7 @@ export const T = {
   skWin: ['Constellation complete!', 'Созвездие собрано!', 'השלמתם את קבוצת הכוכבים!', 'Constellation complète !'],
   skNext: ['Next level', 'Дальше', 'לשלב הבא', 'Niveau suivant'],
   skResume: ['Continue', 'Продолжить', 'להמשיך', 'Continuer'],
-  skWinNote: ['Shortest path in {n} jumps', 'Кратчайший путь за {n} прыжков', 'הדרך הקצרה ביותר ב־{n} קפיצות', 'Chemin optimal en {n} sauts'],
+  skWinNote: ['Shortest path in {n} jumps', 'Кратчайший путь пройден за {n} {unit}.', 'הדרך הקצרה ביותר ב־{n} קפיצות', 'Chemin optimal en {n} sauts'],
   skTodayDone: ['Daily sky solved', 'Небо дня пройдено', 'שמי היום הושלמו', 'Ciel du jour réussi'],
   arcEye: ['Sharp Eye', 'Зоркий глаз', 'עין חדה', 'Œil de lynx'],
   arcEyeSub: ["Find the undefended pieces under attack", "Найди фигуры под боем и без защиты", "מצאו את הכלים המותקפים שאין להם הגנה", "Repère les pièces attaquées et sans défense"],

@@ -154,7 +154,7 @@ export class StarKnight {
     this.next.hidden = !this.done;
     this.note.dataset.state = this.sky.dataset.state;
     this.dailyButton.hidden = !!(this.done && this.day);
-    this.note.textContent = this.done ? t('skWin') + ' ' + t('skWinNote',{n:budget}) :
+    this.note.textContent = this.done ? t('skWin') + ' ' + t('skWinNote', {n:budget, unit:budget < 5 ? 'прыжка' : 'прыжков'}) :
       left < this.remaining.length ? t('skBack') : hint ? t('skHint', {sq:'\u2066'+hint+'\u2069'}) : t(blocked.length ? 'skGoal' : 'skGo');
   }
 }

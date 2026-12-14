@@ -48,6 +48,12 @@
   var shots = 0;
   async function shot(name, ready, why) {
     var ok = await until(ready, 45000), still = ok && await until(settled, 15000);
+    if (ok && !still) {
+      var pending = (document.getAnimations ? document.getAnimations() : []).filter(function (a) {
+        return a.playState === 'running' && a.effect && a.effect.getComputedTiming && isFinite(a.effect.getComputedTiming().endTime);
+      }).map(function (a) { return (a.animationName || a.transitionProperty || 'WAAPI') + '/' + Math.round(a.effect.getComputedTiming().endTime); });
+      out('WAIT ' + name + ' lite=' + (document.documentElement.dataset.lite || 'no') + ' finite=' + pending.slice(0, 8).join(','));
+    }
     check('the ' + name + ' screen is ready', ok && still, ok ? 'animations still running' : 'mode=' + mode() + ' hash=' + location.hash + ' ' + (why ? why() : ''));
     await frames(); await wait(700); await frames();
     var n = ++shots; out('SHOT ' + n + ' ' + name); await saving;
@@ -109,19 +115,20 @@
     var sky = function () { return mode() === 'arcade' && X() && X().route && q('.sk-sky .sk-knight') && q('.square[data-sk-move]'); };
     if (await until(sky, 15000)) {
       var k = X(), path = k.route.path;
+      await frames(); await wait(450);
       check('Star Knight: drawn on the 64 squares', document.querySelectorAll('#board-host .square').length === 64 && q('.sk-star svg').getBoundingClientRect().width > 5);
       tap(path[0]); check('Star Knight: no jump in place', k.trail.length === 1);
       q('button.sk-hint').click();
       check('Star Knight: shortest path hint', !!q('.square[data-sk-hint]'));
-      tap(path[1]); q('button.sk-undo').click();
+      tap(path[1]); await wait(280); q('button.sk-undo').click(); await wait(280);
       check('Star Knight: take back a jump', k.trail.length === 1 && k.remaining.length === k.route.stars.length);
-      tap(path[1]);
+      tap(path[1]); await wait(300);
       q('.sk-daily').click();
       check('Star Knight: daily constellation', !!k.day && k.route.blocked.length > 0);
       await shot('stars', function () { return sky() && k.day && k.remaining.length > 0; });
       q('.sk-daily').click();
       check('Star Knight: resume a level', !k.day && k.trail.length === 2 && k.trail[1] === path[1]);
-      path.slice(2).forEach(tap);
+      for (var step = 2; step < path.length; step++) { await wait(280); tap(path[step]); }
       check('Star Knight: solve by tapping, save progress', k.done && JSON.parse(localStorage.getItem('simba-arcade')).stars.best === k.level);
       q('.sk-next').click();
       check('Star Knight: fresh route', !k.done && k.trail.length === 1 && k.route.path !== path);

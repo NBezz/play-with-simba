@@ -3,7 +3,7 @@
 # the Android emulator, takes a screenshot at each SHOT, and fails on any FAIL or when DONE never comes.
 # Android: the lines are polled often; a screenshot is taken as soon as a new SHOT appears, while the page holds that
 # screen (it writes HELD only after this script answers through the app's files/smoke-ack). No clocks are compared.
-# Then all six screenshots must be full-size, not one colour, unlike the launch screen and unlike each other.
+# Then all eight screenshots must be full-size, not one colour, unlike the launch screen and unlike each other.
 #   scripts/ci-phone-check.sh ios <path to App.app>
 #   scripts/ci-phone-check.sh android <path to app-debug.apk>
 set -u
@@ -123,9 +123,21 @@ PY
     bad="$bad $n-$name not drawn and settled within 20 s ($why);"; echo "::error::screenshot $n $name: not drawn and settled within 20 s ($why)"
   }
   # Android: poll the page's lines often; a new SHOT is taken at once, while the page still holds it (no HELD yet)
-  deadline=$((SECONDS + 600)); taken=0; bad=''; beat=$SECONDS
+  # Keep the last complete observation on the runner even if the emulator disconnects.
+  size=$(timeout 20 adb shell wm size | sed -n 's/^Physical size: //p' | tr -d '\r')
+  deadline=$((SECONDS + 600)); taken=0; bad=''; beat=$SECONDS; lines=''; missing=0
   while [ $SECONDS -lt $deadline ]; do
-    lines=$(read_log | grep -o 'SIMBA-SMOKE.*')
+    latest=$(read_log | grep -o 'SIMBA-SMOKE.*')
+    if [ -n "$latest" ]; then
+      lines="$latest"; missing=0
+    elif [ "$taken" -gt 0 ]; then
+      missing=$((missing + 1))
+      if [ "$missing" -ge 5 ] && ! timeout 5 adb get-state 2>/dev/null | grep -qx device; then
+        bad="$bad emulator disconnected after shot $taken;"
+        echo "::error::$bad"; break
+      fi
+      sleep 1; continue
+    fi
     last=$(printf '%s\n' "$lines" | grep -o 'SIMBA-SMOKE SHOT [0-9]* [^ ]*' | tail -1)
     if [ -n "$last" ]; then
       read -r _ _ n name <<<"$last"
@@ -140,12 +152,12 @@ PY
     fi
     printf '%s\n' "$lines" | grep -q 'SIMBA-SMOKE DONE' && break
     if [ $((SECONDS - beat)) -ge 30 ]; then beat=$SECONDS; echo "heartbeat ${SECONDS}s: $(printf '%s\n' "$lines" | grep -c SIMBA-SMOKE) lines; $(alive)"; fi
-    sleep 0.3
+    sleep 0.6
   done
-  sleep 2; lines=$(read_log | grep -o 'SIMBA-SMOKE.*')
+  sleep 2; latest=$(read_log | grep -o 'SIMBA-SMOKE.*')
+  if [ -n "$latest" ]; then lines="$latest"; fi
   # the screenshots: full PNGs from the raw captures, then the checks on them
   shots=$(printf '%s\n' "$lines" | grep -o 'SIMBA-SMOKE SHOT [0-9]* [^ ]*' | awk '{print $3 "-" $4}' | sort -u -n | tr '\n' ' ')
-  size=$(timeout 20 adb shell wm size | sed -n 's/^Physical size: //p' | tr -d '\r')
   if ! python3 - "$raw" "$out" "$size" "$shots" <<'PY'
 import os, struct, sys, zlib, itertools, collections
 raw, out, size, names = sys.argv[1], sys.argv[2], sys.argv[3], sys.argv[4].split()

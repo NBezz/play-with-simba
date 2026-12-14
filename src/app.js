@@ -305,7 +305,10 @@ const playNow = async () => { await part('play'); modeAsk++; setModeNow('play', 
 function setMode(mode, opts = {}) {
   const need = MODE_PART[mode], ask = ++modeAsk;
   if (need && !F['$' + need]) { part(need).then(() => { if (ask === modeAsk) setMode(mode, opts); }, () => { if (ask === modeAsk) banner(t('offlineNote'), '', 'failed'); }); return; }
-  if (app.dataset.mode && app.dataset.mode !== mode && modeReady) transit(() => setModeNow(mode, opts)); else setModeNow(mode, opts);
+  // City already has a full board of sprites. Release it before installing the
+  // next native arcade board, without keeping a transition snapshot alive.
+  const instantArcade = IN_APP && (mode === 'arcade' || app.dataset.mode === 'arcade');
+  if (!instantArcade && app.dataset.mode && app.dataset.mode !== mode && modeReady) transit(() => setModeNow(mode, opts)); else setModeNow(mode, opts);
   modeReady = true;
 }
 let modeReady = false;
@@ -339,6 +342,10 @@ function setModeNow(mode, {push = true, puzzle, game} = {}) {
   if (mode === 'arcade') controller = puzzle === 'stars' ? new F.StarKnight(X) : new F.ArcadeController(puzzle);
   const hash = mode === 'hw' || mode === 'learn' || mode === 'rep' || mode === 'city' || mode === 'arcade' ? controller.hash() : mode === 'coach' ? '#coach' : mode === 'play' ? '#play' : mode === 'daily' ? '#daily' : mode === 'mate' ? '#mate-' + (puzzle || 'q') : mode === 'games' ? (game ? '#game-' + game.id + (game.ply ? '-' + game.ply : '') : '#games') : '#position-' + ((puzzle ?? 0) + 1);
   if (push && location.hash !== hash) history.pushState(null, '', hash);
+  if (push && IN_APP) {
+    const top = $('.topbar');
+    if (top) $('.mode-tabs').style.setProperty('--app-header', Math.ceil(top.getBoundingClientRect().height) + 'px');
+  }
   if (push) $('.mode-tabs').scrollIntoView({block: 'start', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth'});
 }
 
