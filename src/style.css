@@ -438,9 +438,22 @@ h1{filter:none;background:none;color:inherit;font-style:normal;font-family:var(-
 .burst{position:absolute;width:0;height:0}
 .burst b{position:absolute;left:0;top:0;width:1.4cqw;height:1.4cqw;border-radius:50%;background:#ffd27a;box-shadow:0 0 1.2cqw #ff3d8b}
 .burst.capture b:nth-child(odd){background:#ff6a9a}
-.burst.promo b{background:#fff3a6;box-shadow:0 0 1.4cqw #ffa13d}
+.burst.crown b{background:#fff3a6;box-shadow:0 0 1.4cqw #ffa13d}
 .burst .ring{position:absolute;left:0;top:0;width:15cqw;height:15cqw;border-radius:50%;border:.5cqw solid #ffa13d;box-shadow:0 0 2cqw #ff3d8b,inset 0 0 2cqw #ff3d8b}
-.burst.promo .ring{border-color:#fff3a6;width:20cqw;height:20cqw}
+.burst.crown .ring{border-color:#fff3a6;width:20cqw;height:20cqw}
+/* A corner tick or star leaves the chess piece and coordinate visible. */
+.fx-layer .board-cue{position:absolute;width:12.5%;height:12.5%;pointer-events:none;--cue:#53f6cb;
+  box-shadow:inset 0 0 0 1px #172044,inset 0 0 0 4px var(--cue),inset 0 0 0 5px #172044}
+.board-cue.earned{--cue:#ffdb50}
+.board-cue::before,.board-cue::after{content:'';position:absolute}
+.board-cue::before{right:0;top:0;width:43%;height:43%;background:#172044;border-bottom-left-radius:48%}
+.board-cue::after{right:5%;top:5%;width:33%;height:33%;background:var(--cue);
+  clip-path:polygon(0 49%,15% 33%,38% 56%,84% 8%,100% 24%,38% 89%)}
+.board-cue.earned::after{clip-path:polygon(50% 0,65% 32%,100% 37%,74% 62%,80% 100%,50% 82%,20% 100%,26% 62%,0 37%,35% 32%)}
+@media (prefers-reduced-motion:no-preference){
+  html:not([data-lite]) .fx-layer .board-cue{animation:boardCue .28s ease-out both}
+}
+@keyframes boardCue{0%{transform:scale(.85)}30%,65%{transform:scale(1);opacity:1}100%{opacity:0}}
 
 /* mini diagrams and the promotion picker use the same pieces */
 .mini-board .sq{display:grid;place-items:center}

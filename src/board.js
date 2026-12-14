@@ -6,6 +6,7 @@ import {sound} from './sound.js';
 
 const FILES = 'abcdefgh';
 const reduced = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
+const inArcadeRun = root => !!root?.closest?.('[data-arcade="run"]');
 
 export function pieceLabel(piece, lang) {
   if (!piece) return pick(T.empty, lang);
@@ -172,12 +173,13 @@ export class Board {
   }
 
   set({chess, orientation = this.orientation, interactive, mover, last} = {}) {
+    if (this.cue && ((chess && chess !== this.chess) || orientation !== this.orientation)) this.clearCue();
     // A promotion belongs to one live position. A lesson change, undo or timeout cancels it.
     if (!this.promo.hidden && (interactive === false || (chess && chess !== this.chess) ||
         this.chess.fen() !== this.promoFen)) this.closePromotion();
     if (chess && chess !== this.chess) { if (this.chess) this.reset = true; this.chess = chess; }
     if (orientation !== this.orientation) {
-      const spin = !this.first && this.els.size && !reduced() && !this.silent;
+      const spin = !this.first && this.els.size && !reduced() && !this.silent && !inArcadeRun(this.root);
       this.orientation = orientation; this.layout();
       // the board turns round like a real one on the table
       if (spin) this.root.animate([{transform: 'rotate(180deg) scale(.86)'}, {transform: 'rotate(90deg) scale(.8)', offset: .45}, {transform: 'none'}], {duration: 620, easing: 'cubic-bezier(.4,0,.2,1)'});
@@ -270,7 +272,7 @@ export class Board {
   // Compare what is on the layer with the new position and animate the difference.
   reconcile(now) {
     if (!this.chess?.isCheckmate()) for (const el of this.els.values()) if (el.classList.contains('toppled')) { el.classList.remove('toppled'); el.getAnimations().forEach(a => a.cancel()); }
-    const animate = !this.first && !reduced();
+    const animate = !this.first && !reduced() && !inArcadeRun(this.root);
     this.first = false;
     if (this.reset) {
       // A new game or position: clear the board, then set the pieces down rank by rank.
@@ -352,6 +354,7 @@ export class Board {
       g.finished.catch(() => {}).finally(() => {
         pawn.remove();
         fresh.style.opacity = '';
+        if (this.els.get(p.to) !== fresh || inArcadeRun(this.root) || reduced()) return;
         this.run(fresh, [{transform: this.tf(p.to, 0, .3), filter: 'brightness(3)'}, {transform: this.tf(p.to, 18, 1.25), filter: 'brightness(1.8)', offset: .55}, {transform: this.tf(p.to), filter: 'brightness(1)'}], {duration: 520});
         this.burst(p.to, 'promo');
         this.beam(p.to);
@@ -695,11 +698,30 @@ export class Board {
     this.fx.append(band);
     band.animate([{transform: 'translateX(-120%) skewX(-18deg)', opacity: 0}, {opacity: 1, offset: .2}, {transform: 'translateX(220%) skewX(-18deg)', opacity: 0}], {duration: 1100, easing: 'cubic-bezier(.4,0,.2,1)'}).finished.finally(() => band.remove());
   }
+  // One non-interactive square at a time, independent of chess marks and piece animations.
+  clearCue() {
+    clearTimeout(this.cueTimer);
+    this.cue?.remove();
+    this.cue = null;
+  }
   burst(sq, kind) {
+    if (!sq || this.silent || document.hidden) return;
+    if (kind === 'hit' || kind === 'reward' || inArcadeRun(this.root)) {
+      this.clearCue();
+      const [x, y] = this.xy(sq);
+      const cue = this.cue = document.createElement('i');
+      cue.className = kind === 'reward' || kind === 'promo' ? 'board-cue earned' : 'board-cue hit';
+      cue.style.left = x * 12.5 + '%';
+      cue.style.top = y * 12.5 + '%';
+      this.fx.append(cue);
+      this.cueTimer = setTimeout(() => this.clearCue(), 290);
+      return;
+    }
     if (reduced()) return;
     const [x, y] = this.xy(sq);
     const host = document.createElement('div');
-    host.className = 'burst ' + kind;
+    // Keep .promo exclusively for the interactive promotion picker.
+    host.className = 'burst ' + (kind === 'promo' ? 'crown' : kind);
     host.style.left = (x + .5) * 12.5 + '%';
     host.style.top = (y + .5) * 12.5 + '%';
     const ring = document.createElement('i');

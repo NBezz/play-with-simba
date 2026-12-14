@@ -37,7 +37,9 @@ export function boardSquares(sx, sy, night) {
   for (let f = 0; f < 8; f++) for (let row = 0; row < 8; row++) {
     const x = sx + f * S, y = sy + row * D, light = (f + row) % 2 === 0;
     out += `<rect class="sq" data-sq="${'abcdefgh'[f]}${8 - row}" x="${x}" y="${y}" width="${S}" height="${D}" fill="${light ? 'url(#cPave)' : 'url(#cLawn)'}"/>`;
-    if (TIL) { out += `<image href="${TIL[`${light ? 'pave' : 'lawn'}${(f * 3 + row * 5) % 3 === 0 ? 1 : 0}-${night ? 'n' : 'd'}`]}" x="${x}" y="${y}" width="${S}" height="${D}" preserveAspectRatio="none" pointer-events="none"/>`; continue; }
+    // Vary both axes without flickering on redraw or changing a square's colour.
+    const variant = (f * 7 + row * 11 + f * row * 3) % 13 < 5 ? 1 : 0;
+    if (TIL) { out += `<image href="${TIL[`${light ? 'pave' : 'lawn'}${variant}-${night ? 'n' : 'd'}`]}" x="${x}" y="${y}" width="${S}" height="${D}" preserveAspectRatio="none" pointer-events="none"/>`; continue; }
     if (light) out += `<path d="M${x} ${y + D / 2}h${S}M${x + S / 2} ${y}v${D}" stroke="${night ? '#00000010' : '#c7b48f33'}" stroke-width="1"/>`;
     else out += `<g fill="${night ? '#2f6b3a' : '#6fbf62'}" opacity=".55"><circle cx="${x + 22}" cy="${y + 18}" r="2"/><circle cx="${x + 70}" cy="${y + 44}" r="2.2"/><circle cx="${x + 46}" cy="${y + 30}" r="1.6"/></g>`;
   }

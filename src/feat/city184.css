@@ -1,0 +1,40 @@
+/* The scene is LTR even when the surrounding controls are Hebrew. */
+.city-stage .city-svg .coord {
+  font-size: 24px;
+  font-weight: 800;
+  fill: #553f2a;
+  stroke: #fff4df;
+  stroke-width: 2px;
+  paint-order: stroke;
+}
+html[data-theme=night] .city-stage .city-svg .coord {
+  fill: #f6eaff;
+  stroke: #291c46;
+}
+.city-svg .selected-base {
+  stroke-dasharray: 9 5;
+  filter: drop-shadow(0 0 2px #fff);
+}
+.city-svg .city-heart {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: cityBeat184 1.7s ease-in-out infinite;
+}
+@keyframes cityBeat184 {
+  50% { transform: scale(1.12); }
+}
+@media (max-width: 520px) {
+  .city-stage .city-svg .coord { font-size: 27px; }
+  .city-stage .city-svg .city-need { stroke-linejoin: round; }
+  .city-kit .city-tool {
+    max-width: 100%;
+    min-width: 0;
+    grid-template-columns: 40px minmax(0,auto);
+    padding-inline: .25rem .55rem;
+    column-gap: .3rem;
+  }
+  .city-kit .city-tool svg { width: 40px; height: 48px; }
+  .city-kit .city-tool-name { overflow-wrap: anywhere; }
+  .city-gifts .city-gift { grid-template-columns: auto minmax(0,1fr) auto; }
+  .city-gifts .city-gift-txt { overflow-wrap: anywhere; }
+}

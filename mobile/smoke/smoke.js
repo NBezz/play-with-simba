@@ -100,6 +100,34 @@
       check('City on the Board: a level is won', await until(function () { return c.done; }, 5000));
       await shot('city', won);
     } else check('City on the Board: a level is won', false, 'the city did not open');
+    // Open the actual menu and play with the main board buttons, including a failed landing.
+    q('[data-mode-tab=arcade]').click();
+    var menuReady = function () { return document.querySelectorAll('.mini-dialog [data-mini] .start-icon svg').length === 6; };
+    check('six illustrated mini games', await until(menuReady, 5000));
+    await shot('arcade', menuReady);
+    var btn = q('.mini-dialog [data-mini=stars]'); if (btn) btn.click();
+    var sky = function () { return mode() === 'arcade' && X() && X().route && q('.sk-sky .sk-knight') && q('.square[data-sk-move]'); };
+    if (await until(sky, 15000)) {
+      var k = X(), path = k.route.path;
+      check('Star Knight: drawn on the 64 squares', document.querySelectorAll('#board-host .square').length === 64 && q('.sk-star svg').getBoundingClientRect().width > 5);
+      tap(path[0]); check('Star Knight: no jump in place', k.trail.length === 1);
+      q('button.sk-hint').click();
+      check('Star Knight: shortest path hint', !!q('.square[data-sk-hint]'));
+      tap(path[1]); q('button.sk-undo').click();
+      check('Star Knight: take back a jump', k.trail.length === 1 && k.remaining.length === k.route.stars.length);
+      tap(path[1]);
+      q('.sk-daily').click();
+      check('Star Knight: daily constellation', !!k.day && k.route.blocked.length > 0);
+      await shot('stars', function () { return sky() && k.day && k.remaining.length > 0; });
+      q('.sk-daily').click();
+      check('Star Knight: resume a level', !k.day && k.trail.length === 2 && k.trail[1] === path[1]);
+      path.slice(2).forEach(tap);
+      check('Star Knight: solve by tapping, save progress', k.done && JSON.parse(localStorage.getItem('simba-arcade')).stars.best === k.level);
+      q('.sk-next').click();
+      check('Star Knight: fresh route', !k.done && k.trail.length === 1 && k.route.path !== path);
+      q('.sk-all').click();
+      check('Star Knight: return to hub', await until(function () { return !q('.sk-sky') && q('.arc-hub [data-arc=coord]'); }, 3000));
+    } else check('Star Knight opens', false, 'mode=' + mode() + ' hash=' + location.hash);
     // the board's styles reached the squares (whether the phone really paints them, the screenshots show)
     var dark = q('#board-host .square.dark'), cs = dark ? getComputedStyle(dark) : null;
     check('the board squares have their colours', cs && (cs.backgroundImage !== 'none' || !/rgba\(0, 0, 0, 0\)|rgb\(0, 0, 0\)/.test(cs.backgroundColor)), cs ? cs.backgroundImage.slice(0, 60) : 'no dark square');

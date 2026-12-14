@@ -122,10 +122,16 @@ export function merge(a = {}, b = {}) {
   const last = [ca.last, cb.last].find(x => typeof x === 'string' && /^L\d{1,3}$/.test(x)) || '';
   d['simba-city'] = {stars: cs, last, town, day};
   const arcade = {};
-  for (const game of ['eye', 'mate', 'coord', 'color']) {
+  for (const game of ['eye', 'mate', 'coord', 'color', 'stars']) {
     const records = [a['simba-arcade']?.[game], b['simba-arcade']?.[game]].filter(obj);
     if (records.length) arcade[game] = Object.fromEntries(['best', 'n', 'runs'].map(key =>
       [key, Math.max(...records.map(row => count(row[key])))]));
+  }
+  if (arcade.stars) {
+    const daily = [a, b].map(v => v['simba-arcade']?.stars?.day).filter(date =>
+      typeof date === 'string' && /^\d{4}-\d\d-\d\d$/.test(date) && Number.isFinite(Date.parse(date)) &&
+      new Date(date).toISOString().slice(0, 10) === date);
+    if (daily.length) arcade.stars.day = daily.sort().at(-1);
   }
   d['simba-arcade'] = arcade;
   // what was earned for the city in Simba: the days of both devices, the more wins of each level

@@ -49,6 +49,9 @@ const COVERS = [cover1, cover2, cover3];
 import thShock from './art/thumb-shock.webp?url';
 // a small portrait of Simba for each level: from sleepy novice to grandmaster
 const THUMB = {novice: thNovice, club: thClub, expert: thExpert, master: thMaster, gm: thGm};
+import {arcadeArt} from './feat/arcade-art.js';
+import './feat/arcade184.css';
+import './feat/star-knight.css';
 import {Board, miniBoard, pieceLabel} from './board.js';
 import {watchGameLinks} from './app-links.js';
 import {rawCopy, restore as restoreProgress, safeText, snapshot, merge as mergeProgress, apply as applyProgress, summary as progressSummary, encode as encodeProgress, decode as decodeProgress, pack as packLink, unpack as unpackLink} from './transfer.js';
@@ -69,7 +72,7 @@ import bdWeek from './art/badge-week.webp?url';
 import {T, pick, prefix, PUZZLES, PLAYERS, STORIES, VOICE, DONATE, LANGS, OPENINGS, ARCHIVE_NAMES, PIECE_NAMES} from './content.js';
 
 const lang = LANGS.includes(document.documentElement.lang) ? document.documentElement.lang : 'en';
-const APP_VERSION = '183';
+const APP_VERSION = '184';
 // the last few script errors are kept in memory for the "report a problem" text (nothing is sent anywhere)
 const lastErrors = [];
 addEventListener('error', e => { lastErrors.push(String(e.message || e.error || 'error').slice(0, 160) + (e.lineno ? ' @' + e.lineno : '')); if (lastErrors.length > 8) lastErrors.shift(); });
@@ -333,7 +336,7 @@ function setModeNow(mode, {push = true, puzzle, game} = {}) {
   if (mode === 'learn') controller = new F.LearnController(puzzle);
   if (mode === 'rep') controller = new F.RepController(puzzle);
   if (mode === 'city') controller = new F.CityController(puzzle);
-  if (mode === 'arcade') controller = new F.ArcadeController(puzzle);
+  if (mode === 'arcade') controller = puzzle === 'stars' ? new F.StarKnight(X) : new F.ArcadeController(puzzle);
   const hash = mode === 'hw' || mode === 'learn' || mode === 'rep' || mode === 'city' || mode === 'arcade' ? controller.hash() : mode === 'coach' ? '#coach' : mode === 'play' ? '#play' : mode === 'daily' ? '#daily' : mode === 'mate' ? '#mate-' + (puzzle || 'q') : mode === 'games' ? (game ? '#game-' + game.id + (game.ply ? '-' + game.ply : '') : '#games') : '#position-' + ((puzzle ?? 0) + 1);
   if (push && location.hash !== hash) history.pushState(null, '', hash);
   if (push) $('.mode-tabs').scrollIntoView({block: 'start', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth'});
@@ -344,7 +347,7 @@ function fromHash() {
   if (m && PUZZLES[+m[1] - 1]) return setMode('puzzle', {push: false, puzzle: +m[1] - 1});
   if (location.hash === '#play') return setMode('play', {push: false});
   if (location.hash === '#daily') return setMode('daily', {push: false});
-  const ar = /^#arcade(?:-(eye|mate|coord|color))?$/.exec(location.hash);
+  const ar = /^#arcade(?:-(eye|mate|coord|color|stars))?$/.exec(location.hash);
   if (ar) return setMode('arcade', {push: false, puzzle: ar[1] || null});
   const cy = /^#city(?:-(L\d+|town|day))?$/.exec(location.hash);
   if (cy) return setMode('city', {push: false, puzzle: cy[1] || null});
@@ -1323,13 +1326,14 @@ function openMiniGames() {
   const close = () => { dlg.close(); dlg.remove(); };
   let best = {}; try { best = JSON.parse(localStorage.getItem('simba-arcade') || '{}') || {}; } catch {}
   let city = {}; try { city = JSON.parse(localStorage.getItem('simba-city') || '{}') || {}; } catch {}
-  const card = (g, piece, name, sub, note, go) => { const b = h('button', {type: 'button', class: 'arc-card g-' + g, 'data-mini': g, onclick: () => { close(); go(); }},
-    h('span', {class: 'start-icon', 'aria-hidden': 'true'}), h('span', {}, h('strong', {text: name}), h('small', {text: sub}), note ? h('small', {class: 'arc-best', text: note}) : '')); b.firstChild.innerHTML = pieceSVG(piece, 'mini'); return b; };
+  const card = (g, name, sub, note, go) => { const b = h('button', {type: 'button', class: 'arc-card g-' + g, 'data-mini': g, onclick: () => { close(); go(); }},
+    h('span', {class: 'start-icon', 'aria-hidden': 'true'}), h('span', {}, h('strong', {text: name}), h('small', {text: sub}), note ? h('small', {class: 'arc-best', text: note}) : '')); b.firstChild.innerHTML = arcadeArt(g); return b; };
   const rec = g => +best[g]?.best > 0 ? t('arcBest', {n: +best[g].best}) : '';
   const stars = Object.values(city.stars && typeof city.stars === 'object' ? city.stars : {}).reduce((a, n) => a + (+n || 0), 0);
   dlg.append(h('h2', {text: t('miniGames')}), h('p', {class: 'fine', text: t('arcLead')}), h('div', {class: 'arc-hub'},
-    card('city', 'wr', t('cityTitle'), t('cityStart'), stars ? '★ ' + stars : '', () => setMode('city')),
-    ...[['eye', 'wq', 'arcEye'], ['mate', 'bk', 'arcMate'], ['coord', 'wn', 'arcCoord'], ['color', 'bb', 'arcColor']].map(([g, pc, k]) => card(g, pc, t(k), t(k + 'Sub'), rec(g), () => setMode('arcade', {puzzle: g})))),
+    card('stars', t('skTitle'), t('skSub'), best.stars?.best > 0 ? t('skLevel', {n: +best.stars.best + 1}) : '', () => setMode('arcade', {puzzle: 'stars'})),
+    card('city', t('cityTitle'), t('cityStart'), stars ? '★ ' + stars : '', () => setMode('city')),
+    ...[['eye', 'arcEye'], ['mate', 'arcMate'], ['coord', 'arcCoord'], ['color', 'arcColor']].map(([g, k]) => card(g, t(k), t(k + 'Sub'), rec(g), () => setMode('arcade', {puzzle: g})))),
     h('div', {class: 'hw-share'}, h('button', {type: 'button', class: 'ctl', onclick: close}, t('reportClose'))));
   dlg.addEventListener('click', e => { if (e.target === dlg) close(); });
   dlg.addEventListener('cancel', () => dlg.remove());
@@ -1694,7 +1698,7 @@ if (!IN_APP && 'serviceWorker' in navigator && (!navigator.webdriver || (() => {
   addEventListener('offline', () => banner(t('offlineNote'), '', 'seen'));
 }
 // <X> what the parts loaded on demand share with the page (written by the split tool; mutable ones go through accessors)
-const X = {$, sharePage, shareText, IN_APP, boardHost, confetti, addDays, alertsFor, announce, app, APP_VERSION, atNoon, badges, banner, board, bot, Cancelled, canSign, CAP, catLeap, catPop, cellsFen, Chess, cityEarn, clampEval, clearResult, clock, COACH, coachDraft, coachKey, coachReportPanel, get controller() { return controller; }, set controller(v) { controller = v; }, copyText, COVERS, diploma, EMPTY_CELLS, encodeSet, explainBadText, explainText, fenCells, figurine, findDaily, flyCapture, forcesMate, fullFen, gameId, h, head, hideHud, HOMEWORK, homeworkById, homeworkSheet, HUMAN_MAX, HUMAN_MIN, humanElo, hush, HW_KEEP, hwEntry, hwStore, hwTitle, ic, isMate, iso, jerSmallUrl, jerUrl, keysIn2, lang, LANG_I, learnEntry, learnLog, learnStore, legalFen, LESSONS, levelElo, lineMoves, linkSet, loadArchive, loadDailyAround, loadEco, loadQr, loadStockfish, loadTheme, loadThemes, logStore, longDate, makeWorker, MARK, MATES, matesIn1, mateStart, mateStore, MILESTONES, miniBoard, moveWords, openingInfo, openReview, openReviewT, ownPositions, ownStore, packLink, panel, pause, pick, pickDaily, pieceLabel, pieceSVG, PLAYERS, playNow, playWin, pname, POSE, prefix, printBoard, printOut, PUZZLES, puzzleState, rating, renderHud, repAll, repCheckLine, repClean, repeatEntry, repeatSet, repeatStore, repEntry, REPERTOIRE, repFind, repStore, respect, get reviewWorker() { return reviewWorker; }, set reviewWorker(v) { reviewWorker = v; }, sanOf, sanText, savePuzzles, seenOpenings, setMode, severity, sheetToSan, showNextSteps, showOpening, showResult, simbaLineMove, simbaNap, simbaPeek, site, solvedCount, sound, speak, STAGE_KEY, stockfishReviewer, get stopFilm() { return stopFilm; }, set stopFilm(v) { stopFilm = v; }, stopReview, streak, surname, syncPanel, t, taskOf, TASKS, get THEME_DATA() { return THEME_DATA; }, set THEME_DATA(v) { THEME_DATA = v; }, themeDone, themeRepeat, themeStat, THUMB, today, trainThemes, trustOf, tweakFor, uciMove, unpackLink, verifySheet, voice, waLink, winEntry, winKey, winStore};
+const X = {arcadeArt, $, sharePage, shareText, IN_APP, boardHost, confetti, addDays, alertsFor, announce, app, APP_VERSION, atNoon, badges, banner, board, bot, Cancelled, canSign, CAP, catLeap, catPop, cellsFen, Chess, cityEarn, clampEval, clearResult, clock, COACH, coachDraft, coachKey, coachReportPanel, get controller() { return controller; }, set controller(v) { controller = v; }, copyText, COVERS, diploma, EMPTY_CELLS, encodeSet, explainBadText, explainText, fenCells, figurine, findDaily, flyCapture, forcesMate, fullFen, gameId, h, head, hideHud, HOMEWORK, homeworkById, homeworkSheet, HUMAN_MAX, HUMAN_MIN, humanElo, hush, HW_KEEP, hwEntry, hwStore, hwTitle, ic, isMate, iso, jerSmallUrl, jerUrl, keysIn2, lang, LANG_I, learnEntry, learnLog, learnStore, legalFen, LESSONS, levelElo, lineMoves, linkSet, loadArchive, loadDailyAround, loadEco, loadQr, loadStockfish, loadTheme, loadThemes, logStore, longDate, makeWorker, MARK, MATES, matesIn1, mateStart, mateStore, MILESTONES, miniBoard, moveWords, openingInfo, openReview, openReviewT, ownPositions, ownStore, packLink, panel, pause, pick, pickDaily, pieceLabel, pieceSVG, PLAYERS, playNow, playWin, pname, POSE, prefix, printBoard, printOut, PUZZLES, puzzleState, rating, renderHud, repAll, repCheckLine, repClean, repeatEntry, repeatSet, repeatStore, repEntry, REPERTOIRE, repFind, repStore, respect, get reviewWorker() { return reviewWorker; }, set reviewWorker(v) { reviewWorker = v; }, sanOf, sanText, savePuzzles, seenOpenings, setMode, severity, sheetToSan, showNextSteps, showOpening, showResult, simbaLineMove, simbaNap, simbaPeek, site, solvedCount, sound, speak, STAGE_KEY, stockfishReviewer, get stopFilm() { return stopFilm; }, set stopFilm(v) { stopFilm = v; }, stopReview, streak, surname, syncPanel, t, taskOf, TASKS, get THEME_DATA() { return THEME_DATA; }, set THEME_DATA(v) { THEME_DATA = v; }, themeDone, themeRepeat, themeStat, THUMB, today, trainThemes, trustOf, tweakFor, uciMove, unpackLink, verifySheet, voice, waLink, winEntry, winKey, winStore};
 // </X>
 // when the first screen has settled, fetch the parts most people open next, so that the first press does not wait
 // (not on a metered connection that asked to save data)

@@ -1,0 +1,463 @@
+/* One set of cards for the modal and the #arcade route.
+   Keep the close button in reach. On short screens the whole dialog scrolls. */
+.sync-dialog.mini-dialog {
+  width: min(95vw, 45rem);
+  max-width: 95vw;
+  max-height: 94vh;
+  max-height: 94dvh;
+  padding: clamp(10px, 3vw, 22px);
+  color: #fff8ff;
+  border: 1px solid #a994e3;
+  border-radius: 22px;
+  background:
+    radial-gradient(ellipse 80% 160px at 10% 0%, #60307e88, transparent),
+    radial-gradient(ellipse 55% 270px at 100% 20%, #3546ac4d, transparent),
+    linear-gradient(140deg, #271744, #150e30 74%);
+  box-shadow: 0 20px 68px #0a051cbc, inset 0 1px #fff3;
+  overscroll-behavior: contain;
+}
+.sync-dialog.mini-dialog::backdrop { background: #0c061fd9 }
+.mini-dialog > h2 {
+  display: flex;
+  align-items: center;
+  gap: .5em;
+  color: #fff6db;
+  text-transform: uppercase;
+  letter-spacing: .025em;
+  font: 700 clamp(1.42rem, 5vw, 1.75rem)/1.23 var(--display);
+  margin: 0;
+}
+.mini-dialog > h2::before {
+  content: '';
+  flex: none;
+  inline-size: .95em;
+  block-size: .95em;
+  background: linear-gradient(155deg, #fff7b4 12%, #ffc156 58%, #ff7656);
+  clip-path: polygon(50% 0,66% 31%,100% 37%,76% 62%,81% 98%,50% 81%,19% 98%,24% 62%,0 37%,34% 31%);
+}
+.mini-dialog > .fine {
+  color: #e4d8f7;
+  max-width: 62ch;
+  margin: .35em 0 .4em;
+  font-size: .925rem;
+  line-height: 1.35;
+  overflow-wrap: anywhere;
+}
+.mini-dialog .arc-hub {
+  margin: 0 -4px;
+  padding: 6px 4px 8px;
+  scrollbar-color: #a08bd0 #20153c;
+  scrollbar-width: thin;
+}
+.mini-dialog > .hw-share { margin: .4rem 0 0; flex: none }
+.mini-dialog > .hw-share .ctl {
+  border: 1px solid #806cad;
+  background: #362456;
+  border-radius: 14px;
+  clip-path: none;
+  color: #fff;
+  min-height: 48px;
+  font-size: 1rem;
+}
+@media (min-height: 36rem) {
+  .sync-dialog.mini-dialog[open] { display: flex; flex-direction: column }
+  .mini-dialog > h2, .mini-dialog > .fine { flex: none }
+  .mini-dialog .arc-hub {
+    flex: 0 1 auto;
+    min-height: 9rem;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+  }
+}
+
+:is(.mini-dialog, .panel) .arc-hub {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 18rem), 1fr));
+  gap: 10px;
+  align-content: start;
+  grid-auto-rows: auto;
+}
+.arc-hub .arc-card {
+  --arc-hue: #8beeff;
+  --arc-shade: #26305b;
+  --arc-flare: #1481bf80;
+  --arc-side: 0%;
+  --arc-slant: 115deg;
+  display: flex;
+  gap: clamp(6px, 2vw, 12px);
+  align-items: center;
+  min-height: 82px;
+  min-width: 0;
+  padding: 9px 13px 10px 6px;
+  padding-inline: 6px 13px;
+  text-align: start;
+  text-transform: none;
+  border: 1px solid #ffffff40;
+  border-radius: 17px;
+  clip-path: none;
+  color: #fff;
+  background:
+    radial-gradient(ellipse 104px 96px at var(--arc-side) 13%, var(--arc-flare), transparent),
+    linear-gradient(var(--arc-slant), var(--arc-shade) 24%, #231938 108%);
+  box-shadow: inset 0 1px #ffffff20, inset 0 -3px #1008255c, 0 3px 6px #0e062933;
+  -webkit-tap-highlight-color: transparent;
+  touch-action: manipulation;
+  scroll-margin-block: 5px;
+}
+[dir=rtl] .arc-hub .arc-card { --arc-side: 100%; --arc-slant: 245deg }
+.arc-hub .arc-card.g-stars {
+  --arc-hue: #81fff0;
+  --arc-shade: #2b327b;
+  --arc-flare: #1697c18c;
+  min-height: 94px;
+  border-color: #6cdadf;
+  box-shadow: inset 0 1px #b2fffb59, inset 0 -3px #0d0a4266, 0 3px 10px #080c3433;
+  background:
+    radial-gradient(circle at 66% 8%, #fff8be 1px, transparent 2px),
+    radial-gradient(circle at 80% 88%, #7cfff2 1px, transparent 1.8px),
+    radial-gradient(ellipse 135px 136px at var(--arc-side) 4%, var(--arc-flare), transparent),
+    linear-gradient(var(--arc-slant), var(--arc-shade) 29%, #21193e);
+}
+.arc-hub .arc-card.g-city { --arc-hue: #8ff7d7; --arc-shade: #154853; --arc-flare: #11aa7980 }
+.arc-hub .arc-card.g-eye { --arc-hue: #ffcf89; --arc-shade: #663247; --arc-flare: #ff823f77 }
+.arc-hub .arc-card.g-mate { --arc-hue: #ffacd5; --arc-shade: #5d255e; --arc-flare: #f9418b70 }
+.arc-hub .arc-card.g-coord { --arc-hue: #8ee6ff; --arc-shade: #1c4567; --arc-flare: #27b6d380 }
+.arc-hub .arc-card.g-color { --arc-hue: #d4bdff; --arc-shade: #443170; --arc-flare: #9159fd9c }
+.arc-hub .arc-card::after {
+  content: '';
+  flex: none;
+  width: 8px;
+  height: 8px;
+  color: var(--arc-hue);
+  border-block-start: 3px solid;
+  border-inline-end: 3px solid;
+  transform: rotate(45deg);
+}
+[dir=rtl] .arc-hub .arc-card::after { transform: rotate(-45deg) }
+.arc-hub .arc-card .start-icon {
+  flex: none;
+  width: clamp(52px, 20%, 86px);
+  height: auto;
+  background: none;
+  box-shadow: none;
+  pointer-events: none;
+}
+.arc-hub .g-stars .start-icon { width: clamp(60px, 24%, 92px) }
+.arc-hub .arc-card .start-icon svg {
+  display: block;
+  width: 100%;
+  height: auto;
+  filter: none;
+  transform: none;
+}
+.arc-hub .arc-card > .start-icon + span {
+  min-width: 0;
+  flex: 1 1 0;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: .18rem;
+  overflow-wrap: anywhere;
+  white-space: normal;
+}
+.arc-hub .arc-card strong {
+  color: #fff;
+  font: 700 1.16rem/1.21 var(--display);
+  letter-spacing: .02em;
+  text-transform: none;
+}
+.arc-hub .g-stars strong { color: #fff2ad; font-size: 1.28rem }
+.arc-hub .arc-card small {
+  font-size: .9rem;
+  line-height: 1.28;
+  font-weight: 400;
+  color: #f9f6ff;
+  opacity: 1;
+}
+.arc-hub .arc-card .arc-best {
+  color: #ffe7a2;
+  font-size: .84rem;
+  margin: 0;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+.arc-hub .arc-card .arc-stars,
+#simba-app[data-mode=arcade] .arc-stars {
+  display: inline-flex;
+  gap: .06em;
+  color: #b9add3;
+  line-height: 1;
+  white-space: nowrap;
+}
+.arc-hub .arc-card .arc-stars i,
+#simba-app[data-mode=arcade] .arc-stars i { color: inherit }
+.arc-hub .arc-card .arc-stars i.on,
+#simba-app[data-mode=arcade] .arc-stars i.on { color: #ffd269; text-shadow: 0 1px #7b3c39 }
+[dir=rtl] .arc-hub strong, .mini-dialog[dir=rtl] h2 { letter-spacing: normal }
+.arc-hub .arc-card:hover { filter: none }
+.arc-hub .arc-card:active { transform: none; border-color: var(--arc-hue); box-shadow: inset 0 3px 7px #15082780 }
+@media (hover:hover) and (pointer:fine) {
+  .arc-hub .arc-card:hover { border-color: var(--arc-hue); filter: brightness(1.08) }
+}
+@media (hover:hover) and (pointer:fine) and (prefers-reduced-motion:no-preference) {
+  .arc-hub .arc-card:hover .start-icon svg { transform: translateY(-2px) rotate(-3deg) }
+}
+@media (max-width: 360px) {
+  .arc-hub .arc-card { gap: 6px; padding-inline: 4px 9px }
+  .arc-hub .arc-card::after { display: none }
+}
+@media (max-width: 899px) {
+  #simba-app[data-mode=arcade]:not([data-level]) .play-area { grid-template-areas: 'head' 'body' 'board' }
+}
+
+/* Drills share the board and mascot with the other modes. Leave their layout
+   alone outside arcade and keep the normal game art when an answer is shown. */
+#simba-app[data-mode=arcade] {
+  --arc-accent: #ffda83;
+  --arc-ribbon: #352155;
+}
+#simba-app[data-mode=arcade][data-level=eye] { --arc-accent: #ffd18e; --arc-ribbon: #48263f }
+#simba-app[data-mode=arcade][data-level=mate] { --arc-accent: #ffb6de; --arc-ribbon: #482047 }
+#simba-app[data-mode=arcade][data-level=coord] { --arc-accent: #8ff8f0; --arc-ribbon: #193651 }
+#simba-app[data-mode=arcade][data-level=color] { --arc-accent: #d8c4ff; --arc-ribbon: #382662 }
+#simba-app[data-mode=arcade]:not([data-level=stars]) #panel-head {
+  min-width: 0;
+  container: arc-question / inline-size;
+  overflow-wrap: anywhere;
+  padding: .6rem .8rem;
+  border: 1px solid #ffffff29;
+  border-inline-start: 4px solid var(--arc-accent);
+  border-radius: 14px;
+  background: linear-gradient(160deg, var(--arc-ribbon), #1d1233 92%);
+}
+#simba-app[data-mode=arcade]:not([data-level=stars]) #panel-head .panel-title {
+  display: block;
+  padding: 0;
+  margin: .12rem 0;
+  color: #fff;
+  font-size: clamp(1.12rem, 2.3vw, 1.4rem);
+  line-height: 1.24;
+  letter-spacing: normal;
+  text-transform: none;
+}
+#simba-app[data-mode=arcade]:not([data-level=stars]) #panel-head .panel-title::before { content: none }
+#simba-app[data-mode=arcade]:not([data-level=stars]) #panel-head .kicker {
+  display: block;
+  color: var(--arc-accent);
+  font-size: .84rem;
+  letter-spacing: .035em;
+  transform: none;
+  box-shadow: none;
+  background: none;
+  padding: 0;
+  margin: 0 0 .25rem;
+  line-height: 1.3;
+}
+#simba-app[data-mode=arcade]:not([data-level=stars]) #panel-head .meta { font-size: .9rem; margin: .35em 0 0; color: #f3e9ff }
+#simba-app[data-mode=arcade] .arc-ask .arc-sq {
+  display: inline-block;
+  white-space: nowrap;
+  direction: ltr;
+  unicode-bidi: isolate;
+  margin-inline: .1em;
+  min-inline-size: 1.55em;
+  text-align: center;
+  vertical-align: middle;
+  padding: .04em .16em .09em;
+  font: 700 1.5em/1.06 var(--display);
+  letter-spacing: .035em;
+  background: #ffda80;
+  color: #271035;
+  border-radius: .25em;
+  box-shadow: inset 0 -2px #df9356;
+}
+#simba-app[data-mode=arcade] .arc-hud { margin-top: .45rem }
+#simba-app[data-mode=arcade] .arc-bar {
+  height: 8px;
+  background: #110b26;
+  box-shadow: inset 0 0 0 1px #ffffff26;
+}
+#simba-app[data-mode=arcade] .arc-bar i {
+  background: linear-gradient(90deg, #32cbe3, #85ffce);
+  transition: width 100ms linear;
+}
+#simba-app[data-mode=arcade] .arc-bar i.low {
+  background: linear-gradient(90deg, #ff6186, #ffda77);
+  animation: none;
+}
+#simba-app[data-mode=arcade] .arc-line {
+  display: grid;
+  grid-template-columns: auto 1fr 1fr;
+  gap: .22rem .5rem;
+  align-items: center;
+  color: #fff;
+  margin: .4rem 0 0;
+  font-size: .9rem;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.25;
+}
+#simba-app[data-mode=arcade] .arc-time {
+  display: inline-flex;
+  align-items: center;
+  gap: .26em;
+  white-space: nowrap;
+  color: #9bffe6;
+}
+#simba-app[data-mode=arcade] .arc-time::before {
+  content: '';
+  inline-size: .92em;
+  block-size: .92em;
+  border: 2px solid currentColor;
+  border-radius: 50%;
+  background:
+    linear-gradient(currentColor,currentColor) 50% 22% / 2px 36% no-repeat,
+    linear-gradient(currentColor,currentColor) 69% 54% / 30% 2px no-repeat;
+  box-sizing: border-box;
+}
+#simba-app[data-mode=arcade] .arc-hud:has(.low) .arc-time { color: #ffc3a6 }
+#simba-app[data-mode=arcade] .arc-score { text-align: center; min-width: 0 }
+#simba-app[data-mode=arcade] .arc-combo { text-align: end; color: #ffdc79; min-width: 0 }
+@container arc-question (max-width: 16rem) {
+  /* A two-line combo or score must not move the board during a timed round. */
+  #simba-app[data-mode=arcade] .arc-line { min-block-size: 2.5em }
+}
+#simba-app[data-mode=arcade] .arc-note:not(:empty) {
+  background: #271940;
+  color: #fff7df;
+  border: 1px solid #8065a5;
+  border-radius: 12px;
+  padding: .62rem .75rem;
+  text-align: center;
+  line-height: 1.33;
+}
+#simba-app[data-mode=arcade][data-level=eye] .arc-note { color: var(--arc-accent) }
+#simba-app[data-mode=arcade] .arc-intro,
+#simba-app[data-mode=arcade] .arc-result {
+  margin: .3rem 0;
+  padding: .85rem 1rem;
+  color: #fff6fb;
+  background: #25183d;
+  border: 1px solid #c4aff84d;
+  border-radius: 16px;
+  overflow-wrap: anywhere;
+}
+#simba-app[data-mode=arcade] .arc-rules { font-size: 1rem; margin-bottom: .6rem }
+#simba-app[data-mode=arcade]:not([data-level=stars]) .panel .fine { color: #e6dbff; font-size: .9rem; margin: .5rem 0 }
+#simba-app[data-mode=arcade] .arc-intro .fine {
+  color: #ffe199;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+#simba-app[data-mode=arcade] .arc-sides { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)) }
+#simba-app[data-mode=arcade] .arc-sides .chip {
+  min-height: 48px;
+  padding: .4rem;
+  color: #fff;
+  font-size: .93rem;
+  border-radius: 12px;
+  background: #372652;
+  border-color: #a38bbc;
+}
+#simba-app[data-mode=arcade] .arc-sides .chip[aria-pressed=true] {
+  background: #8ff8f0;
+  color: #181331;
+  border-color: #b3fff5;
+}
+#simba-app[data-mode=arcade]:not([data-level=stars]) .board-controls:empty { display: none }
+#simba-app[data-mode=arcade]:not([data-level=stars]) :is(.board-controls, .arc-intro) .ctl {
+  min-width: 0;
+  min-height: 56px;
+  padding: .6rem .7rem;
+  clip-path: none;
+  border-radius: 15px;
+  font-size: 1rem;
+  font-weight: 700;
+  letter-spacing: .015em;
+  line-height: 1.18;
+  overflow-wrap: anywhere;
+  flex-direction: row;
+  gap: .45em;
+  color: #fff;
+  background: linear-gradient(180deg, #553780, #3a255d);
+  border: 1px solid #9f83c4;
+  box-shadow: inset 0 1px #fff2, inset 0 -3px #180e3740;
+  touch-action: manipulation;
+}
+#simba-app[data-mode=arcade] .arc-intro .ctl { width: 100%; min-height: 48px }
+#simba-app[data-mode=arcade]:not([data-level=stars]) .board-controls .ctl.arc-go {
+  color: #281335;
+  background: linear-gradient(145deg, #ffe993, #ffb450);
+  border-color: #fff0bc;
+}
+#simba-app[data-mode=arcade]:not([data-level=stars]) .board-controls .ctl:is(.arc-yes, .arc-no) {
+  flex: 1 1 0;
+  font-size: clamp(1rem, 4.4vw, 1.18rem);
+  text-transform: none;
+}
+#simba-app[data-mode=arcade]:not([data-level=stars]) .board-controls .ctl.arc-light {
+  background: linear-gradient(165deg, #fffaf0, #ffdfb4);
+  border-color: #fff8eb;
+  color: #2a1740;
+}
+#simba-app[data-mode=arcade]:not([data-level=stars]) .board-controls .ctl.arc-dark {
+  background: linear-gradient(165deg, #5e3d91, #412369);
+  border-color: #d1adff;
+}
+#simba-app[data-mode=arcade] .ctl:is(.arc-light, .arc-dark)::before {
+  content: '';
+  width: .84em;
+  height: .84em;
+  flex: none;
+  border-radius: .17em;
+  background: #ffefcf;
+  border: 2px solid #361947;
+}
+#simba-app[data-mode=arcade] .ctl.arc-dark::before { background: #452376; border-color: #fff0da }
+/* Do not give the hidden coordinate away when a mouse is connected. */
+#simba-app[data-mode=arcade]:is([data-level=coord], [data-level=color]) .board-host .sq-name {
+  display: none;
+}
+#simba-app[data-mode=arcade][data-arcade=run]:is([data-level=mate], [data-level=color]) .square {
+  cursor: default;
+}
+/* Both colours need exactly the same cell edge before the answer. The global
+   dark-square inset shadow otherwise gives the colour away on the uniform board. */
+#simba-app[data-mode=arcade][data-level=color] .square:not([data-arc-show]) {
+  box-shadow: inset 0 0 0 1px #c8bdf745;
+}
+#simba-app[data-mode=arcade][data-level=color] .square[data-arc-show] {
+  box-shadow: inset 0 0 0 3px #ffc94d, inset 0 0 0 5px #291733;
+}
+#simba-app[data-mode=arcade] .arc-result.record {
+  border-color: #ffe096;
+  background: radial-gradient(ellipse 80% 110% at 50% 0, #593266, #28193f);
+  box-shadow: inset 0 1px #fff4ae66, 0 0 18px #ffaa3b21;
+}
+#simba-app[data-mode=arcade] .arc-big { margin: .1rem 0 .4rem }
+#simba-app[data-mode=arcade] .arc-big .arc-stars { gap: .25rem; align-items: end; min-height: 3.3rem }
+#simba-app[data-mode=arcade] .arc-big .arc-stars i:nth-child(2) { font-size: 3.25rem }
+#simba-app[data-mode=arcade] .arc-record { color: #ffe188; letter-spacing: .02em }
+.arc-hub .arc-card:focus-visible,
+.mini-dialog .ctl:focus-visible,
+#simba-app[data-mode=arcade]:not([data-level=stars]) :is(.board-controls .ctl, .arc-intro button):focus-visible {
+  outline: 3px solid #ffdf8a;
+  outline-offset: 1px;
+}
+@media (max-width: 899px) {
+  #simba-app[data-mode=arcade]:not([data-level=stars]) .panel-head { grid-template-columns: auto minmax(0, 1fr); column-gap: .48rem }
+  #simba-app[data-mode=arcade]:not([data-level=stars]) .panel-head .voice-toggle { min-width: 48px; min-height: 48px }
+  #simba-app[data-mode=arcade]:not([data-level=stars]) #panel-head { padding: .4rem .58rem }
+  #simba-app[data-mode=arcade][data-arcade=run] #panel-head .kicker { margin-bottom: .1rem; font-size: .79rem }
+  #simba-app[data-mode=arcade] .arc-line { gap: .34rem; font-size: .87rem }
+}
+@media (max-width: 360px) {
+  #simba-app[data-mode=arcade]:not([data-level=stars]) .board-controls .ctl { padding-inline: .35rem }
+  #simba-app[data-mode=arcade] .arc-line { font-size: .84rem }
+}
+@media (prefers-reduced-motion: reduce) {
+  .arc-hub .arc-card, .arc-hub .arc-card .start-icon svg,
+  #simba-app[data-mode=arcade] :is(.arc-score, .arc-bar i, .arc-stars i, .arc-shake, .ctl) {
+    transition: none;
+    animation: none;
+    transform: none;
+  }
+}

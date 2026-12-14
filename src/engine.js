@@ -282,6 +282,15 @@ export class Position {
     return false;
   }
   legalMoves() { return this.generate().filter(m => { if (this.make(m)) { this.unmake(); return true; } return false; }); }
+  // Terminal checks need only one legal reply. make() already undoes illegal attempts.
+  hasLegalMove() {
+    for (const m of this.generate()) {
+      if (!this.make(m)) continue;
+      this.unmake();
+      return true;
+    }
+    return false;
+  }
   // UCI-style name, e.g. e7e8q
   static uci(m) { const promo = (m >> 14) & 7; return sqName(m & 127) + sqName((m >> 7) & 127) + (promo ? PIECE_CHARS[promo] : ''); }
 
@@ -714,7 +723,9 @@ export class Searcher {
     return this.history.has(pos.h1 + ':' + pos.h2);
   }
   search(pos, depth, alpha, beta, ply) {
-    if (ply > 0 && (pos.half >= 100 || this.isRepeat(pos))) return this.drawScore(pos);
+    // A quiet mating move can itself reach the 50-move threshold. Mate ends the game first.
+    if (ply > 0 && pos.half >= 100) return pos.inCheck() && !pos.hasLegalMove() ? -MATE + ply : this.drawScore(pos);
+    if (ply > 0 && this.isRepeat(pos)) return this.drawScore(pos);
     // mate distance pruning
     if (ply > 0) { alpha = Math.max(alpha, -MATE + ply); beta = Math.min(beta, MATE - ply - 1); if (alpha >= beta) return alpha; }
     const inCheck = pos.inCheck();
@@ -856,7 +867,7 @@ export class Searcher {
   rootScores(pos, moves, k) {
     return moves.map(m => {
       pos.make(m);
-      const s = !pos.legalMoves().length ? (pos.inCheck() ? MATE - 1 : 0) : k <= 1 ? -pos.evaluate() : -this.search(pos, k - 1, -MATE, MATE, 1);
+      const s = !pos.hasLegalMove() ? (pos.inCheck() ? MATE - 1 : 0) : k <= 1 ? -pos.evaluate() : -this.search(pos, k - 1, -MATE, MATE, 1);
       pos.unmake();
       return s;
     });
@@ -937,7 +948,7 @@ export class Searcher {
         const round = [];
         for (const m of moves) {
           pos.make(m);
-          const s = depth === 1 && level === 'novice' ? (pos.legalMoves().length ? -pos.evaluate() : pos.inCheck() ? MATE - 1 : 0) : -this.search(pos, depth - 1, -MATE, MATE, 1);
+          const s = depth === 1 && level === 'novice' ? (pos.hasLegalMove() ? -pos.evaluate() : pos.inCheck() ? MATE - 1 : 0) : -this.search(pos, depth - 1, -MATE, MATE, 1);
           pos.unmake();
           if (this.stop) break;
           round.push([s, m]);

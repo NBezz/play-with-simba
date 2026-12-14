@@ -166,7 +166,7 @@ def sample(w, h, px, step=3):
     return out
 def changed(a, b): return sum(1 for p, q in zip(a, b) if abs(p[0] - q[0]) + abs(p[1] - q[1]) + abs(p[2] - q[2]) > 30) / len(a)
 errs, S = [], {}
-if len(names) != 6: errs.append(f'{len(names)} SHOT steps instead of 6: {names}')
+if len(names) != 8: errs.append(f'{len(names)} SHOT steps instead of 8: {names}')
 for n in names:
     f = os.path.join(raw, n + '.raw')
     if not os.path.exists(f): errs.append(f'{n}: no screenshot'); continue
@@ -193,7 +193,7 @@ for a, b in itertools.combinations(S, 2):
 for e in errs: print('::error::screenshots: ' + e)
 sys.exit(1 if errs else 0)
 PY
-  then bad="$bad the screenshots are not six different full screens;"; fi
+  then bad="$bad the screenshots are not eight different full screens;"; fi
   rm -rf "$raw"   # the full-size PNGs are kept, the raw captures are not
   for f in "$out"/[0-9]-*.png; do [ -e "$f" ] && thumb "$(basename "$f" .png)"; done
 fi
