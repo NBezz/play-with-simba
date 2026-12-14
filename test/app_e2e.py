@@ -44,7 +44,8 @@ async def main():
                         await route.abort()
                 await context.route(re.compile(r'^https?://'), local_only)
                 # CSP can stop an attempted external fetch before routing sees it.
-                await context.expose_function('__externalAttempt', external.append)
+                # Playwright attaches metadata to Python callbacks. A built-in list method is read-only.
+                await context.expose_function('__externalAttempt', lambda url: external.append(url))
                 await context.add_init_script("""addEventListener('securitypolicyviolation', e => {
                   if (/^https?:/.test(e.blockedURI) && new URL(e.blockedURI).origin !== location.origin)
                     window.__externalAttempt(e.blockedURI);
