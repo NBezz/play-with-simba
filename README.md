@@ -1,5 +1,11 @@
 # «Играй с Симбой» — шахматная комната для tsamerethashivyon.com
 
+## Android: открытая бета в Израиле
+
+С 17 декабря 2026 года бесплатный тренажёр **Play with Simba: Chess** доступен в раннем доступе Google Play для пользователей с регионом магазина «Израиль». Предварительная запись и передача адреса электронной почты команде не нужны.
+
+[Открыть в Google Play](https://play.google.com/store/apps/details?id=com.tsamerethashivyon.simba&gl=IL) · [Новость о запуске](https://tsamerethashivyon.com/ru-blog/simba-google-play-early-access)
+
 Готовые к выкладке файлы лежат в `dist/`:
 
 | Файл | Адрес на сайте |
